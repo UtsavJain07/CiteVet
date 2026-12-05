@@ -4,6 +4,40 @@ All notable changes to CiteVet are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-04
+
+PDFs, pasted reference lists, and optional help from a language model.
+
+### Added
+
+- `citevet check paper.pdf` and `citevet check references.txt` (or `-` for standard input, detected
+  as BibTeX or text; `--input-format` to choose). Reference sections are found in PDFs whether numbered
+  or author-year, in one or two columns, with several lists per document; running headers, footers,
+  footnotes and page numbers are removed. Reports give the page of each reference.
+- PDFs are read in a separate process with time, size, page, memory and text limits.
+- A rules parser for printed references (APA, Chicago, IEEE/ACM, Vancouver, Nature, natbib, arXiv,
+  physics and chemistry styles). References printed without a title are matched by first author,
+  journal, volume, page and year, through structured Crossref and OpenAlex queries. Chapters cited as
+  "in <book>, edited by ..." are recognised.
+- `--llm` (opt-in, needs `GROQ_API_KEY`): a language model on Groq's free tier reads the references the
+  rules can't, and a bounded recovery agent (three steps, fixed actions) searches again for references
+  not found. Every value the model returns must be printed in the reference; a record is accepted only
+  by CiteVet's own checks; every step is in the report. Daily and per-run caps and a response cache
+  keep it within the free tier. Only the reference strings are sent.
+- `check_text`, `check_pdf` and their async forms in the Python API.
+- Benchmark: PDF extraction on the 12 papers, the CiteResolve and Badalova & Mayr reference-string
+  datasets with four configurations, and the comparison with the six tools Badalova & Mayr tested.
+
+### Changed
+
+- A spent OpenAlex daily budget stops only its metered searches; the free lookups keep working.
+- Crossref article numbers are read as page numbers.
+
+### Fixed
+
+- Author pairing for author lists under 50 names checks every name, so it always agrees with the name
+  matcher.
+
 ## [0.2.0] - 2026-12-04
 
 A benchmark, and the changes it led to.
@@ -57,5 +91,6 @@ First release: check a BibTeX file from the command line or from Python.
 - A Python API: `check_path`, `check_bib_text` and their async forms.
 - Continuous integration: ruff, mypy in strict mode and the offline test suite on Python 3.12 and 3.13.
 
+[0.3.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.3.0
 [0.2.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.2.0
 [0.1.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.1.0

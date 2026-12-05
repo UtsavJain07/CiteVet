@@ -19,16 +19,54 @@ All of these are pydantic models in `src/citevet/models.py`; the JSON output is 
           compare fields ──► issues (major / minor) ──► verdict + flags ──► report
 ```
 
+## PDFs, pasted lists and the language model
+
+```
+PDF ──► worker process (PDFium; time, size, page and memory limits) ──► page text
+                                                                              │
+pasted text ─────────────────────────────────────────────────────────────────┤
+                                                                              ▼
+                        reference section(s) ──► split into references ──► rules parser
+                                                                              │
+                         (--llm) language model reads what the rules couldn't ┤
+                                                                              ▼
+                                            lookup cascade (as for BibTeX) ──► verdict
+                                                                              │
+                     (--llm) recovery agent for references not found ◄──────┘
+```
+
+- **Extraction** runs PDFium in a child process with a timeout, size and page caps, a memory limit and a
+  cap on extracted text, so a hostile PDF can't hang or crash the run. Two-column pages are read column
+  by column. Every reference section is collected (a supplement can have its own list), and running
+  headers, footers and page numbers are dropped.
+- **The rules parser** reads authors, title, year, venue and identifiers from common styles (APA,
+  Chicago, IEEE/ACM, Vancouver, Nature, natbib, arXiv). A title must be an exact substring of the
+  string; with too little evidence it returns no title, and the raw string is searched instead.
+  References printed without a title (APS, AIP, ACS, Science) get the journal, volume and page, which
+  are matched by structured Crossref and OpenAlex queries and accepted only when first author, year,
+  volume and page all agree.
+- **The language model** (opt-in, Groq `gpt-oss-20b` with `gpt-oss-120b` as fallback, strict JSON
+  schemas) reads the strings the rules couldn't, in batches. Every value it returns must be printed in
+  the string: the title is replaced by the matching span of the string, initials are kept only when
+  printed next to that name. Daily and per-run caps, a response cache and Groq's rate-limit headers
+  keep it within the free tier.
+- **The recovery agent** gets at most three steps for a reference no source matched. Each step the
+  model picks one action from a fixed list (search a title or an author and year in one source, look up
+  a DOI or an arXiv id, or stop). API text reaches the model only inside a marked data block, and a
+  record is accepted only by the same verification as every other candidate, so text inside a title
+  can't make a reference pass. Every step is recorded in the report.
+
 ## Modules
 
 | Package | What it does |
 |---|---|
-| `extract/` | BibTeX parsing with line numbers (`bib.py`), LaTeX to Unicode (`latex.py`), BibTeX name lists (`names.py`), and the classifier that decides what can be checked (`classify.py`). |
+| `extract/` | BibTeX parsing with line numbers (`bib.py`), LaTeX to Unicode (`latex.py`), BibTeX name lists (`names.py`), PDF reading (`pdf.py`, `pdf_worker.py`), reference sections and splitting (`sections.py`, `split.py`, `text.py`), the rules and language-model parsers (`rules.py`, `llm_parse.py`), and the classifier that decides what can be checked (`classify.py`). |
 | `ids.py` | DOI, arXiv id and ISBN normalisation and extraction from free text and URLs. |
 | `net/` | The HTTP layer every source uses: token buckets and concurrency caps (`ratelimit.py`), retries with backoff and `Retry-After` (`retry.py`), circuit breakers (`breaker.py`), the SQLite response cache (`cache.py`) and the client that ties them together (`http.py`). |
 | `sources/` | One client per source. Each turns its API's records into `Work` objects with a pure parser, so parsing is tested against recorded responses. |
 | `match/` | Normalisation (`normalize.py`), author and venue comparison (`authors.py`, `venues.py`), candidate verification (`score.py`) and ranking (`rank.py`), field comparison into issues (`compare.py`) and the verdict (`verdict.py`). |
-| `pipeline/` | Query building, the per-reference cascade, duplicate detection and the async runner. |
+| `llm/`, `agent/` | The Groq client with budgets and a response cache, and the bounded recovery agent. |
+| `pipeline/` | Parsing printed references, query building, the per-reference cascade, duplicate detection and the async runner. |
 | `report/` | Terminal table, JSON and Markdown renderers. |
 | `api.py`, `cli.py` | The public Python API and the `citevet` command. |
 

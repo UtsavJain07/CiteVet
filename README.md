@@ -5,9 +5,10 @@
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
 
 **Find invented and incorrect references in your bibliography before a reviewer does.**
-CiteVet checks every entry of a `.bib` file against Crossref, DataCite, OpenAlex, Semantic Scholar,
-arXiv and Open Library, and tells you which references don't exist, which ones have the wrong
-authors, year, venue or DOI, and which ones are fine, with a link to the record behind every verdict.
+CiteVet checks every reference of a `.bib` file, a PDF or a pasted reference list against Crossref,
+DataCite, OpenAlex, Semantic Scholar, arXiv and Open Library, and tells you which references don't
+exist, which ones have the wrong authors, year, venue or DOI, and which ones are fine, with a link to
+the record behind every verdict.
 
 ```console
 $ citevet check examples/sample.bib
@@ -63,19 +64,29 @@ CiteVet is built around not crying wolf:
 
 ## How well it works
 
-Measured on the benchmark in [`bench/`](bench/) (test splits, CiteVet 0.2.0). Every number is recomputed
-from committed per-reference results with `make bench`; method, datasets and ablations are in
-[docs/evaluation.md](docs/evaluation.md).
+Measured on the benchmark in [`bench/`](bench/) (test splits, CiteVet 0.3.0). Every number is recomputed
+from committed per-reference results with `make bench`; method, datasets, ablations and disclosures
+are in [docs/evaluation.md](docs/evaluation.md).
 
 | Dataset | References | Result |
 |---|---:|---|
-| Real references from 12 arXiv papers in 11 fields | 342 | **2.6%** wrongly flagged (3.2% flagged, two of them genuine citation errors); 0% incomplete |
+| Real references from 12 arXiv papers in 11 fields (BibTeX) | 342 | **2.1%** wrongly flagged (2.3% flagged, one of them a genuine citation error); 0% incomplete |
 | Seeded faults: invented, wrong authors, year, venue, swapped or unregistered DOI, spliced titles | 70 | **97.1%** caught |
 | Citations from ICLR 2026 desk rejections | 40 | **90.0%** caught |
-| check-hallucinations corpus | 47 | 8 of 10 invented caught; 3 of 37 real flagged |
+| Real-world hallucinated citations from CiteResolve (printed strings) | 50 | **80.0%** caught |
+| Reference lists read from the 12 papers' PDFs | 489 | **98.7%** of printed titles recovered; 11 of 12 lists split exactly |
 
-Searching Crossref alone flags 13.5% of the same real references; checking DOIs alone catches fewer
-than half of the seeded faults.
+On the 104 hand-labelled references of [Badalova & Mayr (2026)](https://arxiv.org/abs/2607.22693),
+which compared six citation checkers:
+
+| | Precision | Recall | F1 | False-positive rate |
+|---|---:|---:|---:|---:|
+| Best of the six tools (RefChecker, Hallucinator) | 50–53% | 83–94% | 0.65 | 40–50% |
+| CiteVet | 82% | 78% | **0.80** | **8.8%** |
+| CiteVet `--llm` | 85% | 81% | 0.83 | 7.4% |
+
+The tools' numbers are the outputs the dataset's authors recorded in mid-2026; CiteVet ran later, so
+this is not a same-day comparison.
 
 ## Install
 
@@ -91,15 +102,37 @@ pipx install git+https://github.com/UtsavJain07/CiteVet
 
 ```bash
 citevet check refs.bib                          # table in the terminal
+citevet check paper.pdf                         # the reference list of a PDF
+citevet check references.txt                    # a pasted list, one reference per paragraph
 citevet check refs.bib -o report.md             # Markdown (format follows the file name)
 citevet check refs.bib --format json -o report.json
-cat refs.bib | citevet check -                  # read BibTeX from standard input
+pbpaste | citevet check -                       # standard input: BibTeX or a pasted list
 citevet check refs.bib --only-problems          # hide entries with nothing to fix
 citevet check refs.bib --fail-on not_found      # exit 1 only for references that weren't found
 ```
 
 `citevet check --help` lists every option. `citevet cache info` and `citevet cache clear` manage the
 local response cache.
+
+### PDFs and pasted lists
+
+CiteVet finds the reference section of a PDF (numbered or author-year, one or two columns, several
+lists in one document), splits it into references and reads each one: authors, title, year, venue,
+and the identifiers printed in it. References printed without a title, as physics and chemistry
+journals do (`A. K. Geim, Science 324, 1530 (2009).`), are matched by first author, journal, volume,
+page and year. The PDF is read in a separate process with time, size and memory limits, so a broken
+or hostile file can't hang or crash the check. Scanned PDFs without a text layer need OCR first.
+
+### Optional: help from a language model
+
+`--llm` lets a language model on [Groq](https://groq.com/)'s free tier read the printed references the
+rules can't, and run a short recovery search (at most three steps) for references that weren't
+found. The model only proposes what to read or search; a record is accepted only by the same checks
+as everything else, so it can't make a reference pass. Every step it took is in the report.
+
+It needs a free `GROQ_API_KEY`. **With `--llm`, the reference strings (nothing else from your
+document) are sent to Groq**, whose terms forbid training on them. Without `--llm`, nothing goes to
+any language model.
 
 ### Verdicts
 
@@ -129,8 +162,9 @@ and *DOI available* (the entry has no DOI, and the matched record has one).
 ## How it works
 
 1. **Read.** BibTeX is parsed with line numbers; LaTeX accents and math become Unicode; DOIs, arXiv
-   ids and ISBNs are pulled out of whichever field they hide in. Each entry is classified: paper,
-   book, thesis, report, web page, software, dataset, standard or patent.
+   ids and ISBNs are pulled out of whichever field they hide in. PDFs and pasted lists are split into
+   references and parsed by rules (and, with `--llm`, a language model for the rest). Each entry is
+   classified: paper, book, thesis, report, web page, software, dataset, standard or patent.
 2. **Look up identifiers first.** DOIs go to Crossref, then DataCite (arXiv, Zenodo and other DataCite
    DOIs aren't in Crossref), then the DOI handle system to tell "unregistered" from "registered
    elsewhere". arXiv ids are looked up in one batched request. ISBNs go to Open Library.
@@ -162,6 +196,8 @@ Every setting is optional. Put them in the environment or in a `.env` file in th
 | `CITEVET_CACHE_PATH` | Cache file (default `~/.cache/citevet/http-cache.sqlite3`). |
 | `CITEVET_CACHE`, `CITEVET_OFFLINE` | `false` disables the cache; `true` answers from the cache only. |
 | `CITEVET_CONCURRENCY`, `CITEVET_TIMEOUT` | References checked at once (default 4); request timeout in seconds (default 20). |
+| `GROQ_API_KEY`, `CITEVET_LLM` | Key for the optional language model; `true` turns `--llm` on by default. |
+| `CITEVET_MAX_LLM_CALLS` | Most language-model requests in one run (default 40). |
 
 ## Use it from Python
 
@@ -175,15 +211,17 @@ for result in report.results:
 failing = report.failing({"not_found", "mismatch"})
 ```
 
-`acheck_path` and `acheck_bib_text` are the async forms. A `Report` serialises to the same JSON that
-`--format json` writes (`report.model_dump_json()`).
+`check_path` reads `.bib`, `.pdf`, `.txt` and `.md` files; `check_bib_text`, `check_text` and
+`check_pdf` take BibTeX, a pasted list or a PDF path directly, and each has an async form (`acheck_*`).
+A `Report` serialises to the same JSON that `--format json` writes (`report.model_dump_json()`).
 
 ## Privacy
 
 CiteVet sends the titles, authors, years and identifiers of your references to the public APIs it
-consults, and nothing else. It keeps no data apart from the local response cache, sends no telemetry,
-and never fetches the URLs written in your references. API keys and your contact address are never
-written to the cache, the logs or the reports.
+consults, and nothing else. PDFs are read on your machine. With `--llm`, the printed reference strings
+also go to Groq. It keeps no data apart from the local response cache, sends no telemetry, and never
+fetches the URLs written in your references. API keys and your contact address are never written to
+the cache, the logs or the reports.
 
 ## Limitations
 
@@ -198,7 +236,6 @@ written to the cache, the logs or the reports.
 
 ## Roadmap
 
-- PDFs and pasted reference lists.
 - A web demo.
 - A GitHub Action that annotates `.bib` lines, and a `fix` command that writes corrected entries.
 - Checking whether the cited paper supports the citing sentence (opt-in).
