@@ -195,6 +195,26 @@ class SqliteCache:
                 row,
             )
 
+    def purge_older_than(self, seconds: float) -> int:
+        """Delete every response stored ``seconds`` or more ago, expired or not, and return how
+        many there were.
+
+        The deleted rows' space in the file is overwritten with zeros, and the write-ahead log is
+        emptied when no other connection is in the middle of using it, so what the rows held
+        does not linger on disk.
+        """
+        cutoff = self._clock() - seconds
+        with self._lock:
+            self._run("purge", "PRAGMA secure_delete = ON", ())
+            cursor = self._run("purge", "DELETE FROM responses WHERE stored_at <= ?", (cutoff,))
+            removed = int(cursor.rowcount)
+            if removed:
+                try:
+                    self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                except sqlite3.Error as exc:
+                    logger.debug("could not empty the HTTP cache's log: %s", exc)
+        return removed
+
     def clear(self) -> int:
         """Delete every stored response and return how many rows there were."""
         with self._lock:

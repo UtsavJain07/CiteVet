@@ -152,6 +152,38 @@ def test_entries_expired_for_long_are_purged_when_the_cache_is_opened(
         reopened.close()
 
 
+def test_purge_older_than_deletes_rows_by_age_whether_expired_or_not(
+    cache: SqliteCache, wall: FakeTime, path: Path
+) -> None:
+    cache.put("long-lived", response(), 30 * 24 * 3600)
+    cache.put("expired", response(), 10)
+    wall.advance(600)
+    cache.put("recent", response(), 30 * 24 * 3600)
+    wall.advance(3000)
+    assert cache.purge_older_than(3600) == 2
+    assert [row[0] for row in raw_rows(path)] == ["recent"]
+    assert cache.get("long-lived", allow_expired=True) is None
+    assert cache.purge_older_than(3600) == 0
+    wall.advance(600)
+    assert cache.purge_older_than(3600) == 1
+    assert raw_rows(path) == []
+
+
+def test_purged_rows_do_not_linger_in_the_file(
+    cache: SqliteCache, wall: FakeTime, path: Path
+) -> None:
+    secret = "secret-title-of-an-unpublished-paper"
+    cache.put("old", response(url=f"{URL}?query={secret}", text=secret * 20), 3600)
+    wall.advance(7200)
+    cache.put("new", response(), 3600)
+    assert cache.purge_older_than(3600) == 1
+    cache.close()
+    on_disk = b"".join(
+        part.read_bytes() for part in (path, path.with_name(path.name + "-wal")) if part.exists()
+    )
+    assert secret.encode() not in on_disk
+
+
 def test_entries_survive_reopening(cache: SqliteCache, wall: FakeTime, path: Path) -> None:
     cache.put("k", response(404, '{"status": "not found"}'), 60)
     cache.close()

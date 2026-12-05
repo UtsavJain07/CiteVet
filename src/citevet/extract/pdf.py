@@ -2,10 +2,11 @@
 
 PDFium (through pypdfium2) does the reading, in a child process running
 :mod:`citevet.extract.pdf_worker`: a malformed or hostile file can then crash it, or keep it
-busy, without harming the caller, which kills it after a timeout. The child gets only the
-environment variables an interpreter needs, so credentials such as API keys never reach the
-process that parses the file. The file's size, its page count and the amount of text read are
-capped as well.
+busy, without harming the caller, which kills it after a timeout. The child caps its own address
+space (``memory_limit`` bytes, enforced on Linux) and its processor time (the timeout, rounded
+up), so it ends by itself even when nobody waits for it any more. It gets only the environment
+variables an interpreter needs, so credentials such as API keys never reach the process that
+parses the file. The file's size, its page count and the amount of text read are capped as well.
 
 :func:`clean_text`, which runs in the child, repairs what PDF text extraction leaves behind:
 PDFium's mark for a word hyphenated across lines, accents printed as separate characters,
@@ -17,6 +18,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import math
 import os
 import signal
 import subprocess
@@ -27,7 +29,7 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from citevet.errors import InputError
-from citevet.extract.pdf_worker import MAX_TOTAL_CHARS
+from citevet.extract.pdf_worker import MAX_TOTAL_CHARS, MEMORY_LIMIT
 from citevet.extract.pdf_worker import clean_text as clean_text
 from citevet.extract.sections import ReferenceSection, find_references
 from citevet.extract.split import long_entry_warnings, split_entries, to_references
@@ -40,6 +42,7 @@ DEFAULT_TIMEOUT = 60.0
 DEFAULT_MAX_PAGES = 400
 DEFAULT_MAX_BYTES = 50_000_000
 DEFAULT_MAX_CHARS = MAX_TOTAL_CHARS
+DEFAULT_MEMORY_LIMIT = MEMORY_LIMIT
 _WORKER_ENV = frozenset({"PATH", "HOME", "LANG", "TMPDIR"})
 """Environment variables the worker keeps, with ``LC_*`` and, on Windows, ``SYSTEMROOT``."""
 
@@ -48,6 +51,10 @@ _MIN_TEXT_CHARS = 50
 """Fewer letters and digits than this in the whole file means there is no text layer."""
 _HEADER_BYTES = 1024
 """PDF readers accept the ``%PDF-`` header anywhere in the first kilobyte."""
+_OUT_OF_TIME: frozenset[int] = (
+    frozenset({-signal.SIGXCPU}) if hasattr(signal, "SIGXCPU") else frozenset()
+)
+"""Exit codes of a worker stopped by its cap on processor time."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,15 +74,17 @@ def extract_pages(
     max_pages: int = DEFAULT_MAX_PAGES,
     max_bytes: int = DEFAULT_MAX_BYTES,
     max_chars: int = DEFAULT_MAX_CHARS,
+    memory_limit: int = DEFAULT_MEMORY_LIMIT,
 ) -> list[str]:
     """The cleaned text of each page of the PDF at ``path``, in reading order.
 
     Raises :class:`~citevet.errors.InputError` when the file cannot be read, is not a PDF, is
     larger than ``max_bytes``, longer than ``max_pages`` or holds more than ``max_chars``
     characters of text, needs a password, takes longer than ``timeout`` seconds to read and
-    clean, or has no text layer.
+    clean (or as many seconds of processor time), needs more than ``memory_limit`` bytes of
+    address space where that is enforced, or has no text layer.
     """
-    return _read(Path(path), timeout, max_pages, max_bytes, max_chars).pages
+    return _read(Path(path), timeout, max_pages, max_bytes, max_chars, memory_limit).pages
 
 
 def references_from_pdf(
@@ -85,6 +94,7 @@ def references_from_pdf(
     max_pages: int = DEFAULT_MAX_PAGES,
     max_bytes: int = DEFAULT_MAX_BYTES,
     max_chars: int = DEFAULT_MAX_CHARS,
+    memory_limit: int = DEFAULT_MEMORY_LIMIT,
 ) -> tuple[list[Reference], list[str]]:
     """The references listed in the PDF at ``path``, and warnings about reading them.
 
@@ -95,7 +105,7 @@ def references_from_pdf(
     without a reference list gives no references and a warning.
     """
     source = Path(path)
-    text = _read(source, timeout, max_pages, max_bytes, max_chars)
+    text = _read(source, timeout, max_pages, max_bytes, max_chars, memory_limit)
     warnings: list[str] = []
     if text.failed:
         warnings.append(f"Could not read the text of {_pages(text.failed)} of {source.name}.")
@@ -142,10 +152,12 @@ def _section_warnings(section: ReferenceSection, name: str) -> list[str]:
 # --- Running the worker --------------------------------------------------------------------------
 
 
-def _read(source: Path, timeout: float, max_pages: int, max_bytes: int, max_chars: int) -> _PdfText:
+def _read(
+    source: Path, timeout: float, max_pages: int, max_bytes: int, max_chars: int, memory_limit: int
+) -> _PdfText:
     name = source.name
     _check_file(source, max_bytes)
-    command = _worker_command(source, max_pages, max_chars)
+    command = _worker_command(source, max_pages, max_chars, memory_limit, _cpu_seconds(timeout))
     started = time.monotonic()
     completed = _run_worker(command, timeout, name)
     text = _parse_output(completed, name, max_pages, max_chars)
@@ -231,7 +243,15 @@ def _check_file(source: Path, max_bytes: int) -> None:
         raise InputError(f"{source.name} is not a PDF file.")
 
 
-def _worker_command(source: Path, max_pages: int, max_chars: int) -> list[str]:
+def _cpu_seconds(timeout: float) -> int:
+    """The worker's cap on processor time: the timeout, in whole seconds rounded up. A process
+    on one core cannot use more in that time, so the cap only stops a worker left running."""
+    return max(1, math.ceil(timeout))
+
+
+def _worker_command(
+    source: Path, max_pages: int, max_chars: int, memory_limit: int, cpu_seconds: int
+) -> list[str]:
     """The child process: this interpreter, with ``-P`` so that Python files in the current
     directory cannot shadow the modules it imports."""
     return [
@@ -243,6 +263,10 @@ def _worker_command(source: Path, max_pages: int, max_chars: int) -> list[str]:
         str(max_pages),
         "--max-chars",
         str(max_chars),
+        "--memory-limit",
+        str(memory_limit),
+        "--cpu-limit",
+        str(cpu_seconds),
         "--",
         str(source.resolve()),
     ]
@@ -260,6 +284,10 @@ def _parse_output(
             completed.stderr[-2000:].decode("utf-8", "replace"),
         )
         code = completed.returncode
+        if code in _OUT_OF_TIME:
+            raise InputError(
+                f"Reading {name} took more processing time than allowed; the file may be damaged."
+            )
         how = f"signal {-code}" if code < 0 else f"exit status {code}"
         raise InputError(f"Cannot read {name}: the PDF reader stopped unexpectedly ({how}).")
     error = payload.get("error")

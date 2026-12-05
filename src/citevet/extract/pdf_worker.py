@@ -7,7 +7,9 @@ those of pages whose lines were put in order by their position (see below), or
 ``{"error": CODE, ...}`` when the document cannot be read at all or holds more than
 ``--max-chars`` characters of text. :func:`citevet.extract.pdf.extract_pages` starts this module
 in a subprocess so that a malformed file can crash or stall PDFium, or the clean-up, without
-taking the caller down; on Linux the process's address space is capped as well.
+taking the caller down. Run as a program, it first caps its own address space at
+``--memory-limit`` bytes (on Linux) and its processor time at ``--cpu-limit`` seconds (on POSIX
+systems), so a hostile file cannot exhaust the machine even if the caller stops waiting for it.
 
 PDFium returns text in the order it is drawn. LaTeX draws a two-column page column by column,
 which reads correctly, but some word processors draw it row by row, and PDFium then joins the
@@ -27,6 +29,7 @@ import bisect
 import itertools
 import json
 import math
+import os
 import platform
 import re
 import statistics
@@ -41,7 +44,7 @@ MAX_PAGE_CHARS = 100_000
 MAX_TOTAL_CHARS = 5_000_000
 """Text kept for the whole document: 400 dense pages hold about 2.4 million characters."""
 MEMORY_LIMIT = 1536 * 1024 * 1024
-"""Address space the worker may use where the system enforces it (Linux)."""
+"""Address space the worker may use by default where the system enforces it (Linux)."""
 
 _MIN_BOXES = 6
 _MIN_GUTTER = 5.0
@@ -598,15 +601,41 @@ def limit_memory(limit: int = MEMORY_LIMIT) -> None:
     resource.setrlimit(resource.RLIMIT_AS, (limit, hard))
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def limit_cpu(seconds: int) -> None:
+    """Cap the processor time of this process at ``seconds``, on POSIX systems.
+
+    Past the cap the system sends SIGXCPU, which ends the process, and SIGKILL one second later
+    should the first signal be ignored. The cap holds even when nobody waits for the process any
+    more, as when its caller was killed. Other systems have no such limit.
+    """
+    if os.name != "posix":
+        return
+    import resource
+
+    soft, hard = max(1, seconds), max(1, seconds) + 1
+    _, current = resource.getrlimit(resource.RLIMIT_CPU)
+    if current != resource.RLIM_INFINITY:
+        soft, hard = min(soft, current), min(hard, current)
+    resource.setrlimit(resource.RLIMIT_CPU, (soft, hard))
+
+
+def main(argv: Sequence[str] | None = None, *, limit: bool = False) -> int:
+    """Print the JSON result for the PDF named in ``argv``; with ``limit``, first cap this
+    process's memory and processor time (see :func:`limit_memory` and :func:`limit_cpu`)."""
     parser = argparse.ArgumentParser(
         prog="python -m citevet.extract.pdf_worker",
         description="Print the cleaned text of each page of a PDF as JSON.",
     )
     parser.add_argument("--max-pages", type=int, default=400)
     parser.add_argument("--max-chars", type=int, default=MAX_TOTAL_CHARS)
+    parser.add_argument("--memory-limit", type=int, default=MEMORY_LIMIT)
+    parser.add_argument("--cpu-limit", type=int, default=None)
     parser.add_argument("path")
     args = parser.parse_args(argv)
+    if limit:
+        limit_memory(args.memory_limit)
+        if args.cpu_limit is not None:
+            limit_cpu(args.cpu_limit)
     try:
         result = read_pages(args.path, args.max_pages, args.max_chars)
     except MemoryError:
@@ -703,5 +732,4 @@ def _inside_word(before: str, after: str) -> bool:
 
 
 if __name__ == "__main__":
-    limit_memory()
-    raise SystemExit(main())
+    raise SystemExit(main(limit=True))

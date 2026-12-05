@@ -557,6 +557,73 @@ def test_worker_program_caps_its_address_space_before_reading(
     assert "References" in json.loads(capsys.readouterr().out)["pages"][0]
 
 
+def test_worker_program_applies_the_caps_it_is_given(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = numbered_doc(count=2).write(tmp_path / "paper.pdf")
+    calls: list[tuple[int, tuple[int, int]]] = []
+    unlimited = resource.RLIM_INFINITY
+    monkeypatch.setattr(platform, "system", lambda: "Linux")
+    monkeypatch.setattr(resource, "getrlimit", lambda which: (unlimited, unlimited))
+    monkeypatch.setattr(resource, "setrlimit", lambda which, limits: calls.append((which, limits)))
+    argv = ["pdf_worker", "--memory-limit", "268435456", "--cpu-limit", "7", "--", str(path)]
+    monkeypatch.setattr(sys, "argv", argv)
+    with pytest.raises(SystemExit) as exited:
+        runpy.run_path(pdf_worker.__file__, run_name="__main__")
+    assert exited.value.code == 0
+    assert calls == [
+        (resource.RLIMIT_AS, (268435456, unlimited)),
+        (resource.RLIMIT_CPU, (7, 8)),
+    ]
+    assert "References" in json.loads(capsys.readouterr().out)["pages"][0]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="processor time limits are a POSIX feature")
+def test_limit_cpu_keeps_below_an_existing_hard_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[int, tuple[int, int]]] = []
+    monkeypatch.setattr(resource, "setrlimit", lambda which, limits: calls.append((which, limits)))
+    monkeypatch.setattr(resource, "getrlimit", lambda which: (resource.RLIM_INFINITY, 3))
+    pdf_worker.limit_cpu(60)
+    monkeypatch.setattr(resource, "getrlimit", lambda which: (0, resource.RLIM_INFINITY))
+    pdf_worker.limit_cpu(0)
+    assert calls == [(resource.RLIMIT_CPU, (3, 3)), (resource.RLIMIT_CPU, (1, 2))]
+
+
+def test_the_reader_passes_its_memory_cap_and_a_cpu_cap_from_the_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = numbered_doc(count=2).write(tmp_path / "paper.pdf")
+    commands: list[list[str]] = []
+    real = pdf._worker_command
+
+    def recording(*args: Any) -> list[str]:
+        command = real(*args)
+        commands.append(command)
+        return command
+
+    monkeypatch.setattr(pdf, "_worker_command", recording)
+    extract_pages(path, timeout=12.5, memory_limit=300_000_000)
+    extract_pages(path)
+    first, default = commands
+    assert first[first.index("--memory-limit") + 1] == "300000000"
+    assert first[first.index("--cpu-limit") + 1] == "13"
+    assert default[default.index("--memory-limit") + 1] == str(pdf_worker.MEMORY_LIMIT)
+    assert default[default.index("--cpu-limit") + 1] == str(math.ceil(pdf.DEFAULT_TIMEOUT))
+
+
+@pytest.mark.skipif(os.name != "posix", reason="processor time limits are a POSIX feature")
+def test_a_worker_past_its_cpu_cap_is_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = numbered_doc(count=2).write(tmp_path / "paper.pdf")
+    fake_worker(
+        monkeypatch,
+        "from citevet.extract import pdf_worker\npdf_worker.limit_cpu(1)\nwhile True:\n    pass\n",
+    )
+    with pytest.raises(InputError, match=r"Reading paper\.pdf took more processing time"):
+        extract_pages(path, timeout=30.0)
+
+
 @pytest.mark.skipif(platform.system() != "Linux", reason="only Linux enforces the cap")
 def test_capped_worker_reads_a_pdf_but_cannot_take_more_memory(tmp_path: Path) -> None:
     path = numbered_doc(count=40).write(tmp_path / "paper.pdf")

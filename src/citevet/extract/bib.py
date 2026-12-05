@@ -734,17 +734,24 @@ def _inherit(
 
 
 def _assign_ids(entries: list[_RawEntry], problems: list[BibProblem]) -> list[str]:
-    """Unique ids: the key, ``key#2``, ``key#3``... for repeats, ``ref-<n>`` without a key."""
+    """Unique ids: the key, ``key#2``, ``key#3``... for repeats, ``ref-<n>`` without a key.
+
+    Each base remembers the next copy number to try, so the time taken grows in proportion to
+    the number of entries, however often a key repeats. An id is only skipped when an entry's own
+    key already took it (``a#2`` written in the file), and each id can be skipped once at most.
+    """
     ids: list[str] = []
     used: set[str] = set()
+    next_copy: dict[str, int] = {}
     first_seen: dict[str, int | None] = {}
     for index, entry in enumerate(entries):
         base = entry.key or f"ref-{index + 1}"
-        candidate = base
-        copy = 1
+        copy = next_copy.get(base, 1)
+        candidate = base if copy == 1 else f"{base}#{copy}"
         while candidate in used:
             copy += 1
             candidate = f"{base}#{copy}"
+        next_copy[base] = copy + 1
         used.add(candidate)
         ids.append(candidate)
         if not entry.key:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -608,6 +609,26 @@ def test_repeated_keys_get_numbered_ids() -> None:
         "The key 'a' is used more than once (first on line 1); this copy is checked as 'a#2'.",
         "The key 'a' is used more than once (first on line 1); this copy is checked as 'a#3'.",
     ]
+
+
+def test_ids_that_a_key_already_took_are_skipped() -> None:
+    text = "@misc{a,}\n@misc{a#2,}\n@misc{a,}\n@misc{a,}\n@misc{a#3,}\n"
+    assert [ref.id for ref in parse_bib(text).references] == ["a", "a#2", "a#3", "a#4", "a#3#2"]
+
+
+def test_a_key_repeated_many_times_is_numbered_in_linear_time() -> None:
+    count = 40_000
+    entries = [bib._RawEntry("misc", "a", {}, "@misc{a,}", n + 1, n + 1) for n in range(count)]
+    problems: list[BibProblem] = []
+    started = time.perf_counter()
+    ids = bib._assign_ids(entries, problems)
+    elapsed = time.perf_counter() - started
+    assert ids[:3] == ["a", "a#2", "a#3"]
+    assert ids[-1] == f"a#{count}"
+    assert len(set(ids)) == count
+    assert len(problems) == count - 1
+    # Trying every earlier copy number again took minutes for this many entries.
+    assert elapsed < 2.0
 
 
 def test_entry_without_a_key() -> None:
