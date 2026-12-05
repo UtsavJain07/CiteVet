@@ -4,16 +4,29 @@ Searches return plausible but wrong candidates: an erratum whose title contains 
 a later paper by the same authors with nearly the same title, a book with the same generic name.
 :func:`verify` accepts a record only when its title agrees closely with the citation and either
 the first author or a distinctive title confirms it.
+
+Physics and chemistry references are often printed without a title (``K. S. Novoselov et al.,
+Science 306, 666 (2004).``). Such a reference is confirmed by its bibliographic coordinates
+instead: the record's first author, year, volume and first page must all agree with it. One
+printed as its authors and an arXiv id or DOI alone (``S. A. Usman et al., arXiv:1508.02357.``)
+is confirmed by the record that identifier points to when the first authors agree.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from rapidfuzz import fuzz
 
-from citevet.match.authors import is_truncation_marker, same_author, surname_in_text
+from citevet.extract.rules import first_page, printed_with_identifier_only, printed_without_title
+from citevet.match.authors import (
+    is_organisation,
+    is_truncation_marker,
+    same_author,
+    surname_in_text,
+)
 from citevet.match.normalize import fold, normalize_text, normalize_title
 from citevet.models import Author, Reference, Work, WorkType
 from citevet.text import collapse_ws
@@ -320,11 +333,18 @@ def verify(
 
     Without a title, the reference string is searched for the record's title instead (partial
     match) and for the first author's surname; a record without authors needs ``strict_title``
-    and ``raw_min_chars``.
+    and ``raw_min_chars``. A string printed without a title at all (an author list, then the
+    journal, volume, page and year) is accepted when the record's first author is in it, the
+    years are within ``year_tolerance`` and the record's volume and first page (or article
+    number) are the string's: author and year alone never suffice, and a string that prints a
+    title is only ever matched by that title. A record that lists an organisation first only
+    needs the cited first author among its first ten.
 
     ``via_identifier`` is for a record fetched by the cited DOI, arXiv id or ISBN: the
     identifier already points at it, so ``identifier_title`` suffices, or
-    ``identifier_title_with_author`` with a matching first author and close years.
+    ``identifier_title_with_author`` with a matching first author and close years. A string
+    printed as its authors and the identifier alone (``S. A. Usman et al., arXiv:1508.02357.``)
+    needs only the first authors to agree.
     """
     if not work.title or not normalize_title(work.title):
         return _reject(0.0, False, "the record has no title")
@@ -420,12 +440,19 @@ def _verify_string(
     years = {ref.year} if ref.year is not None else {int(y) for y in _YEAR_RE.findall(ref.raw)}
     gap = _year_gap(years, work)
     if via_identifier:
-        return _verify_identifier(score, author_match, gap, thresholds)
+        verification = _verify_identifier(score, author_match, gap, thresholds)
+        if not verification.accepted and _coordinates_agree(ref, work, thresholds):
+            return _accept(score, author_match, _COORDINATES_AGREE)
+        if not verification.accepted and _identifier_and_author_agree(ref, work):
+            return _accept(score, author_match, _IDENTIFIER_AND_AUTHOR_AGREE)
+        return verification
     if first is None:
         if score >= thresholds.strict_title and len(title) >= thresholds.raw_min_chars:
             return _accept(score, False, f"title found in the reference ({score:g}); no authors")
         return _reject(score, False, "record without authors and title not conclusive")
     if score < thresholds.title:
+        if _coordinates_agree(ref, work, thresholds):
+            return _accept(score, author_match, _COORDINATES_AGREE)
         return _reject(
             score, author_match, f"title similarity {score:g} is below {thresholds.title:g}"
         )
@@ -436,3 +463,88 @@ def _verify_string(
     if not _distinctive(title, thresholds) and gap is not None and gap > thresholds.year_tolerance:
         return _reject(score, author_match, f"short title and the years are {gap} apart")
     return _accept(score, author_match, f"title found in the reference ({score:g}); surname too")
+
+
+_COORDINATES_AGREE = "first author, year, volume and page agree"
+_FIRST_NUMBER_RE = re.compile(r"\d+")
+
+
+def _coordinates_agree(ref: Reference, work: Work, thresholds: Thresholds) -> bool:
+    """Whether a reference printed without a title gives the record's first author, year,
+    volume and first page (or article number).
+
+    Only a string that the rules read as an author list followed by a journal, volume, page
+    and year qualifies (see :func:`~citevet.extract.rules.printed_without_title`): that reading
+    leaves no room for a title, so a string that prints one never gets here. A record that lists
+    an organisation first (a collaboration paper) agrees on the first author when the cited one
+    is among its first :data:`ORGANISATION_FIRST_AUTHORS` authors.
+    """
+    if ref.entry_type is not None or not work.authors or not work.volume or not work.pages:
+        return False
+    printed = printed_without_title(ref.raw)
+    if printed is None or printed.volume is None or printed.pages is None:
+        return False
+    if not _first_author_agrees(printed.authors, work, ref.raw):
+        return False
+    years = {printed.year} if printed.year is not None else set()
+    gap = _year_gap(years, work)
+    if gap is None or gap > thresholds.year_tolerance:
+        return False
+    return _volume_number(work.volume) == _volume_number(printed.volume) and _page_number(
+        work.pages
+    ) == _page_number(printed.pages)
+
+
+ORGANISATION_FIRST_AUTHORS = 10
+"""How far into a record that lists an organisation first ("The LIGO Scientific Collaboration",
+then its members) the cited first author is looked for."""
+
+
+def _first_author_agrees(cited: Sequence[Author], work: Work, raw: str) -> bool:
+    """Whether the record's first author is named in the reference string ``raw`` or, when the
+    record lists an organisation first, the first of the ``cited`` authors is among its first
+    :data:`ORGANISATION_FIRST_AUTHORS` authors."""
+    first = work.authors[0]
+    if surname_in_text(first, raw):
+        return True
+    people = [author for author in cited if not is_truncation_marker(author)]
+    if not people or not is_organisation(first):
+        return False
+    return any(
+        same_author(people[0], author) for author in work.authors[:ORGANISATION_FIRST_AUTHORS]
+    )
+
+
+_IDENTIFIER_AND_AUTHOR_AGREE = "fetched by identifier; first author agrees"
+
+
+def _identifier_and_author_agree(ref: Reference, work: Work) -> bool:
+    """Whether a reference printed as its authors and an identifier alone names the first author
+    of the record that identifier points to.
+
+    Only a string that the rules read that way qualifies (see
+    :func:`~citevet.extract.rules.printed_with_identifier_only`): with no title printed, the
+    identifier and the authors are all there is to compare.
+    """
+    if ref.entry_type is not None or not work.authors:
+        return False
+    printed = printed_with_identifier_only(ref.raw)
+    return printed is not None and _first_author_agrees(printed.authors, work, ref.raw)
+
+
+def _volume_number(volume: str) -> str | None:
+    """The volume's number without leading zeros: ``"054"`` and ``"Vol. 54"`` → ``"54"``."""
+    match = _FIRST_NUMBER_RE.search(volume)
+    return str(int(match.group(0))) if match else None
+
+
+def _page_number(pages: str) -> str | None:
+    """The first page or article number of ``pages``, in lower case without leading zeros:
+    ``"666–669"`` → ``"666"``, ``"A1133"`` → ``"a1133"``, ``"061102"`` → ``"61102"``."""
+    page = re.sub(r"^(?:pp?\.?|pages?)\s*", "", first_page(pages).lower())
+    if not any(char.isdigit() for char in page):
+        return None
+    prefix = page.rstrip("0123456789")
+    if prefix == page:
+        return page
+    return f"{prefix}{int(page[len(prefix) :])}" if page[len(prefix) :].isdigit() else page

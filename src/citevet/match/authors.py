@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import functools
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -426,13 +426,27 @@ class _Index:
         return sorted(positions)
 
 
+_INDEX_FROM = 50
+"""Record author lists at least this long are searched through an index; shorter ones are
+scanned in full, which also catches pairings the index can't predict (swapped given and family
+names)."""
+
+
 def _pair_up(cited: Sequence[Author], found: Sequence[Author]) -> dict[int, int]:
     """Pair each cited author with the earliest unused record author naming the same person."""
-    index = _Index.build(found)
+    candidates: Callable[[Author], Iterable[int]]
+    if len(found) >= _INDEX_FROM:
+        candidates = _Index.build(found).candidates
+    else:
+        everyone = range(len(found))
+
+        def candidates(_author: Author) -> Iterable[int]:
+            return everyone
+
     pairs: dict[int, int] = {}
     used: set[int] = set()
     for cited_position, author in enumerate(cited):
-        for position in index.candidates(author):
+        for position in candidates(author):
             if position not in used and same_author(author, found[position]):
                 pairs[cited_position] = position
                 used.add(position)
@@ -467,6 +481,8 @@ def compare_authors(
 
 def families_in_record(authors: Sequence[Author], record: Sequence[Author]) -> list[bool]:
     """For each of ``authors``, whether some record author has the same family name."""
+    if len(record) < _INDEX_FROM:
+        return [any(same_family(author, other) for other in record) for author in authors]
     index = _Index.build(record)
     return [
         any(same_family(author, record[p]) for p in index.candidates(author)) for author in authors

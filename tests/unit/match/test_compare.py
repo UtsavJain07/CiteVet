@@ -706,6 +706,36 @@ def test_wrong_names_inside_the_list_are_still_major() -> None:
     assert (FieldName.AUTHORS, Severity.MAJOR) in _summary(compare(cited, record))
 
 
+@pytest.mark.parametrize(
+    "record_authors",
+    [
+        pytest.param(
+            [person("Gertsenshteǐn", "M. E."), person("Пустовойт", "В. И.")], id="cyrillic"
+        ),
+        pytest.param([person("Пустовойт", "В. И."), person("Gertsenshteǐn", "M. E.")], id="first"),
+        pytest.param([person("格尔岑什坦"), person("普斯托沃伊特")], id="chinese"),
+    ],
+)
+def test_names_written_in_another_script_contradict_no_cited_author(
+    record_authors: list[Any],
+) -> None:
+    cited = ref(
+        None,
+        raw="M. E. Gertsenshtein and V. I. Pustovoit, Sov. Phys. JETP 16, 433 (1962).",
+        authors=people("M. E. Gertsenshtein", "V. I. Pustovoit"),
+    )
+    record = work("On the Detection of Low Frequency Gravitational Waves", authors=record_authors)
+    issues = [issue for issue in compare(cited, record) if issue.field is FieldName.AUTHORS]
+    assert issues
+    assert all(issue.severity is Severity.MINOR for issue in issues)
+
+
+def test_a_wrong_name_in_the_citation_is_major_when_both_use_the_latin_script() -> None:
+    cited = ref(None, raw="x", authors=people("M. E. Gertsenshtein", "J. Smith"))
+    record = work("A record", authors=people("M. E. Gertsenshtein", "V. I. Pustovoit"))
+    assert (FieldName.AUTHORS, Severity.MAJOR) in _summary(compare(cited, record))
+
+
 def test_invented_given_names_on_several_authors_are_major() -> None:
     cited = ref(
         "Plug and play language models: a simple approach to controlled text generation",

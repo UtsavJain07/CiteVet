@@ -14,8 +14,11 @@ from citevet.errors import SourceError, SourceUnavailable
 from citevet.models import Author, WorkType
 from citevet.sources.base import SearchQuery
 from citevet.sources.crossref import (
+    FIELD_SEARCH_ROWS,
     FIELDS,
     CrossrefSource,
+    container_query,
+    field_search_params,
     parse_lookup,
     parse_search,
     parse_work,
@@ -546,3 +549,158 @@ def test_capabilities() -> None:
     assert CrossrefSource.core is True
     assert CrossrefSource.supports_doi is True
     assert CrossrefSource.supports_search is True
+
+
+def test_article_number_stands_in_for_pages() -> None:
+    item = {
+        "DOI": "10.1103/PhysRevLett.116.061102",
+        "title": ["Observation of Gravitational Waves from a Binary Black Hole Merger"],
+        "article-number": "061102",
+        "volume": "116",
+        "issued": {"date-parts": [[2016]]},
+        "type": "journal-article",
+    }
+    work = parse_work(item)
+    assert work is not None
+    assert work.pages == "061102"
+
+
+# --- references printed without a title -------------------------------------------------------
+
+AASI = "J. Aasi et al., Classical Quantum Gravity 32, 074001 (2015)."
+UNTITLED = SearchQuery(
+    raw=AASI,
+    authors=("Aasi",),
+    year=2015,
+    venue="Classical Quantum Gravity",
+    volume="32",
+    first_page="074001",
+)
+ADVANCED_LIGO = _item(
+    DOI="10.1088/0264-9381/32/7/074001",
+    title=["Advanced LIGO"],
+    author=[{"name": "The LIGO Scientific Collaboration"}, {"given": "J", "family": "Aasi"}],
+    volume="32",
+    page="074001",
+    issued={"date-parts": [[2015, 3, 16]]},
+    type="journal-article",
+)
+OTHER_PAPER = _item(
+    DOI="10.1088/0264-9381/31/1/015001",
+    title=["Another paper by the same author"],
+    author=[{"given": "J", "family": "Aasi"}],
+    volume="31",
+    page="015001",
+    issued={"date-parts": [[2014, 1, 7]]},
+    type="journal-article",
+)
+
+
+def _results(*items: dict[str, Any]) -> dict[str, Any]:
+    return {"status": "ok", "message-type": "work-list", "message": {"items": list(items)}}
+
+
+def test_field_search_params() -> None:
+    assert field_search_params(UNTITLED) == {
+        "query.author": "Aasi",
+        "query.container-title": "classical quantum gravity",
+        "filter": "from-pub-date:2014,until-pub-date:2016",
+        "rows": FIELD_SEARCH_ROWS,
+        "select": ",".join(FIELDS),
+    }
+    assert FIELD_SEARCH_ROWS == 10
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param({"title": "Advanced LIGO"}, id="has-a-title"),
+        pytest.param({"authors": ()}, id="no-author"),
+        pytest.param({"year": None}, id="no-year"),
+        pytest.param({"venue": None}, id="no-venue"),
+    ],
+)
+def test_field_search_needs_an_author_a_year_a_venue_and_no_title(change: dict[str, Any]) -> None:
+    assert field_search_params(UNTITLED.model_copy(update=change)) is None
+
+
+async def test_a_reference_without_a_title_is_searched_by_field(settings: Settings) -> None:
+    polite = settings.model_copy(update={"contact_email": "someone@example.org"})
+    fetcher = FakeFetcher()
+    fetcher.add_json(SEARCH, _results(OTHER_PAPER, ADVANCED_LIGO), params={"query.author": "Aasi"})
+
+    works = await CrossrefSource(fetcher, polite).search(UNTITLED, limit=5)
+
+    assert [work.doi for work in works] == [OTHER_PAPER["DOI"], ADVANCED_LIGO["DOI"].lower()]
+    [call] = fetcher.calls
+    assert (call.bucket, call.kind) == ("crossref.search", "search")
+    assert call.params == {**field_search_params(UNTITLED), "mailto": "someone@example.org"}
+
+
+async def test_the_reference_string_is_searched_when_the_field_search_finds_nothing(
+    settings: Settings,
+) -> None:
+    fetcher = FakeFetcher()
+    fetcher.add_json(SEARCH, _results(), params={"query.author": "Aasi"})
+    fetcher.add_json(SEARCH, _results(ADVANCED_LIGO), params={"query.bibliographic": AASI})
+
+    works = await CrossrefSource(fetcher, settings).search(UNTITLED, limit=5)
+
+    assert [work.title for work in works] == ["Advanced LIGO"]
+    field, bibliographic = fetcher.calls
+    assert field.params["query.author"] == "Aasi"
+    assert bibliographic.params == {
+        "query.bibliographic": AASI,
+        "rows": 5,
+        "select": ",".join(FIELDS),
+    }
+
+
+async def test_the_reference_string_is_searched_when_no_field_hit_has_the_cited_numbers(
+    settings: Settings,
+) -> None:
+    fetcher = FakeFetcher()
+    fetcher.add_json(SEARCH, _results(OTHER_PAPER), params={"query.author": "Aasi"})
+    fetcher.add_json(SEARCH, _results(ADVANCED_LIGO), params={"query.bibliographic": AASI})
+
+    works = await CrossrefSource(fetcher, settings).search(UNTITLED, limit=5)
+
+    # The string search's records first, then the field search's.
+    assert [work.title for work in works] == ["Advanced LIGO", "Another paper by the same author"]
+    assert len(fetcher.calls) == 2
+
+
+async def test_without_cited_numbers_any_field_hit_stands(settings: Settings) -> None:
+    chapter = SearchQuery(
+        raw="R. W. P. Drever, in Gravitational Radiation, edited by N. Deruelle and T. Piran "
+        "(North-Holland, Amsterdam, 1983), p. 321.",
+        authors=("Drever",),
+        year=1983,
+        venue="Gravitational Radiation",
+        first_page="321",
+    )
+    fetcher = FakeFetcher()
+    fetcher.add_json(SEARCH, _results(OTHER_PAPER), params={"query.author": "Drever"})
+
+    works = await CrossrefSource(fetcher, settings).search(chapter)
+
+    assert len(works) == 1
+    [call] = fetcher.calls
+    assert call.params["query.container-title"] == "gravitational radiation"
+    assert call.params["filter"] == "from-pub-date:1982,until-pub-date:1984"
+
+
+@pytest.mark.parametrize(
+    ("venue", "words"),
+    [
+        ("Phys. Rev. D", "physics physical review reviews d"),
+        ("Astrophys. J. Lett.", "astrophysics astrophysical journal letters"),
+        ("Mon. Not. R. Astron. Soc.", "monthly notices royal astronomy astronomical society"),
+        ("Classical Quantum Gravity", "classical quantum gravity"),
+        ("Nature (London)", "nature london"),
+        ("J. Phys.: Condens. Matter", "journal physics physical condensed matter"),
+    ],
+)
+def test_container_queries_spell_out_journal_abbreviations(venue: str, words: str) -> None:
+    # Crossref matches whole words: "Phys. Rev. D" finds nothing under "Physical Review D".
+    assert container_query(venue) == words

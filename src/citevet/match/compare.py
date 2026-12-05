@@ -11,6 +11,7 @@ not reported at all.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -255,6 +256,15 @@ def _group_only(authors: Sequence[Author]) -> bool:
     return len(authors) <= 3 and all(not author.given for author in authors)
 
 
+def _other_script(author: Author) -> bool:
+    """Whether the name is written, at least in part, in a script other than the Latin one
+    (Cyrillic, Greek, Chinese...)."""
+    return any(
+        char.isalpha() and not (char.isascii() or unicodedata.name(char, "").startswith("LATIN"))
+        for char in str(author)
+    )
+
+
 def _author_issues(ref: Reference, work: Work) -> list[Issue]:
     comparison = compare_authors(ref.authors, work.authors, cited_truncated=ref.authors_truncated)
     if comparison.cited == 0 or comparison.found == 0:
@@ -262,7 +272,11 @@ def _author_issues(ref: Reference, work: Work) -> list[Issue]:
     people = [author for author in ref.authors if not is_truncation_marker(author)]
     first = people[0]
     record_names = _names(work.authors)
-    group_record = _group_only(work.authors) and not _group_only(people)
+    # A record that writes names in another script than the citation ("Пустовойт, В. И." for
+    # "V. I. Pustovoit") cannot be compared letter by letter, so it contradicts no cited name;
+    # neither can a record that lists only groups or bare names.
+    other_script = any(map(_other_script, work.authors)) and not any(map(_other_script, people))
+    uncomparable = (_group_only(work.authors) and not _group_only(people)) or other_script
     unmatched = list(comparison.unmatched_cited)
     family_found = families_in_record(unmatched, work.authors)
     issues: list[Issue] = []
@@ -293,7 +307,7 @@ def _author_issues(ref: Reference, work: Work) -> list[Issue]:
             _issue(FieldName.AUTHORS, Severity.MAJOR, message, _names(conflicting), record_names)
         )
     elif comparison.first_position is None:
-        issues.append(_first_author_issue(first, family_found[0], work, group_record))
+        issues.append(_first_author_issue(first, family_found[0], work, uncomparable))
     elif comparison.first_position > 0:
         message = (
             f"Author order differs: {first} is author {comparison.first_position + 1} in the record"
@@ -306,7 +320,7 @@ def _author_issues(ref: Reference, work: Work) -> list[Issue]:
     rest = others[1:] if comparison.first_position is None else others
     absent = [author for author, known in rest if not known]
     if absent:
-        conclusive = (len(absent) >= 2 or comparison.cited <= 3) and not group_record
+        conclusive = (len(absent) >= 2 or comparison.cited <= 3) and not uncomparable
         severity = (
             Severity.MAJOR
             if conclusive and comparison.found < _LONG_AUTHOR_LIST
@@ -347,7 +361,7 @@ def _appended_to_complete_match(
     return matched >= found and Counter(tail) == Counter(absent)
 
 
-def _first_author_issue(first: Author, family_found: bool, work: Work, group_record: bool) -> Issue:
+def _first_author_issue(first: Author, family_found: bool, work: Work, uncomparable: bool) -> Issue:
     record_names = _names(work.authors)
     if family_found:
         namesake = next(author for author in work.authors if same_family(first, author))
@@ -355,8 +369,9 @@ def _first_author_issue(first: Author, family_found: bool, work: Work, group_rec
         return _issue(FieldName.AUTHORS, Severity.MINOR, message, str(first), str(namesake))
     message = f"First author {first} is not in the record's author list"
     # Group authors ("ATLAS Collaboration") are often replaced by individual names in records,
-    # and a record listing only organisations or bare names cannot contradict a person.
-    severity = Severity.MINOR if group_record or is_organisation(first) else Severity.MAJOR
+    # and a record listing only organisations or bare names, or names in another script, cannot
+    # contradict a person.
+    severity = Severity.MINOR if uncomparable or is_organisation(first) else Severity.MAJOR
     return _issue(FieldName.AUTHORS, severity, message, str(first), record_names)
 
 

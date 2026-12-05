@@ -773,3 +773,236 @@ def test_different_subtitles_do_not_reduce_to_the_main_title() -> None:
         )
         >= 97
     )
+
+
+# --- references printed without a title -----------------------------------------------------
+
+GRAPHENE = work(
+    "Electric Field Effect in Atomically Thin Carbon Films",
+    authors=people("K. S. Novoselov", "A. K. Geim", "S. V. Morozov"),
+    year=2004,
+    venue="Science",
+    volume="306",
+    pages="666-669",
+    doi="10.1126/science.1102896",
+    type=WorkType.ARTICLE,
+)
+GRAPHENE_PRINTED = (
+    "K. S. Novoselov, A. K. Geim, S. V. Morozov, D. Jiang, Y. Zhang, S. V. Dubonos, "
+    "I. V. Grigorieva, and A. A. Firsov, Science 306, 666 (2004)."
+)
+KOHN_SHAM = work(
+    "Self-Consistent Equations Including Exchange and Correlation Effects",
+    authors=people("W. Kohn", "L. J. Sham"),
+    year=1965,
+    venue="Physical Review",
+    volume="140",
+    pages="A1133-A1138",
+    type=WorkType.ARTICLE,
+)
+GW150914 = work(
+    "Observation of Gravitational Waves from a Binary Black Hole Merger",
+    authors=people("B. P. Abbott", "R. Abbott"),
+    year=2016,
+    venue="Physical Review Letters",
+    volume="116",
+    pages="061102",
+    type=WorkType.ARTICLE,
+)
+DIRAC_FERMIONS = work(
+    "Two-dimensional gas of massless Dirac fermions in graphene",
+    authors=people("K. S. Novoselov", "A. K. Geim"),
+    year=2005,
+    venue="Nature",
+    volume="438",
+    pages="197-200",
+    type=WorkType.ARTICLE,
+)
+
+
+@pytest.mark.parametrize(
+    ("raw", "record"),
+    [
+        pytest.param(GRAPHENE_PRINTED, GRAPHENE, id="aps"),
+        pytest.param(
+            "Novoselov, K. S. et al. Nature 438, 197–200 (2005).", DIRAC_FERMIONS, id="nature"
+        ),
+        pytest.param("Kohn, W.; Sham, L. J. Phys. Rev. 1965, 140, A1133.", KOHN_SHAM, id="acs"),
+        pytest.param("Kohn W and Sham L J 1965 Phys. Rev. 140 A1133", KOHN_SHAM, id="iop"),
+        pytest.param(
+            "[2] B.P. Abbott, et al., Phys. Rev. Lett. 116 (2016) 061102.", GW150914, id="elsevier"
+        ),
+    ],
+)
+@pytest.mark.parametrize("via_identifier", [False, True])
+def test_a_reference_printed_without_a_title_is_confirmed_by_its_coordinates(
+    raw: str, record: Work, via_identifier: bool
+) -> None:
+    result = verify(ref(None, raw=raw), record, via_identifier=via_identifier)
+    assert result.accepted, result.reason
+    assert result.reason == "first author, year, volume and page agree"
+    assert result.author_match
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        pytest.param({"volume": "305"}, "volume", id="other-volume"),
+        pytest.param({"pages": "667-669"}, "page", id="other-page"),
+        pytest.param({"year": 2006, "years": []}, "year", id="years-apart"),
+        pytest.param({"authors": people("P. Kim", "A. K. Geim")}, "author", id="first-author"),
+        pytest.param({"volume": None, "pages": None}, "author and year alone", id="no-numbers"),
+        pytest.param({"pages": None}, "no page", id="no-page"),
+    ],
+)
+def test_coordinates_must_all_agree(change: dict[str, object], reason: str) -> None:
+    record = GRAPHENE.model_copy(update=change)
+    assert not verify(ref(None, raw=GRAPHENE_PRINTED), record).accepted, reason
+    assert not verify(ref(None, raw=GRAPHENE_PRINTED), record, via_identifier=True).accepted, reason
+
+
+def test_a_year_one_off_is_tolerated() -> None:
+    record = GRAPHENE.model_copy(update={"year": 2005, "years": [2005]})
+    assert verify(ref(None, raw=GRAPHENE_PRINTED), record).accepted
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        # The same author, year, volume and page, under another title: the title decides.
+        "K. S. Novoselov, A. K. Geim, Two-dimensional gas of massless Dirac fermions in graphene, "
+        "Science 306, 666 (2004).",
+        "Novoselov, K. S.; Geim, A. K. Two-Dimensional Gas of Massless Dirac Fermions in "
+        "Graphene. Science 2004, 306, 666.",
+        # A title the rules cannot read with confidence is still a title.
+        "Novoselov KS Geim AK two-dimensional gas of massless dirac fermions in graphene "
+        "Science 306 666 2004",
+    ],
+)
+def test_coordinates_never_confirm_a_record_for_a_string_with_another_title(raw: str) -> None:
+    assert not verify(ref(None, raw=raw), GRAPHENE).accepted
+    assert not verify(ref(None, raw=raw), GRAPHENE, via_identifier=True).accepted
+
+
+def test_coordinates_apply_only_to_printed_references() -> None:
+    bib = ref(None, raw=GRAPHENE_PRINTED, entry_type="article")
+    assert not verify(bib, GRAPHENE).accepted
+
+
+# --- collaboration papers and references printed as authors and an identifier ------------------
+
+AASI_PRINTED = "J. Aasi et al., Classical Quantum Gravity 32, 074001 (2015)."
+ADVANCED_LIGO = work(
+    "Advanced LIGO",
+    authors=[person("The LIGO Scientific Collaboration"), *people("J. Aasi", "B. P. Abbott")],
+    year=2015,
+    venue="Classical and Quantum Gravity",
+    volume="32",
+    pages="074001",
+    type=WorkType.ARTICLE,
+)
+
+
+@pytest.mark.parametrize("via_identifier", [False, True])
+def test_a_record_listing_its_collaboration_first_is_confirmed_by_the_cited_first_author(
+    via_identifier: bool,
+) -> None:
+    result = verify(ref(None, raw=AASI_PRINTED), ADVANCED_LIGO, via_identifier=via_identifier)
+    assert result.accepted, result.reason
+    assert result.reason == "first author, year, volume and page agree"
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        pytest.param(
+            {
+                "authors": [
+                    person("The LIGO Scientific Collaboration"),
+                    *(person(f"Member{number}", "A.") for number in range(9)),
+                    *people("J. Aasi"),
+                ]
+            },
+            "the cited first author is the eleventh",
+            id="past-the-tenth",
+        ),
+        pytest.param(
+            {"authors": people("B. P. Abbott", "J. Aasi")},
+            "a person the citation does not name comes first",
+            id="person-first",
+        ),
+        pytest.param({"pages": "074002"}, "another page", id="other-page"),
+        pytest.param({"volume": "31"}, "another volume", id="other-volume"),
+        pytest.param({"year": 2018, "years": []}, "years apart", id="other-year"),
+    ],
+)
+def test_a_collaboration_record_still_needs_every_coordinate(
+    change: dict[str, object], reason: str
+) -> None:
+    record = ADVANCED_LIGO.model_copy(update=change)
+    assert not verify(ref(None, raw=AASI_PRINTED), record).accepted, reason
+
+
+KLIMENKO_PRINTED = "S. Klimenko et al., arXiv:1511.05999 [Phys. Rev. D (to be published)]."
+KLIMENKO = work(
+    "Method for detection and reconstruction of gravitational wave transients with networks of "
+    "advanced detectors",
+    source="arxiv",
+    authors=people("S. Klimenko", "G. Vedovato", "M. Drago"),
+    year=2016,
+    arxiv_id="1511.05999",
+    type=WorkType.PREPRINT,
+)
+
+
+def test_authors_and_an_identifier_alone_are_confirmed_by_the_first_author() -> None:
+    cited = ref(None, raw=KLIMENKO_PRINTED, arxiv_id="1511.05999")
+
+    result = verify(cited, KLIMENKO, via_identifier=True)
+
+    assert result.accepted, result.reason
+    assert result.reason == "fetched by identifier; first author agrees"
+
+
+@pytest.mark.parametrize(
+    ("cited", "via_identifier", "reason"),
+    [
+        pytest.param(
+            ref(None, raw=KLIMENKO_PRINTED), False, "found by a search, not by the identifier"
+        ),
+        pytest.param(
+            ref(None, raw="J. Smith et al., arXiv:1511.05999."),
+            True,
+            "another first author",
+            id="other-author",
+        ),
+        pytest.param(
+            ref(None, raw=KLIMENKO_PRINTED, entry_type="misc"),
+            True,
+            "a BibTeX entry, not a printed reference",
+            id="bibtex",
+        ),
+        pytest.param(
+            ref(None, raw="S. Klimenko et al., Some other paper, arXiv:1511.05999."),
+            True,
+            "a printed title that is another work's",
+            id="other-title",
+        ),
+    ],
+)
+def test_the_identifier_and_first_author_rule_applies_only_to_strings_printed_that_way(
+    cited: Reference, via_identifier: bool, reason: str
+) -> None:
+    assert not verify(cited, KLIMENKO, via_identifier=via_identifier).accepted, reason
+
+
+def test_a_collaboration_listed_first_by_arxiv_still_confirms_the_cited_first_author() -> None:
+    planck = work(
+        "Planck 2015 results. XIII. Cosmological parameters",
+        source="arxiv",
+        authors=[person("Planck Collaboration"), *people("P. A. R. Ade", "N. Aghanim")],
+        year=2015,
+        arxiv_id="1502.01589",
+    )
+    cited = ref(None, raw="P. A. R. Ade et al., arXiv:1502.01589.", arxiv_id="1502.01589")
+    assert verify(cited, planck, via_identifier=True).accepted

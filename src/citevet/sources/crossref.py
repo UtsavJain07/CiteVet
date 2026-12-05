@@ -4,6 +4,11 @@ Crossref registers DOIs for most journal articles, conference papers, books and 
 fetches one record by DOI. A search sends the whole reference string to Crossref's
 ``query.bibliographic`` matcher, which weighs title, authors, venue and year together, and parses
 the top hits.
+
+A reference printed without a title (``J. Aasi et al., Classical Quantum Gravity 32, 074001
+(2015).``) gives that matcher little to weigh beyond the journal's name, which many articles
+share. It is searched by field instead: the first author's family name and the journal, among
+works published within a year of the cited one (see :func:`field_search_params`).
 """
 
 from __future__ import annotations
@@ -29,6 +34,9 @@ QUERY_LIMIT = 1000
 """Longest ``query.bibliographic`` value sent, in characters."""
 MAX_ROWS = 1000
 """Crossref's cap on ``rows``."""
+FIELD_SEARCH_ROWS = 10
+"""Records requested by a field search: its hits are the first author's works in a three-year
+window, ranked by how well their journal matches, so the cited one is often not the first."""
 
 FIELDS: tuple[str, ...] = (
     "DOI",
@@ -42,6 +50,7 @@ FIELDS: tuple[str, ...] = (
     "volume",
     "issue",
     "page",
+    "article-number",
     "ISBN",
     "issued",
     "published",
@@ -302,7 +311,7 @@ def parse_work(item: Mapping[str, Any]) -> Work | None:
         publisher=_text(item.get("publisher")),
         volume=_plain(item.get("volume")),
         issue=_plain(item.get("issue")),
-        pages=_plain(item.get("page")),
+        pages=_plain(item.get("page")) or _plain(item.get("article-number")),
         doi=doi,
         isbns=_isbns(item.get("ISBN")),
         type=TYPE_MAP.get(kind, WorkType.OTHER) if isinstance(kind, str) else WorkType.OTHER,
@@ -353,6 +362,119 @@ def _clip(text: str, limit: int) -> str:
     return cut[:space] if space > limit // 2 else cut
 
 
+# Words that journal abbreviations shorten, spelled out for ``query.container-title``, which
+# matches whole words: "Phys. Rev. D" finds nothing under "Physical Review D". An abbreviation
+# with two readings gets both.
+_CONTAINER_WORDS: dict[str, str] = {
+    "acad": "academy",
+    "adv": "advances",
+    "am": "american",
+    "ann": "annals annalen",
+    "annu": "annual",
+    "appl": "applied",
+    "astron": "astronomy astronomical",
+    "astrophys": "astrophysics astrophysical",
+    "biol": "biology biological",
+    "chem": "chemistry chemical",
+    "class": "classical",
+    "commun": "communications",
+    "comput": "computational computer computing",
+    "condens": "condensed",
+    "cosmol": "cosmology",
+    "eur": "european",
+    "exp": "experimental",
+    "gen": "general",
+    "geophys": "geophysics geophysical",
+    "grav": "gravity",
+    "gravit": "gravitation",
+    "instrum": "instruments instrumentation",
+    "int": "international",
+    "j": "journal",
+    "jpn": "japan japanese",
+    "lett": "letters",
+    "mater": "materials",
+    "math": "mathematics mathematical",
+    "mech": "mechanics",
+    "med": "medicine medical",
+    "mod": "modern",
+    "mol": "molecular",
+    "mon": "monthly",
+    "nat": "nature natural",
+    "natl": "national",
+    "not": "notices",
+    "nucl": "nuclear",
+    "opt": "optics optical",
+    "phys": "physics physical",
+    "proc": "proceedings",
+    "prog": "progress",
+    "r": "royal",
+    "relativ": "relativity",
+    "rep": "reports",
+    "res": "research",
+    "rev": "review reviews",
+    "sci": "science sciences",
+    "soc": "society",
+    "sov": "soviet",
+    "stat": "statistics statistical",
+    "theor": "theoretical",
+    "trans": "transactions",
+}
+_CONTAINER_WORD_RE = re.compile(r"[^\W\d_]+|\d+")
+
+
+def container_query(venue: str) -> str:
+    """``venue`` in words for ``query.container-title``, abbreviations spelled out:
+    ``"Phys. Rev. D"`` → ``"physics physical review reviews d"``."""
+    words = _CONTAINER_WORD_RE.findall(venue.lower())
+    return " ".join(_CONTAINER_WORDS.get(word, word) for word in words)
+
+
+def field_search_params(query: SearchQuery) -> dict[str, ParamValue] | None:
+    """Field queries for a reference without a title, or ``None`` when ``query`` is not one.
+
+    The first author's family name goes to ``query.author`` and the venue, its abbreviations
+    spelled out (:func:`container_query`), to ``query.container-title``; only works published
+    within a year of the cited one count. ``J. Aasi et al., Classical Quantum Gravity 32, 074001
+    (2015)`` becomes author "Aasi", container "classical quantum gravity", 2014 to 2016. Needs
+    no title, and a first author, a year and a venue.
+    """
+    if query.title or not query.authors or query.year is None or not query.venue:
+        return None
+    family = _clip(collapse_ws(query.authors[0]), QUERY_LIMIT)
+    venue = _clip(container_query(query.venue), QUERY_LIMIT)
+    if not family or not venue:
+        return None
+    return {
+        "query.author": family,
+        "query.container-title": venue,
+        "filter": f"from-pub-date:{query.year - 1},until-pub-date:{query.year + 1}",
+        "rows": FIELD_SEARCH_ROWS,
+        "select": ",".join(FIELDS),
+    }
+
+
+def _locates(work: Work, query: SearchQuery) -> bool:
+    """Whether ``work`` has the volume and first page (or article number) ``query`` cites."""
+    if not (query.volume and query.first_page and work.volume and work.pages):
+        return False
+    return _number(work.volume) == _number(query.volume) and _number(
+        _PAGE_SPLIT_RE.split(work.pages.strip(), maxsplit=1)[0]
+    ) == _number(query.first_page)
+
+
+_PAGE_SPLIT_RE = re.compile(r"\s*[-–—−‐‑]{1,2}\s*")
+
+
+def _number(value: str) -> str:
+    """A volume or page without leading zeros or case: ``"074001"`` → ``"74001"``."""
+    text = value.strip().lower()
+    prefix = text.rstrip("0123456789")
+    if prefix == text:
+        return text
+    digits = text[len(prefix) :]
+    return f"{prefix}{int(digits)}" if digits.isdigit() else text
+
+
 class CrossrefSource(Source):
     """Looks up DOIs and searches reference strings in Crossref."""
 
@@ -377,15 +499,37 @@ class CrossrefSource(Source):
         return parse_lookup(_decode(response))
 
     async def search(self, query: SearchQuery, *, limit: int = 5) -> list[Work]:
-        text = _clip(collapse_ws(query.raw), QUERY_LIMIT)
-        if not text or limit < 1:
+        """Candidates for ``query``, best first.
+
+        A reference without a title is first searched by field (:func:`field_search_params`),
+        which returns up to :data:`FIELD_SEARCH_ROWS` records. When that finds nothing, or none
+        of its records has the volume and first page the reference cites, the reference string
+        goes to ``query.bibliographic`` as for any other reference, and its records follow.
+        """
+        if limit < 1:
             return []
+        fields = field_search_params(query)
+        found: list[Work] = []
+        if fields is not None:
+            found = await self._search({**fields, **self._contact()})
+            if any(_locates(work, query) for work in found) or (
+                found and not (query.volume and query.first_page)
+            ):
+                return found
+        text = _clip(collapse_ws(query.raw), QUERY_LIMIT)
+        if not text:
+            return found
         params: dict[str, ParamValue] = {
             "query.bibliographic": text,
             "rows": min(limit, MAX_ROWS),
             "select": ",".join(FIELDS),
             **self._contact(),
         }
+        works = (await self._search(params))[:limit]
+        known = {work.doi for work in works}
+        return works + [work for work in found if work.doi not in known]
+
+    async def _search(self, params: dict[str, ParamValue]) -> list[Work]:
         response = await self.http.get(
             "crossref.search",
             f"{BASE_URL}/works",
@@ -397,7 +541,7 @@ class CrossrefSource(Source):
             return []
         works = parse_search(_decode(response))
         logger.debug("Crossref search returned %d usable records", len(works))
-        return works[:limit]
+        return works
 
     def _contact(self) -> dict[str, ParamValue]:
         """``mailto`` for Crossref's polite pool, sent only when the user configured an address."""

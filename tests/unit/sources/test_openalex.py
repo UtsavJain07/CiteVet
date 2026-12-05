@@ -20,6 +20,7 @@ from citevet.sources.openalex import (
     SELECT,
     OpenAlexSource,
     budget_exhausted,
+    coordinates_params,
     parse_lookup,
     parse_search,
     parse_work,
@@ -455,17 +456,57 @@ async def test_search_with_nothing_to_send(settings: Settings) -> None:
     assert fetcher.calls == []
 
 
-async def test_spent_budget_makes_openalex_unavailable(settings: Settings) -> None:
+async def test_a_spent_budget_stops_only_the_metered_search(
+    settings: Settings, load: Loader
+) -> None:
     fetcher = FakeFetcher()
     fetcher.add_json(AUTOCOMPLETE, NO_SUGGESTIONS)
     fetcher.add(WORKS, json_response(DAILY_BUDGET_BODY, status=429, url=WORKS))
+    fetcher.add_json(LOOKUP + "10.1038/nature14539", load("work_journal_article"))
+    source = OpenAlexSource(fetcher, settings)
+
+    # Autocomplete has answered for the title: the refused search finds nothing, and the
+    # attempt is an answer rather than a failure.
+    assert await source.search(SearchQuery(raw=BERT, title=BERT)) == []
+    assert source.metered_exhausted
+    assert fetcher.unavailable_reason("openalex") is None
+    # The free endpoints go on answering; no metered search is sent again.
+    assert await source.search(SearchQuery(raw=BERT, title=BERT)) == []
+    assert await source.by_doi("10.1038/nature14539") is not None
+    assert [call.url for call in fetcher.calls] == [
+        AUTOCOMPLETE,
+        WORKS,
+        AUTOCOMPLETE,
+        LOOKUP + "10.1038/nature14539",
+    ]
+
+
+async def test_a_spent_budget_leaves_unanswered_what_only_a_metered_request_answers(
+    settings: Settings,
+) -> None:
+    fetcher = FakeFetcher()
+    fetcher.add(WORKS, json_response(DAILY_BUDGET_BODY, status=429, url=WORKS))
+    source = OpenAlexSource(fetcher, settings)
+
+    # Nothing else asked OpenAlex about these, so they fail rather than find nothing.
+    with pytest.raises(SourceUnavailable, match="daily budget used up"):
+        await source.search(LOCATED)
+    with pytest.raises(SourceUnavailable, match="daily budget used up"):
+        await source.search(SearchQuery(raw="Deep learning"))
+    assert len(fetcher.calls) == 1
+    assert fetcher.unavailable_reason("openalex") is None
+
+
+async def test_a_spent_budget_on_a_free_endpoint_makes_openalex_unavailable(
+    settings: Settings,
+) -> None:
+    fetcher = FakeFetcher()
+    fetcher.add(AUTOCOMPLETE, json_response(DAILY_BUDGET_BODY, status=429, url=AUTOCOMPLETE))
     source = OpenAlexSource(fetcher, settings)
 
     with pytest.raises(SourceUnavailable, match="daily budget used up"):
         await source.search(SearchQuery(raw=BERT, title=BERT))
     assert fetcher.unavailable_reason("openalex") == "daily budget used up"
-    with pytest.raises(SourceUnavailable):
-        await source.by_doi("10.1038/nature14539")
 
 
 async def test_budget_header_alone_is_enough(settings: Settings) -> None:
@@ -604,3 +645,68 @@ async def test_low_budget_skips_the_metered_title_search(settings: Settings) -> 
     assert works == []
     assert source.remaining_budget == 120
     assert [call.url for call in fetcher.calls] == [AUTOCOMPLETE]
+
+
+# --- references located by volume, first page and year ----------------------------------------
+
+LOCATED = SearchQuery(
+    raw="J. Aasi et al., Classical Quantum Gravity 32, 074001 (2015).",
+    authors=("Aasi",),
+    year=2015,
+    venue="Classical Quantum Gravity",
+    volume="32",
+    first_page="074001",
+)
+ADVANCED_LIGO: dict[str, Any] = {
+    "meta": {"count": 1},
+    "results": [
+        _item(
+            id="https://openalex.org/W1529429898",
+            display_name="Advanced LIGO",
+            doi="https://doi.org/10.1088/0264-9381/32/7/074001",
+            publication_year=2015,
+            biblio={"volume": "32", "issue": "7", "first_page": "074001", "last_page": None},
+            authorships=[
+                {"author": {"display_name": "J. Aasi"}},
+                {"author": {"display_name": "B. P. Abbott"}},
+            ],
+        )
+    ],
+}
+
+
+async def test_a_reference_located_by_its_numbers_is_looked_up_with_a_filter(
+    settings: Settings,
+) -> None:
+    fetcher = FakeFetcher()
+    fetcher.add_json(WORKS, ADVANCED_LIGO)
+
+    works = await OpenAlexSource(fetcher, settings).search(LOCATED, limit=5)
+
+    assert [(work.volume, work.pages) for work in works] == [("32", "074001")]
+    [call] = fetcher.calls
+    assert call.url == WORKS
+    assert (call.bucket, call.kind) == ("openalex.search", "search")
+    assert call.params == {
+        "filter": "biblio.volume:32,biblio.first_page:074001,publication_year:2014-2016",
+        "per_page": 5,
+        "select": SELECT,
+    }
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param({"title": "Advanced LIGO"}, id="has-a-title"),
+        pytest.param({"year": None}, id="no-year"),
+        pytest.param({"volume": None}, id="no-volume"),
+        pytest.param({"first_page": None}, id="no-page"),
+        pytest.param({"first_page": "074001,074002"}, id="page-breaks-the-filter"),
+        pytest.param({"volume": "32|33"}, id="volume-breaks-the-filter"),
+    ],
+)
+def test_the_filter_needs_volume_first_page_and_year_and_no_title(
+    change: dict[str, Any],
+) -> None:
+    assert coordinates_params(LOCATED.model_copy(update=change), 5) is None
+    assert coordinates_params(LOCATED, 0) is None

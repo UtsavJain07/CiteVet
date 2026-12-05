@@ -23,6 +23,16 @@ class SearchQuery(BaseModel):
     """Family names in cited order."""
     year: int | None = None
     venue: str | None = None
+    volume: str | None = None
+    first_page: str | None = None
+    """The first page or article number: ``"666"`` for pages ``666–669``."""
+
+    @property
+    def located(self) -> bool:
+        """Whether a reference without a title is located by its volume, first page and year:
+        ``A. K. Geim, Science 324, 1530 (2009).`` A source can look such a work up by these
+        numbers rather than by words."""
+        return self.title is None and bool(self.volume and self.first_page and self.year)
 
 
 class Source:

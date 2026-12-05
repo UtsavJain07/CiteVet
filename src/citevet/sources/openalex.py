@@ -4,6 +4,14 @@ OpenAlex merges Crossref, DataCite, PubMed, arXiv and repository records into on
 also covers conference papers without a DOI. Single-work lookups are free. Searches draw on a
 daily budget that resets at midnight UTC: about 100 searches a day without an API key, shared by
 everyone behind the same IP address, and about 1,000 with a free key.
+
+A reference printed without a title but with its volume, first page and year (``A. K. Geim,
+Science 324, 1530 (2009).``) is looked up by those numbers with a filter, which costs a tenth of
+a search and finds the work itself rather than works that share its words (see
+:func:`coordinates_params`).
+
+Once the daily budget is spent, only the requests that draw on it (searches and filters) stop:
+autocomplete and single-work lookups cost nothing and go on answering for the rest of the run.
 """
 
 from __future__ import annotations
@@ -113,6 +121,31 @@ def search_params(query: SearchQuery, limit: int) -> dict[str, ParamValue] | Non
         return None
     params["search"] = raw
     return params
+
+
+_FILTER_VOLUME_RE = re.compile(r"\d{1,6}")
+_FILTER_PAGE_RE = re.compile(r"[A-Za-z]{0,2}\d{1,7}[a-z]?")
+
+
+def coordinates_params(query: SearchQuery, limit: int) -> dict[str, ParamValue] | None:
+    """Query parameters that look a work up by its volume, first page and year, or ``None``.
+
+    Only for a query without a title that has all three (see
+    :attr:`~citevet.sources.base.SearchQuery.located`), and values that cannot break OpenAlex's
+    filter syntax. Works published a year before or after the cited one count too.
+    """
+    if limit < 1 or not query.located or query.year is None:
+        return None
+    volume = (query.volume or "").strip()
+    page = (query.first_page or "").strip()
+    if not _FILTER_VOLUME_RE.fullmatch(volume) or not _FILTER_PAGE_RE.fullmatch(page):
+        return None
+    years = f"{query.year - 1}-{query.year + 1}"
+    return {
+        "filter": f"biblio.volume:{volume},biblio.first_page:{page},publication_year:{years}",
+        "per_page": min(limit, MAX_PER_PAGE),
+        "select": SELECT,
+    }
 
 
 AUTOCOMPLETE_FETCH = 3
@@ -358,6 +391,9 @@ class OpenAlexSource(Source):
         super().__init__(http, settings)
         self.remaining_budget: float | None = None
         """Credits left today, from the last fresh response's ``X-RateLimit-Remaining``."""
+        self.metered_exhausted = False
+        """Whether a search or filter was refused for a spent daily budget. No more are sent in
+        this run; autocomplete and single-work lookups, which cost nothing, still are."""
 
     async def by_doi(self, doi: str) -> Work | None:
         normalized = normalize_doi(doi)
@@ -376,24 +412,53 @@ class OpenAlexSource(Source):
 
         A title is first looked up through autocomplete, whose candidates are then fetched as
         full records: neither request counts against the daily budget. Only when autocomplete
-        offers nothing resembling the title does the metered title search run.
+        offers nothing resembling the title does the metered title search run; with the budget
+        low or spent, autocomplete's answer stands and nothing is found. A reference without a
+        title that gives its volume, first page and year is looked up by those instead
+        (:func:`coordinates_params`).
+
+        Raises :class:`SourceUnavailable` for a filter or a search of the whole string that the
+        spent budget prevents: OpenAlex has not answered those.
         """
         if limit < 1:
             return []
-        if query.title:
+        params = coordinates_params(query, limit)
+        autocompleted = False
+        if params is None and query.title:
             found = await self._autocomplete_matches(query.title, limit)
             if found:
                 return found
+            autocompleted = bool(autocomplete_text(query.title))
             if self.remaining_budget is not None and self.remaining_budget < METERED_RESERVE:
                 logger.debug(
                     "OpenAlex budget low (%s credits); skipping the title search",
                     self.remaining_budget,
                 )
                 return []
-        params = search_params(query, limit)
+        if params is None:
+            params = search_params(query, limit)
         if params is None:
             return []
-        response = await self._get("openalex.search", f"{BASE_URL}/works", params, kind="search")
+        works = await self._metered_works(params, limit)
+        if works is not None:
+            return works
+        if autocompleted:
+            # Autocomplete has answered for the title; the search would only have looked further.
+            return []
+        raise SourceUnavailable(SOURCE, BUDGET_REASON)
+
+    async def _metered_works(
+        self, params: Mapping[str, ParamValue], limit: int
+    ) -> list[Work] | None:
+        """The records of a search or filter, which draw on the daily budget; ``None`` when the
+        budget is spent, now or earlier in the run."""
+        if self.metered_exhausted:
+            return None
+        response = await self._send("openalex.search", f"{BASE_URL}/works", params, "search")
+        if response.status == 429:
+            self.metered_exhausted = True
+            logger.warning("OpenAlex's daily budget is spent: no more searches in this run")
+            return None
         if response.status == 404:
             return []
         return parse_search(_decode(response))[:limit]
@@ -429,17 +494,28 @@ class OpenAlexSource(Source):
         *,
         kind: RequestKind = "lookup",
     ) -> HttpResponse:
-        """GET with the API key, turning a spent daily budget into :class:`SourceUnavailable`."""
+        """GET a free endpoint (a lookup or autocomplete) with the API key.
+
+        These cost nothing from the daily budget, so a refusal for a spent budget means OpenAlex
+        cannot be used at all: it is marked unavailable and :class:`SourceUnavailable` raised.
+        """
+        response = await self._send(bucket, url, params, kind)
+        if response.status == 429:
+            self.http.mark_unavailable(SOURCE, BUDGET_REASON)
+            raise SourceUnavailable(SOURCE, BUDGET_REASON)
+        return response
+
+    async def _send(
+        self, bucket: str, url: str, params: Mapping[str, ParamValue], kind: RequestKind
+    ) -> HttpResponse:
+        """GET with the API key. A 429 for a spent daily budget comes back as it is."""
         full_params = {**params, **self._credentials()}
         response = await self.http.get(
             bucket, url, params=full_params, accept=(200, 404, 429), kind=kind
         )
         self._note_budget(response)
-        if response.status != 429:
+        if response.status != 429 or budget_exhausted(response):
             return response
-        if budget_exhausted(response):
-            self.http.mark_unavailable(SOURCE, BUDGET_REASON)
-            raise SourceUnavailable(SOURCE, BUDGET_REASON)
         # A per-second limit or a busy moment: ask again without accepting 429, so the HTTP layer
         # applies its usual Retry-After handling and backoff.
         logger.debug("OpenAlex rate limit hit; retrying through the HTTP layer")
