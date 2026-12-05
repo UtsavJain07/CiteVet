@@ -672,3 +672,65 @@ def test_wording_stays_neutral() -> None:
     assert not any(
         word in message for message in messages for word in ("fake", "fabricat", "bogus")
     )
+
+
+# --- author lists that records shorten, and invented given names ------------------------------
+
+
+def test_record_listing_fewer_authors_is_not_a_major_issue() -> None:
+    belskaya = people("I. N. Belskaya", "V. G. Shevchenko")
+    cited = ref("Opposition effect of asteroids", authors=belskaya)
+    record = work("Opposition Effect of Asteroids", authors=people("I. N. Belskaya"), year=2000)
+    severities = {issue.severity for issue in compare(cited, record)}
+    assert Severity.MAJOR not in severities
+
+
+def test_contributors_appended_after_the_record_authors_are_minor() -> None:
+    names = [f"Author{i} A." for i in range(1, 6)]
+    extras = [f"Investigator{i} B." for i in range(1, 30)]
+    cited = ref("A randomized trial of something", authors=people(*names, *extras))
+    record = work("A randomized trial of something", authors=people(*names), year=2016)
+    assert all(issue.severity is Severity.MINOR for issue in compare(cited, record))
+
+
+def test_wrong_names_inside_the_list_are_still_major() -> None:
+    cited = ref(
+        "Plug and play language models",
+        authors=people("Sumanth Dathathri", "Maria Garcia", "Andrea Madotto", "John Smith"),
+    )
+    record = work(
+        "Plug and play language models",
+        authors=people("Sumanth Dathathri", "Andrea Madotto", "Janice Lan", "Jane Hung"),
+        year=2020,
+    )
+    assert (FieldName.AUTHORS, Severity.MAJOR) in _summary(compare(cited, record))
+
+
+def test_invented_given_names_on_several_authors_are_major() -> None:
+    cited = ref(
+        "Plug and play language models: a simple approach to controlled text generation",
+        authors=people("Prakhar Dathathri", "Andrea Madotto", "Zhaojiang Lan", "Jason Liu"),
+    )
+    record = work(
+        "Plug and Play Language Models: A Simple Approach to Controlled Text Generation",
+        authors=people("Sumanth Dathathri", "Andrea Madotto", "Janice Lan", "Rosanne Liu"),
+        year=2020,
+    )
+    issues = compare(cited, record)
+    assert (FieldName.AUTHORS, Severity.MAJOR) in _summary(issues)
+    assert any("Given names differ" in issue.message for issue in issues)
+
+
+def test_one_different_given_name_stays_minor() -> None:
+    cited = ref("Deep residual learning", authors=people("Bill He", "Xiangyu Zhang"))
+    authors = people("Kaiming He", "Xiangyu Zhang")
+    record = work("Deep residual learning", authors=authors, year=2016)
+    assert all(issue.severity is Severity.MINOR for issue in compare(cited, record))
+
+
+def test_appended_names_sharing_family_names_with_authors_stay_minor() -> None:
+    authors = people("Martin Reck", "Delvys Rodriguez-Abreu", "Andrew G. Robinson", "Rina Hui")
+    appended = people("A. Robinson", "R. Hui", "K. Reck", "J. Smith")
+    cited = ref("Pembrolizumab versus chemotherapy", authors=[*authors, *appended])
+    record = work("Pembrolizumab versus Chemotherapy", authors=authors, year=2016)
+    assert all(issue.severity is Severity.MINOR for issue in compare(cited, record))

@@ -11,6 +11,7 @@ not reported at all.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -265,22 +266,45 @@ def _author_issues(ref: Reference, work: Work) -> list[Issue]:
     unmatched = list(comparison.unmatched_cited)
     family_found = families_in_record(unmatched, work.authors)
     issues: list[Issue] = []
+    if (
+        unmatched
+        and comparison.first_position == 0
+        and _appended_to_complete_match(people, unmatched, comparison.found)
+    ):
+        # Every record author is matched and the extra names come after them: the record lists
+        # fewer people (or the citation adds contributors), whatever the extra names look like.
+        message = f"Not in the record's author list: {_names(unmatched)}"
+        return [_issue(FieldName.AUTHORS, Severity.MINOR, message, _names(unmatched), record_names)]
     others = list(zip(unmatched, family_found, strict=True))
-    if comparison.first_position is None:
-        others = others[1:]
+    first_renamed = comparison.first_position is None and family_found[0]
+    renamed = [author for author, known in others[1:] if known] if first_renamed else []
+    if not first_renamed:
+        renamed = [
+            author
+            for author, known in (others[1:] if comparison.first_position is None else others)
+            if known
+        ]
+    if first_renamed and renamed:
+        # Several people under the right family names but the wrong given names is how invented
+        # author lists look; one such difference is more often a nickname or a typo.
+        conflicting = [first, *renamed]
+        message = f"Given names differ from the record for {_names(conflicting)}"
+        issues.append(
+            _issue(FieldName.AUTHORS, Severity.MAJOR, message, _names(conflicting), record_names)
+        )
+    elif comparison.first_position is None:
         issues.append(_first_author_issue(first, family_found[0], work, group_record))
     elif comparison.first_position > 0:
         message = (
             f"Author order differs: {first} is author {comparison.first_position + 1} in the record"
         )
         issues.append(_issue(FieldName.AUTHORS, Severity.MINOR, message, str(first), record_names))
-    renamed = [author for author, known in others if known]
-    absent = [author for author, known in others if not known]
-    if renamed:
+    if renamed and not first_renamed:
+        severity = Severity.MAJOR if len(renamed) >= 2 else Severity.MINOR
         message = f"Given names differ for {_names(renamed)}"
-        issues.append(
-            _issue(FieldName.AUTHORS, Severity.MINOR, message, _names(renamed), record_names)
-        )
+        issues.append(_issue(FieldName.AUTHORS, severity, message, _names(renamed), record_names))
+    rest = others[1:] if comparison.first_position is None else others
+    absent = [author for author, known in rest if not known]
     if absent:
         conclusive = (len(absent) >= 2 or comparison.cited <= 3) and not group_record
         severity = (
@@ -304,6 +328,23 @@ def _author_issues(ref: Reference, work: Work) -> list[Issue]:
             _issue(FieldName.AUTHORS, Severity.MINOR, message, comparison.cited, comparison.found)
         )
     return issues
+
+
+def _appended_to_complete_match(
+    people: Sequence[Author], absent: Sequence[Author], found: int
+) -> bool:
+    """Whether every record author was matched and the cited names missing from the record are
+    exactly the last ones cited: the shape of a record that lists fewer people (a truncated or
+    incomplete record, or a citation that also lists contributors), not of a wrong author list.
+
+    Compared as a multiset of the list's tail, because such lists often repeat a name that also
+    appears among the authors.
+    """
+    if not absent or len(absent) >= len(people):
+        return False
+    matched = len(people) - len(absent)
+    tail = people[matched:]
+    return matched >= found and Counter(tail) == Counter(absent)
 
 
 def _first_author_issue(first: Author, family_found: bool, work: Work, group_record: bool) -> Issue:

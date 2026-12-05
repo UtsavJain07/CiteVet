@@ -36,6 +36,9 @@ _PARTIAL_MAX_OFFSET = 4
 _SUBTITLE_RE = re.compile(r":\s|\s(?:-{1,3}|[–—])\s")
 _MAIN_TITLE_MIN_WORDS = 3
 _MAIN_TITLE_MIN_CHARS = 12
+_LABEL_RE = re.compile(r":\s")
+_AFTER_LABEL_MIN_WORDS = 5
+_AFTER_LABEL_MIN_CHARS = 30
 
 _NOTICE_RE = re.compile(
     r"^(?:"
@@ -71,8 +74,8 @@ class Thresholds:
     """Same, when the first author also matches and the years are within ``year_tolerance``."""
     exact_title: float = 97.0
     """At or above this the titles count as identical; below it the difference is reported."""
-    distinctive_tokens: int = 5
-    distinctive_chars: int = 30
+    distinctive_tokens: int = 4
+    distinctive_chars: int = 25
     """A normalised title with at least this many words and characters is distinctive."""
     raw_min_chars: int = 25
     """Shortest record title accepted from a reference string when the record has no authors."""
@@ -131,6 +134,54 @@ def _main_title(title: str) -> str | None:
     return main
 
 
+_SUBTITLE_AGREEMENT = 60.0
+
+
+def _subtitle(title: str) -> str | None:
+    parts = _SUBTITLE_RE.split(title, maxsplit=1)
+    return parts[1].strip() if len(parts) == 2 and parts[1].strip() else None
+
+
+def _subtitles_conflict(cited: str, records: list[str]) -> bool:
+    """Whether the cited title and every record title carry clearly different subtitles.
+
+    Dropping the cited subtitle is meant for a citation that adds one the record lacks (or a
+    record that adds one), not for two different subtitles under the same main title: that is
+    how a related paper ("..., part 2: ...") or a spliced title looks.
+    """
+    cited_sub = _subtitle(cited)
+    if cited_sub is None:
+        return False
+    record_subs = [_subtitle(record) for record in records]
+    if any(sub is None for sub in record_subs):
+        return False
+    cited_norm = normalize_title(cited_sub)
+    return all(
+        fuzz.token_sort_ratio(cited_norm, normalize_title(sub)) < _SUBTITLE_AGREEMENT
+        for sub in record_subs
+        if sub is not None
+    )
+
+
+def _after_label(title: str) -> str | None:
+    """The part of a cited title after a leading label, when it can name a work by itself.
+
+    Titles copied from some indexes start with the journal section or article type ("Higher
+    Neural Functions and Behavior: The role of ...", "Research Article: ..."). What follows the
+    colon is tried on its own when it is long enough not to match some other work by chance.
+    """
+    parts = _LABEL_RE.split(title, maxsplit=1)
+    if len(parts) < 2:
+        return None
+    rest = parts[1].strip()
+    if (
+        len(rest.split()) < _AFTER_LABEL_MIN_WORDS
+        or len(normalize_title(rest)) < _AFTER_LABEL_MIN_CHARS
+    ):
+        return None
+    return rest
+
+
 @dataclass(frozen=True, slots=True)
 class _TitleScore:
     """The best similarity between a cited title and a record, and the form that reached it."""
@@ -147,12 +198,15 @@ def _score_titles(titles: list[str], found: str | Work) -> _TitleScore:
 
     A whole title wins a tie with a shortened one.
     """
-    records = [
-        normalize_title(title)
-        for title in (_record_titles(found) if isinstance(found, Work) else [found])
-    ]
+    raw_records = _record_titles(found) if isinstance(found, Work) else [found]
+    records = [normalize_title(title) for title in raw_records]
     forms = [(title, False) for title in titles]
-    forms += [(main, True) for title in titles if (main := _main_title(title)) is not None]
+    forms += [
+        (main, True)
+        for title in titles
+        if (main := _main_title(title)) is not None and not _subtitles_conflict(title, raw_records)
+    ]
+    forms += [(rest, True) for title in titles if (rest := _after_label(title)) is not None]
     best = _TitleScore(0.0, titles[0] if titles else "", shortened=False)
     for form, shortened in forms:
         cited = normalize_title(form)

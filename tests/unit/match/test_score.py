@@ -736,3 +736,40 @@ def test_thresholds_can_be_tightened() -> None:
     assert verify(cited, TRANSFORMER).accepted
     assert not verify(cited, TRANSFORMER, thresholds=Thresholds(title=97.0)).accepted
     assert DEFAULT.title == 90.0
+
+
+def test_section_label_in_front_of_a_title_is_tolerated() -> None:
+    from citevet.match.score import title_similarity
+
+    cited = (
+        "Higher Neural Functions and Behavior: The role of aperiodic spectral slope in "
+        "event-related potentials and cognition among children with and without attention "
+        "deficit hyperactivity disorder"
+    )
+    record = (
+        "The role of aperiodic spectral slope in event-related potentials and cognition among "
+        "children with and without attention deficit hyperactivity disorder"
+    )
+    assert title_similarity(cited, record) >= 97
+    assert title_similarity("BERT: Pre-training", "Pre-training") < 90
+
+
+def test_different_subtitles_do_not_reduce_to_the_main_title() -> None:
+    from citevet.match.score import title_similarity
+
+    record = (
+        "Robust Design and Analysis of Clinical Trials With Nonproportional Hazards: "
+        "A Straw Man Guidance From a Cross-Pharma Working Group"
+    )
+    spliced = (
+        "Robust Design and Analysis of Clinical Trials With Nonproportional Hazards: "
+        "part 2: Second level analysis with PEB"
+    )
+    assert title_similarity(spliced, record) < 90
+    # A citation that only adds a subtitle the record lacks still matches its main title.
+    assert (
+        title_similarity(
+            "Learning with Kernels: Support Vector Machines and Beyond", "Learning with Kernels"
+        )
+        >= 97
+    )
