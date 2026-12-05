@@ -1,0 +1,211 @@
+% Bibliography for chapter 3, maintained by hand.
+% Strings come first so the entries below can use them.
+
+@preamble{ "\newcommand{\noopsort}[1]{}" }
+
+@string{nips   = "Advances in Neural Information Processing Systems"}
+@STRING{icml   = "International Conference on Machine Learning"}
+@String{procof = "Proceedings of the "}
+@string{jmlr   = {Journal of Machine Learning Research}}
+@string{icml15 = procof # "32nd " # icml}
+
+@ARTICLE{Hochreiter1997,
+  AUTHOR  = "Sepp Hochreiter and J{\"u}rgen Schmidhuber",
+  TITLE   = "Long Short-Term Memory",
+  JOURNAL = "Neural Computation",
+  VOLUME  = 9,
+  NUMBER  = 8,
+  PAGES   = "1735--1780",
+  YEAR    = 1997,
+  MONTH   = nov,
+  DOI     = "10.1162/neco.1997.9.8.1735",
+}
+
+@article{srivastava2014dropout,
+  title   = {Dropout: A Simple Way to Prevent Neural Networks from Overfitting},
+  author  = {Srivastava, Nitish and Hinton, Geoffrey and Krizhevsky, Alex and Sutskever, Ilya and Salakhutdinov, Ruslan},
+  journal = jmlr,
+  volume  = {15},
+  number  = {56},
+  pages   = {1929--1958},
+  year    = {2014},
+  url     = {http://jmlr.org/papers/v15/srivastava14a.html}
+}
+
+@InProceedings{ioffe2015batch,
+  author    = {Sergey Ioffe and Christian Szegedy},
+  title     = {Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift},
+  booktitle = icml15,
+  pages     = {448--456},
+  year      = {2015},
+  month     = jul # "~6--11",
+  % note    = {check the page numbers},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {37},
+}
+
+Entries below came from colleagues' files.
+
+@article{erdos1959random,
+  author  = {P. Erd{\H{o}}s and A. R{\'e}nyi},
+  title   = {On Random Graphs {I}},
+  journal = {Publicationes Mathematicae Debrecen},
+  volume  = {6},
+  pages   = {290--297},
+  year    = {1959}
+}
+
+@inproceedings{ajtai1983sorting,
+  author    = {Mikl{\'o}s Ajtai and J{\'a}nos Koml{\'o}s and Endre Szemer{\'e}di},
+  title     = {An $O(n \log n)$ Sorting Network},
+  booktitle = procof # "Fifteenth Annual {ACM} Symposium on Theory of Computing",
+  pages     = {1--9},
+  year      = {1983},
+  publisher = {ACM},
+}
+
+@article{wainwright2009sharp,
+  author  = {Martin J. Wainwright},
+  title   = {Sharp Thresholds for High-Dimensional and Noisy Sparsity Recovery Using $\ell_{1}$-Constrained Quadratic Programming ({Lasso})},
+  journal = {IEEE Transactions on Information Theory},
+  volume  = {55},
+  number  = {5},
+  pages   = {2183--2202},
+  year    = {2009},
+  doi     = {10.1109/TIT.2009.2016018}
+}
+
+@article{silver2017mastering,
+  author  = {Silver, David et al.},
+  title   = {Mastering the game of {Go} without human knowledge},
+  journal = {Nature},
+  volume  = {550},
+  pages   = {354--359},
+  year    = {2017},
+}
+
+@inproceedings{papineni2002bleu,
+  author   = {Kishore Papineni and Salim Roukos and Todd Ward and Wei-Jing Zhu},
+  title    = {{BLEU}: a Method for Automatic Evaluation of Machine Translation},
+  pages    = {311--318},
+  crossref = {acl2002},
+}
+
+@misc{radford2021clip,
+  title         = {Learning Transferable Visual Models From Natural Language Supervision},
+  author        = {Alec Radford and Jong Wook Kim and Chris Hallacy and others},
+  year          = {2021},
+  eprint        = {2103.00020},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV}
+}
+
+@article{ioffe2015batch,
+  title   = {Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift},
+  author  = {Ioffe, Sergey and Szegedy, Christian},
+  journal = {arXiv preprint arXiv:1502.03167},
+  year    = {2015}
+}
+
+% @article{removed2019,
+%   title = {A Paper We No Longer Cite},
+%   year  = {2019},
+% }
+
+@comment{Everything below is not a journal or conference paper.}
+
+@misc{pytorch_docs,
+  title        = {{PyTorch} Documentation},
+  howpublished = {\url{https://pytorch.org/docs/stable/index.html}},
+  note         = {Accessed: 2024-01-01},
+}
+
+@misc{alammar2018illustrated,
+  author       = {Jay Alammar},
+  title        = {The Illustrated Transformer},
+  howpublished = {Blog post},
+  year         = {2018},
+}
+
+@misc{falcon2019lightning,
+  author       = {Falcon, William and {The PyTorch Lightning team}},
+  title        = {{PyTorch Lightning}},
+  year         = {2019},
+  publisher    = {GitHub},
+  journal      = {GitHub repository},
+  howpublished = {\url{https://github.com/PyTorchLightning/pytorch-lightning}},
+}
+
+@misc{sanh2019distilbert_model,
+  author       = {{Hugging Face}},
+  title        = {distilbert-base-uncased},
+  howpublished = {\url{https://huggingface.co/distilbert/distilbert-base-uncased}},
+  year         = {2019},
+}
+
+@misc{squad_hub,
+  title = {The {SQuAD} dataset on the Hugging Face Hub},
+  url   = {https://huggingface.co/datasets/rajpurkar/squad},
+}
+
+@misc{kaggle_titanic,
+  title        = {Titanic -- Machine Learning from Disaster},
+  howpublished = {\url{https://www.kaggle.com/competitions/titanic}},
+  year         = {2012},
+}
+
+@misc{runs_archive,
+  author = {Lee, Min-jun and Garc{\'\i}a, Sof{\'\i}a},
+  title  = {Training logs and checkpoints for the ablation study},
+  url    = {https://zenodo.org/records/7654321},
+  year   = {2023},
+}
+
+@misc{rfc9110,
+  author       = {Roy T. Fielding and Mark Nottingham and Julian Reschke},
+  title        = {{HTTP} Semantics},
+  howpublished = {RFC 9110},
+  year         = {2022},
+  month        = jun,
+}
+
+@standard{ieee754,
+  title        = {{IEEE} Standard for Floating-Point Arithmetic},
+  organization = {IEEE},
+  number       = {IEEE Std 754-2019},
+  year         = {2019},
+}
+
+@manual{iso8601,
+  title        = {{ISO} 8601-1:2019 Date and time --- Representations for information interchange --- Part 1: Basic rules},
+  organization = {International Organization for Standardization},
+  year         = {2019},
+}
+
+@misc{edison1880lamp,
+  author = {Thomas A. Edison},
+  title  = {Electric Lamp},
+  note   = {U.S. Patent No. 223,898},
+  year   = {1880},
+}
+
+@misc{hinton2012lecture,
+  author       = {Geoffrey Hinton},
+  title        = {Neural Networks for Machine Learning, Lecture 6a: Overview of Mini-batch Gradient Descent},
+  howpublished = {Coursera lecture slides},
+  year         = {2012},
+}
+
+@misc{smith_personal,
+  author = {Smith, John},
+  year   = {2020},
+  note   = {Personal communication},
+}
+
+@proceedings{acl2002,
+  title     = {Proceedings of the 40th Annual Meeting of the Association for Computational Linguistics},
+  editor    = {Pierre Isabelle},
+  publisher = {Association for Computational Linguistics},
+  address   = {Philadelphia, PA, USA},
+  year      = {2002},
+}
