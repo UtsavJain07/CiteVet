@@ -1,0 +1,575 @@
+{
+  "version": "0.1.0",
+  "git_commits": [
+    "cfb0505+dirty"
+  ],
+  "definitions": {
+    "flagged": "verdict not_found or mismatch",
+    "recall": "flagged problem items / problem items",
+    "as_expected": "problem items with the expected verdict and, for mismatches, a major issue on the altered field",
+    "false_alarms": "flagged real items / real items",
+    "adjudicated": "real items judged citation_error count as problems; unclear ones are left out",
+    "precision": "flagged problem items / flagged items",
+    "fpr": "flagged real items / real items (false-positive rate)",
+    "cant_check": "items with verdict cant_check / items",
+    "incomplete": "items with verdict incomplete / items",
+    "seconds": "per item: time spent waiting for sources",
+    "cost": "per check, from run_meta.json: wall-clock seconds, network requests (retries included), and calls (requests plus cache hits)",
+    "interval": "95% Wilson score interval"
+  },
+  "adjudications": {},
+  "datasets": {
+    "iclr2026": {
+      "dev": {
+        "full": {
+          "n": 20,
+          "verdicts": {
+            "verified": 1,
+            "mismatch": 3,
+            "not_found": 15,
+            "cant_check": 1,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 18,
+            "n": 20,
+            "rate": 0.9,
+            "low": 0.6989663547715128,
+            "high": 0.9721335187862319
+          },
+          "problems": 20,
+          "recall": {
+            "k": 18,
+            "n": 20,
+            "rate": 0.9,
+            "low": 0.6989663547715128,
+            "high": 0.9721335187862319
+          },
+          "by_fault": {
+            "iclr2026": {
+              "n": 20,
+              "recall": {
+                "k": 18,
+                "n": 20,
+                "rate": 0.9,
+                "low": 0.6989663547715128,
+                "high": 0.9721335187862319
+              },
+              "as_expected": null
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 1,
+            "n": 20,
+            "rate": 0.05,
+            "low": 0.008881448800795402,
+            "high": 0.23613119344674205
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 20,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.16112515805281938
+          },
+          "seconds_mean": 17.677,
+          "seconds_median": 16.073
+        }
+      },
+      "test": {
+        "full": {
+          "n": 40,
+          "verdicts": {
+            "verified": 0,
+            "mismatch": 4,
+            "not_found": 32,
+            "cant_check": 4,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 36,
+            "n": 40,
+            "rate": 0.9,
+            "low": 0.7694822477247771,
+            "high": 0.9604204713173936
+          },
+          "problems": 40,
+          "recall": {
+            "k": 36,
+            "n": 40,
+            "rate": 0.9,
+            "low": 0.7694822477247771,
+            "high": 0.9604204713173936
+          },
+          "by_fault": {
+            "iclr2026": {
+              "n": 40,
+              "recall": {
+                "k": 36,
+                "n": 40,
+                "rate": 0.9,
+                "low": 0.7694822477247771,
+                "high": 0.9604204713173936
+              },
+              "as_expected": null
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 4,
+            "n": 40,
+            "rate": 0.1,
+            "low": 0.03957952868260638,
+            "high": 0.23051775227522298
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 40,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.08762160119728664
+          },
+          "seconds_mean": 8.161,
+          "seconds_median": 6.396
+        }
+      }
+    },
+    "check_hallucinations": {
+      "test": {
+        "full": {
+          "n": 47,
+          "verdicts": {
+            "verified": 32,
+            "mismatch": 4,
+            "not_found": 8,
+            "cant_check": 3,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 12,
+            "n": 47,
+            "rate": 0.2553191489361702,
+            "low": 0.152531540350547,
+            "high": 0.3950817553041745
+          },
+          "problems": 10,
+          "recall": {
+            "k": 8,
+            "n": 10,
+            "rate": 0.8,
+            "low": 0.49016247153664183,
+            "high": 0.9433178485456247
+          },
+          "by_fault": {
+            "invented_field": {
+              "n": 6,
+              "recall": {
+                "k": 4,
+                "n": 6,
+                "rate": 0.6666666666666666,
+                "low": 0.299993315138392,
+                "high": 0.9032285888942195
+              },
+              "as_expected": null
+            },
+            "invented_title": {
+              "n": 4,
+              "recall": {
+                "k": 4,
+                "n": 4,
+                "rate": 1.0,
+                "low": 0.5101091635454027,
+                "high": 1.0
+              },
+              "as_expected": null
+            }
+          },
+          "real": 37,
+          "false_alarms": {
+            "k": 4,
+            "n": 37,
+            "rate": 0.10810810810810811,
+            "low": 0.04285189940411473,
+            "high": 0.24708531544126028
+          },
+          "adjudicated": {
+            "citation_errors": 0,
+            "tool_errors": 0,
+            "unclear": 0,
+            "pending": 4,
+            "false_alarms": {
+              "k": 4,
+              "n": 37,
+              "rate": 0.10810810810810811,
+              "low": 0.04285189940411473,
+              "high": 0.24708531544126028
+            },
+            "recall": {
+              "k": 8,
+              "n": 10,
+              "rate": 0.8,
+              "low": 0.49016247153664183,
+              "high": 0.9433178485456247
+            },
+            "confusion": {
+              "tp": 8,
+              "fp": 4,
+              "tn": 33,
+              "fn": 2,
+              "precision": {
+                "k": 8,
+                "n": 12,
+                "rate": 0.6666666666666666,
+                "low": 0.39062208887279953,
+                "high": 0.8618799089087867
+              },
+              "recall": {
+                "k": 8,
+                "n": 10,
+                "rate": 0.8,
+                "low": 0.49016247153664183,
+                "high": 0.9433178485456247
+              },
+              "fpr": {
+                "k": 4,
+                "n": 37,
+                "rate": 0.10810810810810811,
+                "low": 0.04285189940411473,
+                "high": 0.24708531544126028
+              },
+              "f1": 0.7272727272727273
+            }
+          },
+          "confusion": {
+            "tp": 8,
+            "fp": 4,
+            "tn": 33,
+            "fn": 2,
+            "precision": {
+              "k": 8,
+              "n": 12,
+              "rate": 0.6666666666666666,
+              "low": 0.39062208887279953,
+              "high": 0.8618799089087867
+            },
+            "recall": {
+              "k": 8,
+              "n": 10,
+              "rate": 0.8,
+              "low": 0.49016247153664183,
+              "high": 0.9433178485456247
+            },
+            "fpr": {
+              "k": 4,
+              "n": 37,
+              "rate": 0.10810810810810811,
+              "low": 0.04285189940411473,
+              "high": 0.24708531544126028
+            },
+            "f1": 0.7272727272727273
+          },
+          "cant_check": {
+            "k": 3,
+            "n": 47,
+            "rate": 0.06382978723404255,
+            "low": 0.021945385205433238,
+            "high": 0.17162614183124436
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 47,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.07555760416399632
+          },
+          "seconds_mean": 4.488,
+          "seconds_median": 4.239
+        }
+      }
+    }
+  },
+  "pooled": {
+    "dev": {
+      "full": {
+        "n": 20,
+        "verdicts": {
+          "verified": 1,
+          "mismatch": 3,
+          "not_found": 15,
+          "cant_check": 1,
+          "incomplete": 0
+        },
+        "flagged": {
+          "k": 18,
+          "n": 20,
+          "rate": 0.9,
+          "low": 0.6989663547715128,
+          "high": 0.9721335187862319
+        },
+        "problems": 20,
+        "recall": {
+          "k": 18,
+          "n": 20,
+          "rate": 0.9,
+          "low": 0.6989663547715128,
+          "high": 0.9721335187862319
+        },
+        "by_fault": {
+          "iclr2026": {
+            "n": 20,
+            "recall": {
+              "k": 18,
+              "n": 20,
+              "rate": 0.9,
+              "low": 0.6989663547715128,
+              "high": 0.9721335187862319
+            },
+            "as_expected": null
+          }
+        },
+        "real": 0,
+        "false_alarms": null,
+        "adjudicated": null,
+        "confusion": null,
+        "cant_check": {
+          "k": 1,
+          "n": 20,
+          "rate": 0.05,
+          "low": 0.008881448800795402,
+          "high": 0.23613119344674205
+        },
+        "incomplete": {
+          "k": 0,
+          "n": 20,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.16112515805281938
+        },
+        "seconds_mean": 17.677,
+        "seconds_median": 16.073
+      }
+    },
+    "test": {
+      "full": {
+        "n": 87,
+        "verdicts": {
+          "verified": 32,
+          "mismatch": 8,
+          "not_found": 40,
+          "cant_check": 7,
+          "incomplete": 0
+        },
+        "flagged": {
+          "k": 48,
+          "n": 87,
+          "rate": 0.5517241379310345,
+          "low": 0.4472454774597166,
+          "high": 0.6518282287184777
+        },
+        "problems": 50,
+        "recall": {
+          "k": 44,
+          "n": 50,
+          "rate": 0.88,
+          "low": 0.7619518261679701,
+          "high": 0.9438239984906773
+        },
+        "by_fault": {
+          "iclr2026": {
+            "n": 40,
+            "recall": {
+              "k": 36,
+              "n": 40,
+              "rate": 0.9,
+              "low": 0.7694822477247771,
+              "high": 0.9604204713173936
+            },
+            "as_expected": null
+          },
+          "invented_field": {
+            "n": 6,
+            "recall": {
+              "k": 4,
+              "n": 6,
+              "rate": 0.6666666666666666,
+              "low": 0.299993315138392,
+              "high": 0.9032285888942195
+            },
+            "as_expected": null
+          },
+          "invented_title": {
+            "n": 4,
+            "recall": {
+              "k": 4,
+              "n": 4,
+              "rate": 1.0,
+              "low": 0.5101091635454027,
+              "high": 1.0
+            },
+            "as_expected": null
+          }
+        },
+        "real": 37,
+        "false_alarms": {
+          "k": 4,
+          "n": 37,
+          "rate": 0.10810810810810811,
+          "low": 0.04285189940411473,
+          "high": 0.24708531544126028
+        },
+        "adjudicated": {
+          "citation_errors": 0,
+          "tool_errors": 0,
+          "unclear": 0,
+          "pending": 4,
+          "false_alarms": {
+            "k": 4,
+            "n": 37,
+            "rate": 0.10810810810810811,
+            "low": 0.04285189940411473,
+            "high": 0.24708531544126028
+          },
+          "recall": {
+            "k": 44,
+            "n": 50,
+            "rate": 0.88,
+            "low": 0.7619518261679701,
+            "high": 0.9438239984906773
+          },
+          "confusion": {
+            "tp": 44,
+            "fp": 4,
+            "tn": 33,
+            "fn": 6,
+            "precision": {
+              "k": 44,
+              "n": 48,
+              "rate": 0.9166666666666666,
+              "low": 0.8044669820963272,
+              "high": 0.9671162431819081
+            },
+            "recall": {
+              "k": 44,
+              "n": 50,
+              "rate": 0.88,
+              "low": 0.7619518261679701,
+              "high": 0.9438239984906773
+            },
+            "fpr": {
+              "k": 4,
+              "n": 37,
+              "rate": 0.10810810810810811,
+              "low": 0.04285189940411473,
+              "high": 0.24708531544126028
+            },
+            "f1": 0.8979591836734694
+          }
+        },
+        "confusion": {
+          "tp": 44,
+          "fp": 4,
+          "tn": 33,
+          "fn": 6,
+          "precision": {
+            "k": 44,
+            "n": 48,
+            "rate": 0.9166666666666666,
+            "low": 0.8044669820963272,
+            "high": 0.9671162431819081
+          },
+          "recall": {
+            "k": 44,
+            "n": 50,
+            "rate": 0.88,
+            "low": 0.7619518261679701,
+            "high": 0.9438239984906773
+          },
+          "fpr": {
+            "k": 4,
+            "n": 37,
+            "rate": 0.10810810810810811,
+            "low": 0.04285189940411473,
+            "high": 0.24708531544126028
+          },
+          "f1": 0.8979591836734694
+        },
+        "cant_check": {
+          "k": 7,
+          "n": 87,
+          "rate": 0.08045977011494253,
+          "low": 0.03952027108986881,
+          "high": 0.15688188990922067
+        },
+        "incomplete": {
+          "k": 0,
+          "n": 87,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.04228750694412034
+        },
+        "seconds_mean": 6.177,
+        "seconds_median": 4.857
+      }
+    }
+  },
+  "cost": {
+    "iclr2026": {
+      "full": {
+        "checks": 60,
+        "seconds_per_check": 3.227,
+        "requests_per_check": 3.283,
+        "calls_per_check": 3.283,
+        "requests_by_source": {
+          "crossref": 1.067,
+          "openalex": 1.1,
+          "semanticscholar": 0.567,
+          "arxiv": 0.5,
+          "openlibrary": 0.033,
+          "dblp": 0.017
+        },
+        "calls_by_source": {
+          "crossref": 1.067,
+          "openalex": 1.1,
+          "semanticscholar": 0.567,
+          "arxiv": 0.5,
+          "openlibrary": 0.033,
+          "dblp": 0.017
+        }
+      }
+    },
+    "check_hallucinations": {
+      "full": {
+        "checks": 47,
+        "seconds_per_check": 1.183,
+        "requests_per_check": 1.723,
+        "calls_per_check": 1.787,
+        "requests_by_source": {
+          "crossref": 0.957,
+          "datacite": 0.064,
+          "doiorg": 0.064,
+          "openalex": 0.34,
+          "semanticscholar": 0.255,
+          "openlibrary": 0.021,
+          "dblp": 0.021
+        },
+        "calls_by_source": {
+          "crossref": 1.021,
+          "datacite": 0.064,
+          "doiorg": 0.064,
+          "openalex": 0.34,
+          "semanticscholar": 0.255,
+          "openlibrary": 0.021,
+          "dblp": 0.021
+        }
+      }
+    }
+  },
+  "comparison": null
+}

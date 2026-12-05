@@ -1,0 +1,289 @@
+{
+  "version": "0.1.0",
+  "git_commit": "cfb0505+dirty",
+  "started": "2026-12-04T00:01:05.293058Z",
+  "finished": "2026-12-04T00:05:15.040426Z",
+  "thresholds": {
+    "title": 90.0,
+    "strict_title": 95.0,
+    "identifier_title": 80.0,
+    "identifier_title_with_author": 60.0,
+    "exact_title": 97.0,
+    "distinctive_tokens": 5,
+    "distinctive_chars": 30,
+    "raw_min_chars": 25,
+    "year_tolerance": 1
+  },
+  "configs": {
+    "full": {
+      "description": "Every source: identifier lookups, then searches.",
+      "sources": [
+        "crossref",
+        "datacite",
+        "doiorg",
+        "openalex",
+        "semanticscholar",
+        "arxiv",
+        "openlibrary",
+        "dblp"
+      ],
+      "lookup": "full"
+    }
+  },
+  "datasets": {
+    "check_hallucinations": {
+      "files": {
+        "external/check_hallucinations.jsonl": "0c53a1cbfcbc4982013e0fbd24f159d49eb20ec53b793d7cd2ed06845e0609db"
+      },
+      "items": {
+        "test": 47
+      }
+    },
+    "iclr2026": {
+      "files": {
+        "external/iclr2026.jsonl": "5447a2ddafa2fa75f395a8dd23fad1bdd34f06dcaa8e03b17ce8dfc225119990"
+      },
+      "items": {
+        "dev": 20,
+        "test": 40
+      }
+    }
+  },
+  "runs": {
+    "check_hallucinations__full": {
+      "dataset": "check_hallucinations",
+      "config": "full",
+      "checks": 47,
+      "seconds": 55.583,
+      "sources": {
+        "crossref": {
+          "requests": 45,
+          "cache_hits": 3,
+          "errors": 0
+        },
+        "datacite": {
+          "requests": 3,
+          "cache_hits": 0,
+          "errors": 0
+        },
+        "doiorg": {
+          "requests": 3,
+          "cache_hits": 0,
+          "errors": 0
+        },
+        "openalex": {
+          "requests": 16,
+          "cache_hits": 0,
+          "errors": 0
+        },
+        "semanticscholar": {
+          "requests": 12,
+          "cache_hits": 0,
+          "errors": 4
+        },
+        "openlibrary": {
+          "requests": 1,
+          "cache_hits": 0,
+          "errors": 0
+        },
+        "dblp": {
+          "requests": 1,
+          "cache_hits": 0,
+          "errors": 1
+        }
+      },
+      "sessions": [
+        {
+          "started": "2026-12-04T00:04:19.416576Z",
+          "finished": "2026-12-04T00:05:15.040426Z",
+          "git_commit": "cfb0505+dirty",
+          "mode": "resume",
+          "split": "all",
+          "limit": null,
+          "checks": 47,
+          "seconds": 55.583,
+          "data": {
+            "external/check_hallucinations.jsonl": "0c53a1cbfcbc4982013e0fbd24f159d49eb20ec53b793d7cd2ed06845e0609db"
+          },
+          "settings": {
+            "sources": [
+              "crossref",
+              "datacite",
+              "doiorg",
+              "openalex",
+              "semanticscholar",
+              "arxiv",
+              "openlibrary",
+              "dblp"
+            ],
+            "lookup": "full",
+            "offline": false,
+            "concurrency": 4,
+            "timeout": 20.0,
+            "max_retry_wait": 60.0,
+            "user_agent": "citevet-bench",
+            "contact_email": false,
+            "openalex_api_key": false,
+            "semantic_scholar_api_key": false
+          },
+          "sources": {
+            "crossref": {
+              "requests": 45,
+              "cache_hits": 3,
+              "errors": 0,
+              "unavailable": null
+            },
+            "datacite": {
+              "requests": 3,
+              "cache_hits": 0,
+              "errors": 0,
+              "unavailable": null
+            },
+            "doiorg": {
+              "requests": 3,
+              "cache_hits": 0,
+              "errors": 0,
+              "unavailable": null
+            },
+            "openalex": {
+              "requests": 16,
+              "cache_hits": 0,
+              "errors": 0,
+              "unavailable": null
+            },
+            "semanticscholar": {
+              "requests": 12,
+              "cache_hits": 0,
+              "errors": 4,
+              "unavailable": "5 failures in a row (HTTP 429)"
+            },
+            "openlibrary": {
+              "requests": 1,
+              "cache_hits": 0,
+              "errors": 0,
+              "unavailable": null
+            },
+            "dblp": {
+              "requests": 1,
+              "cache_hits": 0,
+              "errors": 1,
+              "unavailable": "answered with a non-data page (likely a bot check)"
+            }
+          }
+        }
+      ]
+    },
+    "iclr2026__full": {
+      "dataset": "iclr2026",
+      "config": "full",
+      "checks": 60,
+      "seconds": 193.617,
+      "sources": {
+        "crossref": {
+          "requests": 64,
+          "cache_hits": 0,
+          "errors": 0
+        },
+        "openalex": {
+          "requests": 66,
+          "cache_hits": 0,
+          "errors": 0
+        },
+        "semanticscholar": {
+          "requests": 34,
+          "cache_hits": 0,
+          "errors": 3
+        },
+        "arxiv": {
+          "requests": 30,
+          "cache_hits": 0,
+          "errors": 0
+        },
+        "openlibrary": {
+          "requests": 2,
+          "cache_hits": 0,
+          "errors": 0
+        },
+        "dblp": {
+          "requests": 1,
+          "cache_hits": 0,
+          "errors": 1
+        }
+      },
+      "sessions": [
+        {
+          "started": "2026-12-04T00:01:05.293058Z",
+          "finished": "2026-12-04T00:04:18.953371Z",
+          "git_commit": "cfb0505+dirty",
+          "mode": "resume",
+          "split": "all",
+          "limit": null,
+          "checks": 60,
+          "seconds": 193.617,
+          "data": {
+            "external/iclr2026.jsonl": "5447a2ddafa2fa75f395a8dd23fad1bdd34f06dcaa8e03b17ce8dfc225119990"
+          },
+          "settings": {
+            "sources": [
+              "crossref",
+              "datacite",
+              "doiorg",
+              "openalex",
+              "semanticscholar",
+              "arxiv",
+              "openlibrary",
+              "dblp"
+            ],
+            "lookup": "full",
+            "offline": false,
+            "concurrency": 4,
+            "timeout": 20.0,
+            "max_retry_wait": 60.0,
+            "user_agent": "citevet-bench",
+            "contact_email": false,
+            "openalex_api_key": false,
+            "semantic_scholar_api_key": false
+          },
+          "sources": {
+            "crossref": {
+              "requests": 64,
+              "cache_hits": 0,
+              "errors": 0,
+              "unavailable": null
+            },
+            "openalex": {
+              "requests": 66,
+              "cache_hits": 0,
+              "errors": 0,
+              "unavailable": null
+            },
+            "semanticscholar": {
+              "requests": 34,
+              "cache_hits": 0,
+              "errors": 3,
+              "unavailable": "still failing after a pause (HTTP 429)"
+            },
+            "arxiv": {
+              "requests": 30,
+              "cache_hits": 0,
+              "errors": 0,
+              "unavailable": null
+            },
+            "openlibrary": {
+              "requests": 2,
+              "cache_hits": 0,
+              "errors": 0,
+              "unavailable": null
+            },
+            "dblp": {
+              "requests": 1,
+              "cache_hits": 0,
+              "errors": 1,
+              "unavailable": "answered with a non-data page (likely a bot check)"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,4246 @@
+{
+  "version": "0.2.0",
+  "git_commits": [
+    "cfb0505+dirty"
+  ],
+  "definitions": {
+    "flagged": "verdict not_found or mismatch",
+    "recall": "flagged problem items / problem items",
+    "as_expected": "problem items with the expected verdict and, for mismatches, a major issue on the altered field",
+    "false_alarms": "flagged real items / real items",
+    "adjudicated": "real items judged citation_error count as problems; unclear ones are left out",
+    "precision": "flagged problem items / flagged items",
+    "fpr": "flagged real items / real items (false-positive rate)",
+    "cant_check": "items with verdict cant_check / items",
+    "incomplete": "items with verdict incomplete / items",
+    "seconds": "per item: time spent waiting for sources",
+    "cost": "per check, from run_meta.json: wall-clock seconds, network requests (retries included), and calls (requests plus cache hits)",
+    "interval": "95% Wilson score interval"
+  },
+  "adjudications": {
+    "citation_error": 3,
+    "tool_error": 70
+  },
+  "datasets": {
+    "real": {
+      "dev": {
+        "full": {
+          "n": 147,
+          "verdicts": {
+            "verified": 142,
+            "mismatch": 1,
+            "not_found": 0,
+            "cant_check": 4,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 1,
+            "n": 147,
+            "rate": 0.006802721088435374,
+            "low": 0.0012018583516737805,
+            "high": 0.03752395924757055
+          },
+          "problems": 0,
+          "recall": null,
+          "by_fault": {},
+          "real": 147,
+          "false_alarms": {
+            "k": 1,
+            "n": 147,
+            "rate": 0.006802721088435374,
+            "low": 0.0012018583516737805,
+            "high": 0.03752395924757055
+          },
+          "adjudicated": {
+            "citation_errors": 1,
+            "tool_errors": 17,
+            "unclear": 0,
+            "pending": 0,
+            "false_alarms": {
+              "k": 0,
+              "n": 146,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.025636822084673896
+            },
+            "recall": {
+              "k": 1,
+              "n": 1,
+              "rate": 1.0,
+              "low": 0.20654931437723745,
+              "high": 1.0
+            },
+            "confusion": {
+              "tp": 1,
+              "fp": 0,
+              "tn": 146,
+              "fn": 0,
+              "precision": {
+                "k": 1,
+                "n": 1,
+                "rate": 1.0,
+                "low": 0.20654931437723745,
+                "high": 1.0
+              },
+              "recall": {
+                "k": 1,
+                "n": 1,
+                "rate": 1.0,
+                "low": 0.20654931437723745,
+                "high": 1.0
+              },
+              "fpr": {
+                "k": 0,
+                "n": 146,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.025636822084673896
+              },
+              "f1": 1.0
+            }
+          },
+          "confusion": null,
+          "cant_check": {
+            "k": 4,
+            "n": 147,
+            "rate": 0.027210884353741496,
+            "low": 0.010631557432044515,
+            "high": 0.06787112288723109
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 147,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.02546686335923391
+          },
+          "seconds_mean": 0.006,
+          "seconds_median": 0.0
+        },
+        "crossref": {
+          "n": 147,
+          "verdicts": {
+            "verified": 125,
+            "mismatch": 0,
+            "not_found": 18,
+            "cant_check": 4,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 18,
+            "n": 147,
+            "rate": 0.12244897959183673,
+            "low": 0.078875707383624,
+            "high": 0.18525233229579757
+          },
+          "problems": 0,
+          "recall": null,
+          "by_fault": {},
+          "real": 147,
+          "false_alarms": {
+            "k": 18,
+            "n": 147,
+            "rate": 0.12244897959183673,
+            "low": 0.078875707383624,
+            "high": 0.18525233229579757
+          },
+          "adjudicated": {
+            "citation_errors": 1,
+            "tool_errors": 17,
+            "unclear": 0,
+            "pending": 0,
+            "false_alarms": {
+              "k": 17,
+              "n": 146,
+              "rate": 0.11643835616438356,
+              "low": 0.07398186903449244,
+              "high": 0.1785614465373122
+            },
+            "recall": {
+              "k": 1,
+              "n": 1,
+              "rate": 1.0,
+              "low": 0.20654931437723745,
+              "high": 1.0
+            },
+            "confusion": {
+              "tp": 1,
+              "fp": 17,
+              "tn": 129,
+              "fn": 0,
+              "precision": {
+                "k": 1,
+                "n": 18,
+                "rate": 0.05555555555555555,
+                "low": 0.009875190978303097,
+                "high": 0.25757300781872594
+              },
+              "recall": {
+                "k": 1,
+                "n": 1,
+                "rate": 1.0,
+                "low": 0.20654931437723745,
+                "high": 1.0
+              },
+              "fpr": {
+                "k": 17,
+                "n": 146,
+                "rate": 0.11643835616438356,
+                "low": 0.07398186903449244,
+                "high": 0.1785614465373122
+              },
+              "f1": 0.10526315789473684
+            }
+          },
+          "confusion": null,
+          "cant_check": {
+            "k": 4,
+            "n": 147,
+            "rate": 0.027210884353741496,
+            "low": 0.010631557432044515,
+            "high": 0.06787112288723109
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 147,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.02546686335923391
+          },
+          "seconds_mean": 0.204,
+          "seconds_median": 0.0
+        },
+        "ids": {
+          "n": 147,
+          "verdicts": {
+            "verified": 72,
+            "mismatch": 0,
+            "not_found": 1,
+            "cant_check": 74,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 1,
+            "n": 147,
+            "rate": 0.006802721088435374,
+            "low": 0.0012018583516737805,
+            "high": 0.03752395924757055
+          },
+          "problems": 0,
+          "recall": null,
+          "by_fault": {},
+          "real": 147,
+          "false_alarms": {
+            "k": 1,
+            "n": 147,
+            "rate": 0.006802721088435374,
+            "low": 0.0012018583516737805,
+            "high": 0.03752395924757055
+          },
+          "adjudicated": {
+            "citation_errors": 1,
+            "tool_errors": 17,
+            "unclear": 0,
+            "pending": 0,
+            "false_alarms": {
+              "k": 0,
+              "n": 146,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.025636822084673896
+            },
+            "recall": {
+              "k": 1,
+              "n": 1,
+              "rate": 1.0,
+              "low": 0.20654931437723745,
+              "high": 1.0
+            },
+            "confusion": {
+              "tp": 1,
+              "fp": 0,
+              "tn": 146,
+              "fn": 0,
+              "precision": {
+                "k": 1,
+                "n": 1,
+                "rate": 1.0,
+                "low": 0.20654931437723745,
+                "high": 1.0
+              },
+              "recall": {
+                "k": 1,
+                "n": 1,
+                "rate": 1.0,
+                "low": 0.20654931437723745,
+                "high": 1.0
+              },
+              "fpr": {
+                "k": 0,
+                "n": 146,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.025636822084673896
+              },
+              "f1": 1.0
+            }
+          },
+          "confusion": null,
+          "cant_check": {
+            "k": 74,
+            "n": 147,
+            "rate": 0.5034013605442177,
+            "low": 0.4235248349971003,
+            "high": 0.583104642122905
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 147,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.02546686335923391
+          },
+          "seconds_mean": 0.0,
+          "seconds_median": 0.0
+        }
+      },
+      "test": {
+        "full": {
+          "n": 342,
+          "verdicts": {
+            "verified": 316,
+            "mismatch": 7,
+            "not_found": 4,
+            "cant_check": 15,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 11,
+            "n": 342,
+            "rate": 0.03216374269005848,
+            "low": 0.01805290887971576,
+            "high": 0.05666762609839962
+          },
+          "problems": 0,
+          "recall": null,
+          "by_fault": {},
+          "real": 342,
+          "false_alarms": {
+            "k": 11,
+            "n": 342,
+            "rate": 0.03216374269005848,
+            "low": 0.01805290887971576,
+            "high": 0.05666762609839962
+          },
+          "adjudicated": {
+            "citation_errors": 2,
+            "tool_errors": 44,
+            "unclear": 0,
+            "pending": 0,
+            "false_alarms": {
+              "k": 9,
+              "n": 340,
+              "rate": 0.026470588235294117,
+              "low": 0.013987542872372558,
+              "high": 0.04953434566197076
+            },
+            "recall": {
+              "k": 2,
+              "n": 2,
+              "rate": 1.0,
+              "low": 0.34238022750665303,
+              "high": 1.0
+            },
+            "confusion": {
+              "tp": 2,
+              "fp": 9,
+              "tn": 331,
+              "fn": 0,
+              "precision": {
+                "k": 2,
+                "n": 11,
+                "rate": 0.18181818181818182,
+                "low": 0.05136768974608513,
+                "high": 0.4769805619608442
+              },
+              "recall": {
+                "k": 2,
+                "n": 2,
+                "rate": 1.0,
+                "low": 0.34238022750665303,
+                "high": 1.0
+              },
+              "fpr": {
+                "k": 9,
+                "n": 340,
+                "rate": 0.026470588235294117,
+                "low": 0.013987542872372558,
+                "high": 0.04953434566197076
+              },
+              "f1": 0.3076923076923077
+            }
+          },
+          "confusion": null,
+          "cant_check": {
+            "k": 15,
+            "n": 342,
+            "rate": 0.043859649122807015,
+            "low": 0.026756969781534013,
+            "high": 0.07109555182212848
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 342,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.011107571757860812
+          },
+          "seconds_mean": 0.176,
+          "seconds_median": 0.001
+        },
+        "crossref": {
+          "n": 342,
+          "verdicts": {
+            "verified": 279,
+            "mismatch": 6,
+            "not_found": 40,
+            "cant_check": 17,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 46,
+            "n": 342,
+            "rate": 0.13450292397660818,
+            "low": 0.10237520771907713,
+            "high": 0.1747502102325755
+          },
+          "problems": 0,
+          "recall": null,
+          "by_fault": {},
+          "real": 342,
+          "false_alarms": {
+            "k": 46,
+            "n": 342,
+            "rate": 0.13450292397660818,
+            "low": 0.10237520771907713,
+            "high": 0.1747502102325755
+          },
+          "adjudicated": {
+            "citation_errors": 2,
+            "tool_errors": 44,
+            "unclear": 0,
+            "pending": 0,
+            "false_alarms": {
+              "k": 44,
+              "n": 340,
+              "rate": 0.12941176470588237,
+              "low": 0.0978330222905964,
+              "high": 0.16927106438845493
+            },
+            "recall": {
+              "k": 2,
+              "n": 2,
+              "rate": 1.0,
+              "low": 0.34238022750665303,
+              "high": 1.0
+            },
+            "confusion": {
+              "tp": 2,
+              "fp": 44,
+              "tn": 296,
+              "fn": 0,
+              "precision": {
+                "k": 2,
+                "n": 46,
+                "rate": 0.043478260869565216,
+                "low": 0.012005445598556624,
+                "high": 0.1453225902621907
+              },
+              "recall": {
+                "k": 2,
+                "n": 2,
+                "rate": 1.0,
+                "low": 0.34238022750665303,
+                "high": 1.0
+              },
+              "fpr": {
+                "k": 44,
+                "n": 340,
+                "rate": 0.12941176470588237,
+                "low": 0.0978330222905964,
+                "high": 0.16927106438845493
+              },
+              "f1": 0.08333333333333333
+            }
+          },
+          "confusion": null,
+          "cant_check": {
+            "k": 17,
+            "n": 342,
+            "rate": 0.049707602339181284,
+            "low": 0.03126352826138075,
+            "high": 0.07815498665505531
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 342,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.011107571757860812
+          },
+          "seconds_mean": 0.242,
+          "seconds_median": 0.001
+        },
+        "ids": {
+          "n": 342,
+          "verdicts": {
+            "verified": 124,
+            "mismatch": 2,
+            "not_found": 0,
+            "cant_check": 182,
+            "incomplete": 34
+          },
+          "flagged": {
+            "k": 2,
+            "n": 342,
+            "rate": 0.005847953216374269,
+            "low": 0.0016051873754230964,
+            "high": 0.021068377695211273
+          },
+          "problems": 0,
+          "recall": null,
+          "by_fault": {},
+          "real": 342,
+          "false_alarms": {
+            "k": 2,
+            "n": 342,
+            "rate": 0.005847953216374269,
+            "low": 0.0016051873754230964,
+            "high": 0.021068377695211273
+          },
+          "adjudicated": {
+            "citation_errors": 2,
+            "tool_errors": 44,
+            "unclear": 0,
+            "pending": 0,
+            "false_alarms": {
+              "k": 2,
+              "n": 340,
+              "rate": 0.0058823529411764705,
+              "low": 0.001614638354912561,
+              "high": 0.021190810550489145
+            },
+            "recall": {
+              "k": 0,
+              "n": 2,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.6576197724933469
+            },
+            "confusion": {
+              "tp": 0,
+              "fp": 2,
+              "tn": 338,
+              "fn": 2,
+              "precision": {
+                "k": 0,
+                "n": 2,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.6576197724933469
+              },
+              "recall": {
+                "k": 0,
+                "n": 2,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.6576197724933469
+              },
+              "fpr": {
+                "k": 2,
+                "n": 340,
+                "rate": 0.0058823529411764705,
+                "low": 0.001614638354912561,
+                "high": 0.021190810550489145
+              },
+              "f1": 0.0
+            }
+          },
+          "confusion": null,
+          "cant_check": {
+            "k": 182,
+            "n": 342,
+            "rate": 0.5321637426900585,
+            "low": 0.4792181775730474,
+            "high": 0.5843947856472073
+          },
+          "incomplete": {
+            "k": 34,
+            "n": 342,
+            "rate": 0.09941520467836257,
+            "low": 0.07201697555626552,
+            "high": 0.13571248251874576
+          },
+          "seconds_mean": 0.518,
+          "seconds_median": 0.0
+        }
+      }
+    },
+    "seeded": {
+      "dev": {
+        "full": {
+          "n": 70,
+          "verdicts": {
+            "verified": 1,
+            "mismatch": 48,
+            "not_found": 21,
+            "cant_check": 0,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 69,
+            "n": 70,
+            "rate": 0.9857142857142858,
+            "low": 0.9234181286879168,
+            "high": 0.9974737535421097
+          },
+          "problems": 70,
+          "recall": {
+            "k": 69,
+            "n": 70,
+            "rate": 0.9857142857142858,
+            "low": 0.9234181286879168,
+            "high": 0.9974737535421097
+          },
+          "by_fault": {
+            "chimera": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "fake_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 9,
+                "n": 10,
+                "rate": 0.9,
+                "low": 0.5958499732047615,
+                "high": 0.9821237869049271
+              }
+            },
+            "invented": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "swapped_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "wrong_authors": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "wrong_venue": {
+              "n": 10,
+              "recall": {
+                "k": 9,
+                "n": 10,
+                "rate": 0.9,
+                "low": 0.5958499732047615,
+                "high": 0.9821237869049271
+              },
+              "as_expected": {
+                "k": 9,
+                "n": 10,
+                "rate": 0.9,
+                "low": 0.5958499732047615,
+                "high": 0.9821237869049271
+              }
+            },
+            "wrong_year": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 0,
+            "n": 70,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.05202306241026692
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 70,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.05202306241026692
+          },
+          "seconds_mean": 2.799,
+          "seconds_median": 0.001
+        },
+        "crossref": {
+          "n": 70,
+          "verdicts": {
+            "verified": 0,
+            "mismatch": 38,
+            "not_found": 32,
+            "cant_check": 0,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 70,
+            "n": 70,
+            "rate": 1.0,
+            "low": 0.9479769375897331,
+            "high": 1.0
+          },
+          "problems": 70,
+          "recall": {
+            "k": 70,
+            "n": 70,
+            "rate": 1.0,
+            "low": 0.9479769375897331,
+            "high": 1.0
+          },
+          "by_fault": {
+            "chimera": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "fake_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 9,
+                "n": 10,
+                "rate": 0.9,
+                "low": 0.5958499732047615,
+                "high": 0.9821237869049271
+              }
+            },
+            "invented": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "swapped_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 7,
+                "n": 10,
+                "rate": 0.7,
+                "low": 0.39677814746114537,
+                "high": 0.8922087325936989
+              }
+            },
+            "wrong_authors": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 6,
+                "n": 10,
+                "rate": 0.6,
+                "low": 0.31267376973365824,
+                "high": 0.8318196702937638
+              }
+            },
+            "wrong_venue": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 7,
+                "n": 10,
+                "rate": 0.7,
+                "low": 0.39677814746114537,
+                "high": 0.8922087325936989
+              }
+            },
+            "wrong_year": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 8,
+                "n": 10,
+                "rate": 0.8,
+                "low": 0.49016247153664183,
+                "high": 0.9433178485456247
+              }
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 0,
+            "n": 70,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.05202306241026692
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 70,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.05202306241026692
+          },
+          "seconds_mean": 0.029,
+          "seconds_median": 0.001
+        },
+        "ids": {
+          "n": 70,
+          "verdicts": {
+            "verified": 0,
+            "mismatch": 11,
+            "not_found": 18,
+            "cant_check": 41,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 29,
+            "n": 70,
+            "rate": 0.4142857142857143,
+            "low": 0.30630178568736466,
+            "high": 0.5311878821543955
+          },
+          "problems": 70,
+          "recall": {
+            "k": 29,
+            "n": 70,
+            "rate": 0.4142857142857143,
+            "low": 0.30630178568736466,
+            "high": 0.5311878821543955
+          },
+          "by_fault": {
+            "chimera": {
+              "n": 10,
+              "recall": {
+                "k": 0,
+                "n": 10,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.2775327998628892
+              },
+              "as_expected": {
+                "k": 0,
+                "n": 10,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.2775327998628892
+              }
+            },
+            "fake_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 0,
+                "n": 10,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.2775327998628892
+              }
+            },
+            "invented": {
+              "n": 10,
+              "recall": {
+                "k": 0,
+                "n": 10,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.2775327998628892
+              },
+              "as_expected": {
+                "k": 0,
+                "n": 10,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.2775327998628892
+              }
+            },
+            "swapped_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 2,
+                "n": 10,
+                "rate": 0.2,
+                "low": 0.05668215145437519,
+                "high": 0.5098375284633583
+              }
+            },
+            "wrong_authors": {
+              "n": 10,
+              "recall": {
+                "k": 3,
+                "n": 10,
+                "rate": 0.3,
+                "low": 0.10779126740630099,
+                "high": 0.6032218525388546
+              },
+              "as_expected": {
+                "k": 3,
+                "n": 10,
+                "rate": 0.3,
+                "low": 0.10779126740630099,
+                "high": 0.6032218525388546
+              }
+            },
+            "wrong_venue": {
+              "n": 10,
+              "recall": {
+                "k": 3,
+                "n": 10,
+                "rate": 0.3,
+                "low": 0.10779126740630099,
+                "high": 0.6032218525388546
+              },
+              "as_expected": {
+                "k": 3,
+                "n": 10,
+                "rate": 0.3,
+                "low": 0.10779126740630099,
+                "high": 0.6032218525388546
+              }
+            },
+            "wrong_year": {
+              "n": 10,
+              "recall": {
+                "k": 3,
+                "n": 10,
+                "rate": 0.3,
+                "low": 0.10779126740630099,
+                "high": 0.6032218525388546
+              },
+              "as_expected": {
+                "k": 3,
+                "n": 10,
+                "rate": 0.3,
+                "low": 0.10779126740630099,
+                "high": 0.6032218525388546
+              }
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 41,
+            "n": 70,
+            "rate": 0.5857142857142857,
+            "low": 0.46881211784560456,
+            "high": 0.6936982143126353
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 70,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.05202306241026692
+          },
+          "seconds_mean": 0.306,
+          "seconds_median": 0.0
+        }
+      },
+      "test": {
+        "full": {
+          "n": 70,
+          "verdicts": {
+            "verified": 2,
+            "mismatch": 49,
+            "not_found": 19,
+            "cant_check": 0,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 68,
+            "n": 70,
+            "rate": 0.9714285714285714,
+            "low": 0.9016774388157609,
+            "high": 0.9921293880545587
+          },
+          "problems": 70,
+          "recall": {
+            "k": 68,
+            "n": 70,
+            "rate": 0.9714285714285714,
+            "low": 0.9016774388157609,
+            "high": 0.9921293880545587
+          },
+          "by_fault": {
+            "chimera": {
+              "n": 10,
+              "recall": {
+                "k": 9,
+                "n": 10,
+                "rate": 0.9,
+                "low": 0.5958499732047615,
+                "high": 0.9821237869049271
+              },
+              "as_expected": {
+                "k": 9,
+                "n": 10,
+                "rate": 0.9,
+                "low": 0.5958499732047615,
+                "high": 0.9821237869049271
+              }
+            },
+            "fake_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "invented": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "swapped_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "wrong_authors": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "wrong_venue": {
+              "n": 10,
+              "recall": {
+                "k": 9,
+                "n": 10,
+                "rate": 0.9,
+                "low": 0.5958499732047615,
+                "high": 0.9821237869049271
+              },
+              "as_expected": {
+                "k": 9,
+                "n": 10,
+                "rate": 0.9,
+                "low": 0.5958499732047615,
+                "high": 0.9821237869049271
+              }
+            },
+            "wrong_year": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 0,
+            "n": 70,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.05202306241026692
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 70,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.05202306241026692
+          },
+          "seconds_mean": 8.435,
+          "seconds_median": 5.934
+        },
+        "crossref": {
+          "n": 70,
+          "verdicts": {
+            "verified": 1,
+            "mismatch": 44,
+            "not_found": 25,
+            "cant_check": 0,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 69,
+            "n": 70,
+            "rate": 0.9857142857142858,
+            "low": 0.9234181286879168,
+            "high": 0.9974737535421097
+          },
+          "problems": 70,
+          "recall": {
+            "k": 69,
+            "n": 70,
+            "rate": 0.9857142857142858,
+            "low": 0.9234181286879168,
+            "high": 0.9974737535421097
+          },
+          "by_fault": {
+            "chimera": {
+              "n": 10,
+              "recall": {
+                "k": 9,
+                "n": 10,
+                "rate": 0.9,
+                "low": 0.5958499732047615,
+                "high": 0.9821237869049271
+              },
+              "as_expected": {
+                "k": 9,
+                "n": 10,
+                "rate": 0.9,
+                "low": 0.5958499732047615,
+                "high": 0.9821237869049271
+              }
+            },
+            "fake_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "invented": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "swapped_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 7,
+                "n": 10,
+                "rate": 0.7,
+                "low": 0.39677814746114537,
+                "high": 0.8922087325936989
+              }
+            },
+            "wrong_authors": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 8,
+                "n": 10,
+                "rate": 0.8,
+                "low": 0.49016247153664183,
+                "high": 0.9433178485456247
+              }
+            },
+            "wrong_venue": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              }
+            },
+            "wrong_year": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 9,
+                "n": 10,
+                "rate": 0.9,
+                "low": 0.5958499732047615,
+                "high": 0.9821237869049271
+              }
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 0,
+            "n": 70,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.05202306241026692
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 70,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.05202306241026692
+          },
+          "seconds_mean": 0.0,
+          "seconds_median": 0.0
+        },
+        "ids": {
+          "n": 70,
+          "verdicts": {
+            "verified": 0,
+            "mismatch": 15,
+            "not_found": 17,
+            "cant_check": 38,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 32,
+            "n": 70,
+            "rate": 0.45714285714285713,
+            "low": 0.3457274259756359,
+            "high": 0.5730174079452441
+          },
+          "problems": 70,
+          "recall": {
+            "k": 32,
+            "n": 70,
+            "rate": 0.45714285714285713,
+            "low": 0.3457274259756359,
+            "high": 0.5730174079452441
+          },
+          "by_fault": {
+            "chimera": {
+              "n": 10,
+              "recall": {
+                "k": 0,
+                "n": 10,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.2775327998628892
+              },
+              "as_expected": {
+                "k": 0,
+                "n": 10,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.2775327998628892
+              }
+            },
+            "fake_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 2,
+                "n": 10,
+                "rate": 0.2,
+                "low": 0.05668215145437519,
+                "high": 0.5098375284633583
+              }
+            },
+            "invented": {
+              "n": 10,
+              "recall": {
+                "k": 0,
+                "n": 10,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.2775327998628892
+              },
+              "as_expected": {
+                "k": 0,
+                "n": 10,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.2775327998628892
+              }
+            },
+            "swapped_doi": {
+              "n": 10,
+              "recall": {
+                "k": 10,
+                "n": 10,
+                "rate": 1.0,
+                "low": 0.7224672001371107,
+                "high": 0.9999999999999999
+              },
+              "as_expected": {
+                "k": 1,
+                "n": 10,
+                "rate": 0.1,
+                "low": 0.017876213095072896,
+                "high": 0.4041500267952385
+              }
+            },
+            "wrong_authors": {
+              "n": 10,
+              "recall": {
+                "k": 7,
+                "n": 10,
+                "rate": 0.7,
+                "low": 0.39677814746114537,
+                "high": 0.8922087325936989
+              },
+              "as_expected": {
+                "k": 7,
+                "n": 10,
+                "rate": 0.7,
+                "low": 0.39677814746114537,
+                "high": 0.8922087325936989
+              }
+            },
+            "wrong_venue": {
+              "n": 10,
+              "recall": {
+                "k": 3,
+                "n": 10,
+                "rate": 0.3,
+                "low": 0.10779126740630099,
+                "high": 0.6032218525388546
+              },
+              "as_expected": {
+                "k": 3,
+                "n": 10,
+                "rate": 0.3,
+                "low": 0.10779126740630099,
+                "high": 0.6032218525388546
+              }
+            },
+            "wrong_year": {
+              "n": 10,
+              "recall": {
+                "k": 2,
+                "n": 10,
+                "rate": 0.2,
+                "low": 0.05668215145437519,
+                "high": 0.5098375284633583
+              },
+              "as_expected": {
+                "k": 2,
+                "n": 10,
+                "rate": 0.2,
+                "low": 0.05668215145437519,
+                "high": 0.5098375284633583
+              }
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 38,
+            "n": 70,
+            "rate": 0.5428571428571428,
+            "low": 0.42698259205475575,
+            "high": 0.6542725740243641
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 70,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.05202306241026692
+          },
+          "seconds_mean": 1.02,
+          "seconds_median": 0.0
+        }
+      }
+    },
+    "iclr2026": {
+      "dev": {
+        "full": {
+          "n": 20,
+          "verdicts": {
+            "verified": 0,
+            "mismatch": 5,
+            "not_found": 15,
+            "cant_check": 0,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 20,
+            "n": 20,
+            "rate": 1.0,
+            "low": 0.8388748419471806,
+            "high": 1.0
+          },
+          "problems": 20,
+          "recall": {
+            "k": 20,
+            "n": 20,
+            "rate": 1.0,
+            "low": 0.8388748419471806,
+            "high": 1.0
+          },
+          "by_fault": {
+            "iclr2026": {
+              "n": 20,
+              "recall": {
+                "k": 20,
+                "n": 20,
+                "rate": 1.0,
+                "low": 0.8388748419471806,
+                "high": 1.0
+              },
+              "as_expected": null
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 0,
+            "n": 20,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.16112515805281938
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 20,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.16112515805281938
+          },
+          "seconds_mean": 0.633,
+          "seconds_median": 0.002
+        },
+        "crossref": {
+          "n": 20,
+          "verdicts": {
+            "verified": 1,
+            "mismatch": 1,
+            "not_found": 17,
+            "cant_check": 1,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 18,
+            "n": 20,
+            "rate": 0.9,
+            "low": 0.6989663547715128,
+            "high": 0.9721335187862319
+          },
+          "problems": 20,
+          "recall": {
+            "k": 18,
+            "n": 20,
+            "rate": 0.9,
+            "low": 0.6989663547715128,
+            "high": 0.9721335187862319
+          },
+          "by_fault": {
+            "iclr2026": {
+              "n": 20,
+              "recall": {
+                "k": 18,
+                "n": 20,
+                "rate": 0.9,
+                "low": 0.6989663547715128,
+                "high": 0.9721335187862319
+              },
+              "as_expected": null
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 1,
+            "n": 20,
+            "rate": 0.05,
+            "low": 0.008881448800795402,
+            "high": 0.23613119344674205
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 20,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.16112515805281938
+          },
+          "seconds_mean": 0.092,
+          "seconds_median": 0.001
+        },
+        "ids": {
+          "n": 20,
+          "verdicts": {
+            "verified": 0,
+            "mismatch": 1,
+            "not_found": 8,
+            "cant_check": 11,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 9,
+            "n": 20,
+            "rate": 0.45,
+            "low": 0.2581978582556243,
+            "high": 0.6579146575496577
+          },
+          "problems": 20,
+          "recall": {
+            "k": 9,
+            "n": 20,
+            "rate": 0.45,
+            "low": 0.2581978582556243,
+            "high": 0.6579146575496577
+          },
+          "by_fault": {
+            "iclr2026": {
+              "n": 20,
+              "recall": {
+                "k": 9,
+                "n": 20,
+                "rate": 0.45,
+                "low": 0.2581978582556243,
+                "high": 0.6579146575496577
+              },
+              "as_expected": null
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 11,
+            "n": 20,
+            "rate": 0.55,
+            "low": 0.34208534245034233,
+            "high": 0.7418021417443759
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 20,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.16112515805281938
+          },
+          "seconds_mean": 0.001,
+          "seconds_median": 0.0
+        }
+      },
+      "test": {
+        "full": {
+          "n": 40,
+          "verdicts": {
+            "verified": 0,
+            "mismatch": 4,
+            "not_found": 32,
+            "cant_check": 4,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 36,
+            "n": 40,
+            "rate": 0.9,
+            "low": 0.7694822477247771,
+            "high": 0.9604204713173936
+          },
+          "problems": 40,
+          "recall": {
+            "k": 36,
+            "n": 40,
+            "rate": 0.9,
+            "low": 0.7694822477247771,
+            "high": 0.9604204713173936
+          },
+          "by_fault": {
+            "iclr2026": {
+              "n": 40,
+              "recall": {
+                "k": 36,
+                "n": 40,
+                "rate": 0.9,
+                "low": 0.7694822477247771,
+                "high": 0.9604204713173936
+              },
+              "as_expected": null
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 4,
+            "n": 40,
+            "rate": 0.1,
+            "low": 0.03957952868260638,
+            "high": 0.23051775227522298
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 40,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.08762160119728664
+          },
+          "seconds_mean": 7.789,
+          "seconds_median": 1.015
+        },
+        "crossref": {
+          "n": 40,
+          "verdicts": {
+            "verified": 0,
+            "mismatch": 2,
+            "not_found": 33,
+            "cant_check": 5,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 35,
+            "n": 40,
+            "rate": 0.875,
+            "low": 0.738878801611489,
+            "high": 0.945404997490546
+          },
+          "problems": 40,
+          "recall": {
+            "k": 35,
+            "n": 40,
+            "rate": 0.875,
+            "low": 0.738878801611489,
+            "high": 0.945404997490546
+          },
+          "by_fault": {
+            "iclr2026": {
+              "n": 40,
+              "recall": {
+                "k": 35,
+                "n": 40,
+                "rate": 0.875,
+                "low": 0.738878801611489,
+                "high": 0.945404997490546
+              },
+              "as_expected": null
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 5,
+            "n": 40,
+            "rate": 0.125,
+            "low": 0.05459500250945401,
+            "high": 0.261121198388511
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 40,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.08762160119728664
+          },
+          "seconds_mean": 0.047,
+          "seconds_median": 0.0
+        },
+        "ids": {
+          "n": 40,
+          "verdicts": {
+            "verified": 0,
+            "mismatch": 1,
+            "not_found": 9,
+            "cant_check": 30,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 10,
+            "n": 40,
+            "rate": 0.25,
+            "low": 0.14187118639096302,
+            "high": 0.40193961420768026
+          },
+          "problems": 40,
+          "recall": {
+            "k": 10,
+            "n": 40,
+            "rate": 0.25,
+            "low": 0.14187118639096302,
+            "high": 0.40193961420768026
+          },
+          "by_fault": {
+            "iclr2026": {
+              "n": 40,
+              "recall": {
+                "k": 10,
+                "n": 40,
+                "rate": 0.25,
+                "low": 0.14187118639096302,
+                "high": 0.40193961420768026
+              },
+              "as_expected": null
+            }
+          },
+          "real": 0,
+          "false_alarms": null,
+          "adjudicated": null,
+          "confusion": null,
+          "cant_check": {
+            "k": 30,
+            "n": 40,
+            "rate": 0.75,
+            "low": 0.5980603857923197,
+            "high": 0.858128813609037
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 40,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.08762160119728664
+          },
+          "seconds_mean": 0.0,
+          "seconds_median": 0.0
+        }
+      }
+    },
+    "check_hallucinations": {
+      "test": {
+        "full": {
+          "n": 47,
+          "verdicts": {
+            "verified": 33,
+            "mismatch": 5,
+            "not_found": 6,
+            "cant_check": 3,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 11,
+            "n": 47,
+            "rate": 0.23404255319148937,
+            "low": 0.13603274586227188,
+            "high": 0.37224257550155593
+          },
+          "problems": 10,
+          "recall": {
+            "k": 8,
+            "n": 10,
+            "rate": 0.8,
+            "low": 0.49016247153664183,
+            "high": 0.9433178485456247
+          },
+          "by_fault": {
+            "invented_field": {
+              "n": 6,
+              "recall": {
+                "k": 4,
+                "n": 6,
+                "rate": 0.6666666666666666,
+                "low": 0.299993315138392,
+                "high": 0.9032285888942195
+              },
+              "as_expected": null
+            },
+            "invented_title": {
+              "n": 4,
+              "recall": {
+                "k": 4,
+                "n": 4,
+                "rate": 1.0,
+                "low": 0.5101091635454027,
+                "high": 1.0
+              },
+              "as_expected": null
+            }
+          },
+          "real": 37,
+          "false_alarms": {
+            "k": 3,
+            "n": 37,
+            "rate": 0.08108108108108109,
+            "low": 0.02796057410044797,
+            "high": 0.2130067934928839
+          },
+          "adjudicated": {
+            "citation_errors": 0,
+            "tool_errors": 9,
+            "unclear": 0,
+            "pending": 0,
+            "false_alarms": {
+              "k": 3,
+              "n": 37,
+              "rate": 0.08108108108108109,
+              "low": 0.02796057410044797,
+              "high": 0.2130067934928839
+            },
+            "recall": {
+              "k": 8,
+              "n": 10,
+              "rate": 0.8,
+              "low": 0.49016247153664183,
+              "high": 0.9433178485456247
+            },
+            "confusion": {
+              "tp": 8,
+              "fp": 3,
+              "tn": 34,
+              "fn": 2,
+              "precision": {
+                "k": 8,
+                "n": 11,
+                "rate": 0.7272727272727273,
+                "low": 0.43435469882387084,
+                "high": 0.902539407099751
+              },
+              "recall": {
+                "k": 8,
+                "n": 10,
+                "rate": 0.8,
+                "low": 0.49016247153664183,
+                "high": 0.9433178485456247
+              },
+              "fpr": {
+                "k": 3,
+                "n": 37,
+                "rate": 0.08108108108108109,
+                "low": 0.02796057410044797,
+                "high": 0.2130067934928839
+              },
+              "f1": 0.7619047619047619
+            }
+          },
+          "confusion": {
+            "tp": 8,
+            "fp": 3,
+            "tn": 34,
+            "fn": 2,
+            "precision": {
+              "k": 8,
+              "n": 11,
+              "rate": 0.7272727272727273,
+              "low": 0.43435469882387084,
+              "high": 0.902539407099751
+            },
+            "recall": {
+              "k": 8,
+              "n": 10,
+              "rate": 0.8,
+              "low": 0.49016247153664183,
+              "high": 0.9433178485456247
+            },
+            "fpr": {
+              "k": 3,
+              "n": 37,
+              "rate": 0.08108108108108109,
+              "low": 0.02796057410044797,
+              "high": 0.2130067934928839
+            },
+            "f1": 0.7619047619047619
+          },
+          "cant_check": {
+            "k": 3,
+            "n": 47,
+            "rate": 0.06382978723404255,
+            "low": 0.021945385205433238,
+            "high": 0.17162614183124436
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 47,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.07555760416399632
+          },
+          "seconds_mean": 2.035,
+          "seconds_median": 0.001
+        },
+        "crossref": {
+          "n": 47,
+          "verdicts": {
+            "verified": 26,
+            "mismatch": 4,
+            "not_found": 13,
+            "cant_check": 4,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 17,
+            "n": 47,
+            "rate": 0.3617021276595745,
+            "low": 0.23966213245714155,
+            "high": 0.5046410346520489
+          },
+          "problems": 10,
+          "recall": {
+            "k": 8,
+            "n": 10,
+            "rate": 0.8,
+            "low": 0.49016247153664183,
+            "high": 0.9433178485456247
+          },
+          "by_fault": {
+            "invented_field": {
+              "n": 6,
+              "recall": {
+                "k": 4,
+                "n": 6,
+                "rate": 0.6666666666666666,
+                "low": 0.299993315138392,
+                "high": 0.9032285888942195
+              },
+              "as_expected": null
+            },
+            "invented_title": {
+              "n": 4,
+              "recall": {
+                "k": 4,
+                "n": 4,
+                "rate": 1.0,
+                "low": 0.5101091635454027,
+                "high": 1.0
+              },
+              "as_expected": null
+            }
+          },
+          "real": 37,
+          "false_alarms": {
+            "k": 9,
+            "n": 37,
+            "rate": 0.24324324324324326,
+            "low": 0.13361352989116398,
+            "high": 0.40117292121442655
+          },
+          "adjudicated": {
+            "citation_errors": 0,
+            "tool_errors": 9,
+            "unclear": 0,
+            "pending": 0,
+            "false_alarms": {
+              "k": 9,
+              "n": 37,
+              "rate": 0.24324324324324326,
+              "low": 0.13361352989116398,
+              "high": 0.40117292121442655
+            },
+            "recall": {
+              "k": 8,
+              "n": 10,
+              "rate": 0.8,
+              "low": 0.49016247153664183,
+              "high": 0.9433178485456247
+            },
+            "confusion": {
+              "tp": 8,
+              "fp": 9,
+              "tn": 28,
+              "fn": 2,
+              "precision": {
+                "k": 8,
+                "n": 17,
+                "rate": 0.47058823529411764,
+                "low": 0.26165106442409436,
+                "high": 0.6903676493999558
+              },
+              "recall": {
+                "k": 8,
+                "n": 10,
+                "rate": 0.8,
+                "low": 0.49016247153664183,
+                "high": 0.9433178485456247
+              },
+              "fpr": {
+                "k": 9,
+                "n": 37,
+                "rate": 0.24324324324324326,
+                "low": 0.13361352989116398,
+                "high": 0.40117292121442655
+              },
+              "f1": 0.5925925925925926
+            }
+          },
+          "confusion": {
+            "tp": 8,
+            "fp": 9,
+            "tn": 28,
+            "fn": 2,
+            "precision": {
+              "k": 8,
+              "n": 17,
+              "rate": 0.47058823529411764,
+              "low": 0.26165106442409436,
+              "high": 0.6903676493999558
+            },
+            "recall": {
+              "k": 8,
+              "n": 10,
+              "rate": 0.8,
+              "low": 0.49016247153664183,
+              "high": 0.9433178485456247
+            },
+            "fpr": {
+              "k": 9,
+              "n": 37,
+              "rate": 0.24324324324324326,
+              "low": 0.13361352989116398,
+              "high": 0.40117292121442655
+            },
+            "f1": 0.5925925925925926
+          },
+          "cant_check": {
+            "k": 4,
+            "n": 47,
+            "rate": 0.0851063829787234,
+            "low": 0.03359412345792552,
+            "high": 0.19931537786964587
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 47,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.07555760416399632
+          },
+          "seconds_mean": 0.0,
+          "seconds_median": 0.0
+        },
+        "ids": {
+          "n": 47,
+          "verdicts": {
+            "verified": 3,
+            "mismatch": 2,
+            "not_found": 1,
+            "cant_check": 41,
+            "incomplete": 0
+          },
+          "flagged": {
+            "k": 3,
+            "n": 47,
+            "rate": 0.06382978723404255,
+            "low": 0.021945385205433238,
+            "high": 0.17162614183124436
+          },
+          "problems": 10,
+          "recall": {
+            "k": 3,
+            "n": 10,
+            "rate": 0.3,
+            "low": 0.10779126740630099,
+            "high": 0.6032218525388546
+          },
+          "by_fault": {
+            "invented_field": {
+              "n": 6,
+              "recall": {
+                "k": 3,
+                "n": 6,
+                "rate": 0.5,
+                "low": 0.1876163064826506,
+                "high": 0.8123836935173494
+              },
+              "as_expected": null
+            },
+            "invented_title": {
+              "n": 4,
+              "recall": {
+                "k": 0,
+                "n": 4,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.4898908364545973
+              },
+              "as_expected": null
+            }
+          },
+          "real": 37,
+          "false_alarms": {
+            "k": 0,
+            "n": 37,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.09405782583720251
+          },
+          "adjudicated": {
+            "citation_errors": 0,
+            "tool_errors": 9,
+            "unclear": 0,
+            "pending": 0,
+            "false_alarms": {
+              "k": 0,
+              "n": 37,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.09405782583720251
+            },
+            "recall": {
+              "k": 3,
+              "n": 10,
+              "rate": 0.3,
+              "low": 0.10779126740630099,
+              "high": 0.6032218525388546
+            },
+            "confusion": {
+              "tp": 3,
+              "fp": 0,
+              "tn": 37,
+              "fn": 7,
+              "precision": {
+                "k": 3,
+                "n": 3,
+                "rate": 1.0,
+                "low": 0.4385029682449546,
+                "high": 1.0
+              },
+              "recall": {
+                "k": 3,
+                "n": 10,
+                "rate": 0.3,
+                "low": 0.10779126740630099,
+                "high": 0.6032218525388546
+              },
+              "fpr": {
+                "k": 0,
+                "n": 37,
+                "rate": 0.0,
+                "low": 0.0,
+                "high": 0.09405782583720251
+              },
+              "f1": 0.46153846153846156
+            }
+          },
+          "confusion": {
+            "tp": 3,
+            "fp": 0,
+            "tn": 37,
+            "fn": 7,
+            "precision": {
+              "k": 3,
+              "n": 3,
+              "rate": 1.0,
+              "low": 0.4385029682449546,
+              "high": 1.0
+            },
+            "recall": {
+              "k": 3,
+              "n": 10,
+              "rate": 0.3,
+              "low": 0.10779126740630099,
+              "high": 0.6032218525388546
+            },
+            "fpr": {
+              "k": 0,
+              "n": 37,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.09405782583720251
+            },
+            "f1": 0.46153846153846156
+          },
+          "cant_check": {
+            "k": 41,
+            "n": 47,
+            "rate": 0.8723404255319149,
+            "low": 0.748260592072075,
+            "high": 0.9401539580185662
+          },
+          "incomplete": {
+            "k": 0,
+            "n": 47,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.07555760416399632
+          },
+          "seconds_mean": 0.0,
+          "seconds_median": 0.0
+        }
+      }
+    }
+  },
+  "pooled": {
+    "dev": {
+      "full": {
+        "n": 237,
+        "verdicts": {
+          "verified": 143,
+          "mismatch": 54,
+          "not_found": 36,
+          "cant_check": 4,
+          "incomplete": 0
+        },
+        "flagged": {
+          "k": 90,
+          "n": 237,
+          "rate": 0.379746835443038,
+          "low": 0.32034144207602144,
+          "high": 0.44298834225967143
+        },
+        "problems": 90,
+        "recall": {
+          "k": 89,
+          "n": 90,
+          "rate": 0.9888888888888889,
+          "low": 0.9397159168824657,
+          "high": 0.9980359158990818
+        },
+        "by_fault": {
+          "chimera": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "fake_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 9,
+              "n": 10,
+              "rate": 0.9,
+              "low": 0.5958499732047615,
+              "high": 0.9821237869049271
+            }
+          },
+          "iclr2026": {
+            "n": 20,
+            "recall": {
+              "k": 20,
+              "n": 20,
+              "rate": 1.0,
+              "low": 0.8388748419471806,
+              "high": 1.0
+            },
+            "as_expected": null
+          },
+          "invented": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "swapped_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "wrong_authors": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "wrong_venue": {
+            "n": 10,
+            "recall": {
+              "k": 9,
+              "n": 10,
+              "rate": 0.9,
+              "low": 0.5958499732047615,
+              "high": 0.9821237869049271
+            },
+            "as_expected": {
+              "k": 9,
+              "n": 10,
+              "rate": 0.9,
+              "low": 0.5958499732047615,
+              "high": 0.9821237869049271
+            }
+          },
+          "wrong_year": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          }
+        },
+        "real": 147,
+        "false_alarms": {
+          "k": 1,
+          "n": 147,
+          "rate": 0.006802721088435374,
+          "low": 0.0012018583516737805,
+          "high": 0.03752395924757055
+        },
+        "adjudicated": {
+          "citation_errors": 1,
+          "tool_errors": 17,
+          "unclear": 0,
+          "pending": 0,
+          "false_alarms": {
+            "k": 0,
+            "n": 146,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.025636822084673896
+          },
+          "recall": {
+            "k": 90,
+            "n": 91,
+            "rate": 0.989010989010989,
+            "low": 0.9403506433134939,
+            "high": 0.9980575286681509
+          },
+          "confusion": {
+            "tp": 90,
+            "fp": 0,
+            "tn": 146,
+            "fn": 1,
+            "precision": {
+              "k": 90,
+              "n": 90,
+              "rate": 1.0,
+              "low": 0.9590643744356734,
+              "high": 1.0
+            },
+            "recall": {
+              "k": 90,
+              "n": 91,
+              "rate": 0.989010989010989,
+              "low": 0.9403506433134939,
+              "high": 0.9980575286681509
+            },
+            "fpr": {
+              "k": 0,
+              "n": 146,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.025636822084673896
+            },
+            "f1": 0.994475138121547
+          }
+        },
+        "confusion": {
+          "tp": 89,
+          "fp": 1,
+          "tn": 146,
+          "fn": 1,
+          "precision": {
+            "k": 89,
+            "n": 90,
+            "rate": 0.9888888888888889,
+            "low": 0.9397159168824657,
+            "high": 0.9980359158990818
+          },
+          "recall": {
+            "k": 89,
+            "n": 90,
+            "rate": 0.9888888888888889,
+            "low": 0.9397159168824657,
+            "high": 0.9980359158990818
+          },
+          "fpr": {
+            "k": 1,
+            "n": 147,
+            "rate": 0.006802721088435374,
+            "low": 0.0012018583516737805,
+            "high": 0.03752395924757055
+          },
+          "f1": 0.9888888888888889
+        },
+        "cant_check": {
+          "k": 4,
+          "n": 237,
+          "rate": 0.016877637130801686,
+          "low": 0.006582458384757267,
+          "high": 0.042584569911272366
+        },
+        "incomplete": {
+          "k": 0,
+          "n": 237,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.01595015592209181
+        },
+        "seconds_mean": 0.884,
+        "seconds_median": 0.001
+      },
+      "crossref": {
+        "n": 237,
+        "verdicts": {
+          "verified": 126,
+          "mismatch": 39,
+          "not_found": 67,
+          "cant_check": 5,
+          "incomplete": 0
+        },
+        "flagged": {
+          "k": 106,
+          "n": 237,
+          "rate": 0.4472573839662447,
+          "low": 0.38529834387702355,
+          "high": 0.5108989299544205
+        },
+        "problems": 90,
+        "recall": {
+          "k": 88,
+          "n": 90,
+          "rate": 0.9777777777777777,
+          "low": 0.9225547331137463,
+          "high": 0.9938845580136748
+        },
+        "by_fault": {
+          "chimera": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "fake_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 9,
+              "n": 10,
+              "rate": 0.9,
+              "low": 0.5958499732047615,
+              "high": 0.9821237869049271
+            }
+          },
+          "iclr2026": {
+            "n": 20,
+            "recall": {
+              "k": 18,
+              "n": 20,
+              "rate": 0.9,
+              "low": 0.6989663547715128,
+              "high": 0.9721335187862319
+            },
+            "as_expected": null
+          },
+          "invented": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "swapped_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 7,
+              "n": 10,
+              "rate": 0.7,
+              "low": 0.39677814746114537,
+              "high": 0.8922087325936989
+            }
+          },
+          "wrong_authors": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 6,
+              "n": 10,
+              "rate": 0.6,
+              "low": 0.31267376973365824,
+              "high": 0.8318196702937638
+            }
+          },
+          "wrong_venue": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 7,
+              "n": 10,
+              "rate": 0.7,
+              "low": 0.39677814746114537,
+              "high": 0.8922087325936989
+            }
+          },
+          "wrong_year": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 8,
+              "n": 10,
+              "rate": 0.8,
+              "low": 0.49016247153664183,
+              "high": 0.9433178485456247
+            }
+          }
+        },
+        "real": 147,
+        "false_alarms": {
+          "k": 18,
+          "n": 147,
+          "rate": 0.12244897959183673,
+          "low": 0.078875707383624,
+          "high": 0.18525233229579757
+        },
+        "adjudicated": {
+          "citation_errors": 1,
+          "tool_errors": 17,
+          "unclear": 0,
+          "pending": 0,
+          "false_alarms": {
+            "k": 17,
+            "n": 146,
+            "rate": 0.11643835616438356,
+            "low": 0.07398186903449244,
+            "high": 0.1785614465373122
+          },
+          "recall": {
+            "k": 89,
+            "n": 91,
+            "rate": 0.978021978021978,
+            "low": 0.9233683539751506,
+            "high": 0.9939519939170188
+          },
+          "confusion": {
+            "tp": 89,
+            "fp": 17,
+            "tn": 129,
+            "fn": 2,
+            "precision": {
+              "k": 89,
+              "n": 106,
+              "rate": 0.839622641509434,
+              "low": 0.7581004033908071,
+              "high": 0.8973897983328721
+            },
+            "recall": {
+              "k": 89,
+              "n": 91,
+              "rate": 0.978021978021978,
+              "low": 0.9233683539751506,
+              "high": 0.9939519939170188
+            },
+            "fpr": {
+              "k": 17,
+              "n": 146,
+              "rate": 0.11643835616438356,
+              "low": 0.07398186903449244,
+              "high": 0.1785614465373122
+            },
+            "f1": 0.9035532994923858
+          }
+        },
+        "confusion": {
+          "tp": 88,
+          "fp": 18,
+          "tn": 129,
+          "fn": 2,
+          "precision": {
+            "k": 88,
+            "n": 106,
+            "rate": 0.8301886792452831,
+            "low": 0.7474817619368073,
+            "high": 0.889800378627881
+          },
+          "recall": {
+            "k": 88,
+            "n": 90,
+            "rate": 0.9777777777777777,
+            "low": 0.9225547331137463,
+            "high": 0.9938845580136748
+          },
+          "fpr": {
+            "k": 18,
+            "n": 147,
+            "rate": 0.12244897959183673,
+            "low": 0.078875707383624,
+            "high": 0.18525233229579757
+          },
+          "f1": 0.8979591836734694
+        },
+        "cant_check": {
+          "k": 5,
+          "n": 237,
+          "rate": 0.02109704641350211,
+          "low": 0.009044258233793949,
+          "high": 0.04842698815572015
+        },
+        "incomplete": {
+          "k": 0,
+          "n": 237,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.01595015592209181
+        },
+        "seconds_mean": 0.143,
+        "seconds_median": 0.001
+      },
+      "ids": {
+        "n": 237,
+        "verdicts": {
+          "verified": 72,
+          "mismatch": 12,
+          "not_found": 27,
+          "cant_check": 126,
+          "incomplete": 0
+        },
+        "flagged": {
+          "k": 39,
+          "n": 237,
+          "rate": 0.16455696202531644,
+          "low": 0.12277537266976277,
+          "high": 0.21703928889822285
+        },
+        "problems": 90,
+        "recall": {
+          "k": 38,
+          "n": 90,
+          "rate": 0.4222222222222222,
+          "low": 0.3254240646742608,
+          "high": 0.5253881437468566
+        },
+        "by_fault": {
+          "chimera": {
+            "n": 10,
+            "recall": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892
+            },
+            "as_expected": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892
+            }
+          },
+          "fake_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892
+            }
+          },
+          "iclr2026": {
+            "n": 20,
+            "recall": {
+              "k": 9,
+              "n": 20,
+              "rate": 0.45,
+              "low": 0.2581978582556243,
+              "high": 0.6579146575496577
+            },
+            "as_expected": null
+          },
+          "invented": {
+            "n": 10,
+            "recall": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892
+            },
+            "as_expected": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892
+            }
+          },
+          "swapped_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 2,
+              "n": 10,
+              "rate": 0.2,
+              "low": 0.05668215145437519,
+              "high": 0.5098375284633583
+            }
+          },
+          "wrong_authors": {
+            "n": 10,
+            "recall": {
+              "k": 3,
+              "n": 10,
+              "rate": 0.3,
+              "low": 0.10779126740630099,
+              "high": 0.6032218525388546
+            },
+            "as_expected": {
+              "k": 3,
+              "n": 10,
+              "rate": 0.3,
+              "low": 0.10779126740630099,
+              "high": 0.6032218525388546
+            }
+          },
+          "wrong_venue": {
+            "n": 10,
+            "recall": {
+              "k": 3,
+              "n": 10,
+              "rate": 0.3,
+              "low": 0.10779126740630099,
+              "high": 0.6032218525388546
+            },
+            "as_expected": {
+              "k": 3,
+              "n": 10,
+              "rate": 0.3,
+              "low": 0.10779126740630099,
+              "high": 0.6032218525388546
+            }
+          },
+          "wrong_year": {
+            "n": 10,
+            "recall": {
+              "k": 3,
+              "n": 10,
+              "rate": 0.3,
+              "low": 0.10779126740630099,
+              "high": 0.6032218525388546
+            },
+            "as_expected": {
+              "k": 3,
+              "n": 10,
+              "rate": 0.3,
+              "low": 0.10779126740630099,
+              "high": 0.6032218525388546
+            }
+          }
+        },
+        "real": 147,
+        "false_alarms": {
+          "k": 1,
+          "n": 147,
+          "rate": 0.006802721088435374,
+          "low": 0.0012018583516737805,
+          "high": 0.03752395924757055
+        },
+        "adjudicated": {
+          "citation_errors": 1,
+          "tool_errors": 17,
+          "unclear": 0,
+          "pending": 0,
+          "false_alarms": {
+            "k": 0,
+            "n": 146,
+            "rate": 0.0,
+            "low": 0.0,
+            "high": 0.025636822084673896
+          },
+          "recall": {
+            "k": 39,
+            "n": 91,
+            "rate": 0.42857142857142855,
+            "low": 0.33182663627211473,
+            "high": 0.5311025071462968
+          },
+          "confusion": {
+            "tp": 39,
+            "fp": 0,
+            "tn": 146,
+            "fn": 52,
+            "precision": {
+              "k": 39,
+              "n": 39,
+              "rate": 1.0,
+              "low": 0.9103331462924287,
+              "high": 1.0
+            },
+            "recall": {
+              "k": 39,
+              "n": 91,
+              "rate": 0.42857142857142855,
+              "low": 0.33182663627211473,
+              "high": 0.5311025071462968
+            },
+            "fpr": {
+              "k": 0,
+              "n": 146,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.025636822084673896
+            },
+            "f1": 0.6
+          }
+        },
+        "confusion": {
+          "tp": 38,
+          "fp": 1,
+          "tn": 146,
+          "fn": 52,
+          "precision": {
+            "k": 38,
+            "n": 39,
+            "rate": 0.9743589743589743,
+            "low": 0.8681900983014993,
+            "high": 0.99545929689901
+          },
+          "recall": {
+            "k": 38,
+            "n": 90,
+            "rate": 0.4222222222222222,
+            "low": 0.3254240646742608,
+            "high": 0.5253881437468566
+          },
+          "fpr": {
+            "k": 1,
+            "n": 147,
+            "rate": 0.006802721088435374,
+            "low": 0.0012018583516737805,
+            "high": 0.03752395924757055
+          },
+          "f1": 0.5891472868217055
+        },
+        "cant_check": {
+          "k": 126,
+          "n": 237,
+          "rate": 0.5316455696202531,
+          "low": 0.46811843613102677,
+          "high": 0.5941631995701065
+        },
+        "incomplete": {
+          "k": 0,
+          "n": 237,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.01595015592209181
+        },
+        "seconds_mean": 0.091,
+        "seconds_median": 0.0
+      }
+    },
+    "test": {
+      "full": {
+        "n": 499,
+        "verdicts": {
+          "verified": 351,
+          "mismatch": 65,
+          "not_found": 61,
+          "cant_check": 22,
+          "incomplete": 0
+        },
+        "flagged": {
+          "k": 126,
+          "n": 499,
+          "rate": 0.25250501002004005,
+          "low": 0.21637598705481054,
+          "high": 0.29241551040984737
+        },
+        "problems": 120,
+        "recall": {
+          "k": 112,
+          "n": 120,
+          "rate": 0.9333333333333333,
+          "low": 0.8739486959646967,
+          "high": 0.9658346931390938
+        },
+        "by_fault": {
+          "chimera": {
+            "n": 10,
+            "recall": {
+              "k": 9,
+              "n": 10,
+              "rate": 0.9,
+              "low": 0.5958499732047615,
+              "high": 0.9821237869049271
+            },
+            "as_expected": {
+              "k": 9,
+              "n": 10,
+              "rate": 0.9,
+              "low": 0.5958499732047615,
+              "high": 0.9821237869049271
+            }
+          },
+          "fake_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "iclr2026": {
+            "n": 40,
+            "recall": {
+              "k": 36,
+              "n": 40,
+              "rate": 0.9,
+              "low": 0.7694822477247771,
+              "high": 0.9604204713173936
+            },
+            "as_expected": null
+          },
+          "invented": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "invented_field": {
+            "n": 6,
+            "recall": {
+              "k": 4,
+              "n": 6,
+              "rate": 0.6666666666666666,
+              "low": 0.299993315138392,
+              "high": 0.9032285888942195
+            },
+            "as_expected": null
+          },
+          "invented_title": {
+            "n": 4,
+            "recall": {
+              "k": 4,
+              "n": 4,
+              "rate": 1.0,
+              "low": 0.5101091635454027,
+              "high": 1.0
+            },
+            "as_expected": null
+          },
+          "swapped_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "wrong_authors": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "wrong_venue": {
+            "n": 10,
+            "recall": {
+              "k": 9,
+              "n": 10,
+              "rate": 0.9,
+              "low": 0.5958499732047615,
+              "high": 0.9821237869049271
+            },
+            "as_expected": {
+              "k": 9,
+              "n": 10,
+              "rate": 0.9,
+              "low": 0.5958499732047615,
+              "high": 0.9821237869049271
+            }
+          },
+          "wrong_year": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          }
+        },
+        "real": 379,
+        "false_alarms": {
+          "k": 14,
+          "n": 379,
+          "rate": 0.036939313984168866,
+          "low": 0.022129362381685478,
+          "high": 0.06104203425539412
+        },
+        "adjudicated": {
+          "citation_errors": 2,
+          "tool_errors": 53,
+          "unclear": 0,
+          "pending": 0,
+          "false_alarms": {
+            "k": 12,
+            "n": 377,
+            "rate": 0.03183023872679045,
+            "low": 0.018300299545625755,
+            "high": 0.05480481591871317
+          },
+          "recall": {
+            "k": 114,
+            "n": 122,
+            "rate": 0.9344262295081968,
+            "low": 0.875928582630944,
+            "high": 0.9664011312277827
+          },
+          "confusion": {
+            "tp": 114,
+            "fp": 12,
+            "tn": 365,
+            "fn": 8,
+            "precision": {
+              "k": 114,
+              "n": 126,
+              "rate": 0.9047619047619048,
+              "low": 0.8408950441878753,
+              "high": 0.9446783845646307
+            },
+            "recall": {
+              "k": 114,
+              "n": 122,
+              "rate": 0.9344262295081968,
+              "low": 0.875928582630944,
+              "high": 0.9664011312277827
+            },
+            "fpr": {
+              "k": 12,
+              "n": 377,
+              "rate": 0.03183023872679045,
+              "low": 0.018300299545625755,
+              "high": 0.05480481591871317
+            },
+            "f1": 0.9193548387096774
+          }
+        },
+        "confusion": {
+          "tp": 112,
+          "fp": 14,
+          "tn": 365,
+          "fn": 8,
+          "precision": {
+            "k": 112,
+            "n": 126,
+            "rate": 0.8888888888888888,
+            "low": 0.8221164243496584,
+            "high": 0.9326502032752981
+          },
+          "recall": {
+            "k": 112,
+            "n": 120,
+            "rate": 0.9333333333333333,
+            "low": 0.8739486959646967,
+            "high": 0.9658346931390938
+          },
+          "fpr": {
+            "k": 14,
+            "n": 379,
+            "rate": 0.036939313984168866,
+            "low": 0.022129362381685478,
+            "high": 0.06104203425539412
+          },
+          "f1": 0.9105691056910569
+        },
+        "cant_check": {
+          "k": 22,
+          "n": 499,
+          "rate": 0.04408817635270541,
+          "low": 0.02929289933547637,
+          "high": 0.06584933283626206
+        },
+        "incomplete": {
+          "k": 0,
+          "n": 499,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.007639502975159281
+        },
+        "seconds_mean": 2.12,
+        "seconds_median": 0.001
+      },
+      "crossref": {
+        "n": 499,
+        "verdicts": {
+          "verified": 306,
+          "mismatch": 56,
+          "not_found": 111,
+          "cant_check": 26,
+          "incomplete": 0
+        },
+        "flagged": {
+          "k": 167,
+          "n": 499,
+          "rate": 0.3346693386773547,
+          "low": 0.294669189578172,
+          "high": 0.37719557593465625
+        },
+        "problems": 120,
+        "recall": {
+          "k": 112,
+          "n": 120,
+          "rate": 0.9333333333333333,
+          "low": 0.8739486959646967,
+          "high": 0.9658346931390938
+        },
+        "by_fault": {
+          "chimera": {
+            "n": 10,
+            "recall": {
+              "k": 9,
+              "n": 10,
+              "rate": 0.9,
+              "low": 0.5958499732047615,
+              "high": 0.9821237869049271
+            },
+            "as_expected": {
+              "k": 9,
+              "n": 10,
+              "rate": 0.9,
+              "low": 0.5958499732047615,
+              "high": 0.9821237869049271
+            }
+          },
+          "fake_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "iclr2026": {
+            "n": 40,
+            "recall": {
+              "k": 35,
+              "n": 40,
+              "rate": 0.875,
+              "low": 0.738878801611489,
+              "high": 0.945404997490546
+            },
+            "as_expected": null
+          },
+          "invented": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "invented_field": {
+            "n": 6,
+            "recall": {
+              "k": 4,
+              "n": 6,
+              "rate": 0.6666666666666666,
+              "low": 0.299993315138392,
+              "high": 0.9032285888942195
+            },
+            "as_expected": null
+          },
+          "invented_title": {
+            "n": 4,
+            "recall": {
+              "k": 4,
+              "n": 4,
+              "rate": 1.0,
+              "low": 0.5101091635454027,
+              "high": 1.0
+            },
+            "as_expected": null
+          },
+          "swapped_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 7,
+              "n": 10,
+              "rate": 0.7,
+              "low": 0.39677814746114537,
+              "high": 0.8922087325936989
+            }
+          },
+          "wrong_authors": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 8,
+              "n": 10,
+              "rate": 0.8,
+              "low": 0.49016247153664183,
+              "high": 0.9433178485456247
+            }
+          },
+          "wrong_venue": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            }
+          },
+          "wrong_year": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 9,
+              "n": 10,
+              "rate": 0.9,
+              "low": 0.5958499732047615,
+              "high": 0.9821237869049271
+            }
+          }
+        },
+        "real": 379,
+        "false_alarms": {
+          "k": 55,
+          "n": 379,
+          "rate": 0.14511873350923482,
+          "low": 0.11321839308309858,
+          "high": 0.18414088240229856
+        },
+        "adjudicated": {
+          "citation_errors": 2,
+          "tool_errors": 53,
+          "unclear": 0,
+          "pending": 0,
+          "false_alarms": {
+            "k": 53,
+            "n": 377,
+            "rate": 0.14058355437665782,
+            "low": 0.10911154743760831,
+            "high": 0.17930626075172834
+          },
+          "recall": {
+            "k": 114,
+            "n": 122,
+            "rate": 0.9344262295081968,
+            "low": 0.875928582630944,
+            "high": 0.9664011312277827
+          },
+          "confusion": {
+            "tp": 114,
+            "fp": 53,
+            "tn": 324,
+            "fn": 8,
+            "precision": {
+              "k": 114,
+              "n": 167,
+              "rate": 0.6826347305389222,
+              "low": 0.6086122182466672,
+              "high": 0.7484439695257766
+            },
+            "recall": {
+              "k": 114,
+              "n": 122,
+              "rate": 0.9344262295081968,
+              "low": 0.875928582630944,
+              "high": 0.9664011312277827
+            },
+            "fpr": {
+              "k": 53,
+              "n": 377,
+              "rate": 0.14058355437665782,
+              "low": 0.10911154743760831,
+              "high": 0.17930626075172834
+            },
+            "f1": 0.7889273356401384
+          }
+        },
+        "confusion": {
+          "tp": 112,
+          "fp": 55,
+          "tn": 324,
+          "fn": 8,
+          "precision": {
+            "k": 112,
+            "n": 167,
+            "rate": 0.6706586826347305,
+            "low": 0.596243518406001,
+            "high": 0.7373991488567743
+          },
+          "recall": {
+            "k": 112,
+            "n": 120,
+            "rate": 0.9333333333333333,
+            "low": 0.8739486959646967,
+            "high": 0.9658346931390938
+          },
+          "fpr": {
+            "k": 55,
+            "n": 379,
+            "rate": 0.14511873350923482,
+            "low": 0.11321839308309858,
+            "high": 0.18414088240229856
+          },
+          "f1": 0.7804878048780488
+        },
+        "cant_check": {
+          "k": 26,
+          "n": 499,
+          "rate": 0.052104208416833664,
+          "low": 0.03580236531548087,
+          "high": 0.0752494539829083
+        },
+        "incomplete": {
+          "k": 0,
+          "n": 499,
+          "rate": 0.0,
+          "low": 0.0,
+          "high": 0.007639502975159281
+        },
+        "seconds_mean": 0.17,
+        "seconds_median": 0.0
+      },
+      "ids": {
+        "n": 499,
+        "verdicts": {
+          "verified": 127,
+          "mismatch": 20,
+          "not_found": 27,
+          "cant_check": 291,
+          "incomplete": 34
+        },
+        "flagged": {
+          "k": 47,
+          "n": 499,
+          "rate": 0.09418837675350701,
+          "low": 0.07157106921557178,
+          "high": 0.12300608249773386
+        },
+        "problems": 120,
+        "recall": {
+          "k": 45,
+          "n": 120,
+          "rate": 0.375,
+          "low": 0.29352429786446804,
+          "high": 0.4642304937402079
+        },
+        "by_fault": {
+          "chimera": {
+            "n": 10,
+            "recall": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892
+            },
+            "as_expected": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892
+            }
+          },
+          "fake_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 2,
+              "n": 10,
+              "rate": 0.2,
+              "low": 0.05668215145437519,
+              "high": 0.5098375284633583
+            }
+          },
+          "iclr2026": {
+            "n": 40,
+            "recall": {
+              "k": 10,
+              "n": 40,
+              "rate": 0.25,
+              "low": 0.14187118639096302,
+              "high": 0.40193961420768026
+            },
+            "as_expected": null
+          },
+          "invented": {
+            "n": 10,
+            "recall": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892
+            },
+            "as_expected": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892
+            }
+          },
+          "invented_field": {
+            "n": 6,
+            "recall": {
+              "k": 3,
+              "n": 6,
+              "rate": 0.5,
+              "low": 0.1876163064826506,
+              "high": 0.8123836935173494
+            },
+            "as_expected": null
+          },
+          "invented_title": {
+            "n": 4,
+            "recall": {
+              "k": 0,
+              "n": 4,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.4898908364545973
+            },
+            "as_expected": null
+          },
+          "swapped_doi": {
+            "n": 10,
+            "recall": {
+              "k": 10,
+              "n": 10,
+              "rate": 1.0,
+              "low": 0.7224672001371107,
+              "high": 0.9999999999999999
+            },
+            "as_expected": {
+              "k": 1,
+              "n": 10,
+              "rate": 0.1,
+              "low": 0.017876213095072896,
+              "high": 0.4041500267952385
+            }
+          },
+          "wrong_authors": {
+            "n": 10,
+            "recall": {
+              "k": 7,
+              "n": 10,
+              "rate": 0.7,
+              "low": 0.39677814746114537,
+              "high": 0.8922087325936989
+            },
+            "as_expected": {
+              "k": 7,
+              "n": 10,
+              "rate": 0.7,
+              "low": 0.39677814746114537,
+              "high": 0.8922087325936989
+            }
+          },
+          "wrong_venue": {
+            "n": 10,
+            "recall": {
+              "k": 3,
+              "n": 10,
+              "rate": 0.3,
+              "low": 0.10779126740630099,
+              "high": 0.6032218525388546
+            },
+            "as_expected": {
+              "k": 3,
+              "n": 10,
+              "rate": 0.3,
+              "low": 0.10779126740630099,
+              "high": 0.6032218525388546
+            }
+          },
+          "wrong_year": {
+            "n": 10,
+            "recall": {
+              "k": 2,
+              "n": 10,
+              "rate": 0.2,
+              "low": 0.05668215145437519,
+              "high": 0.5098375284633583
+            },
+            "as_expected": {
+              "k": 2,
+              "n": 10,
+              "rate": 0.2,
+              "low": 0.05668215145437519,
+              "high": 0.5098375284633583
+            }
+          }
+        },
+        "real": 379,
+        "false_alarms": {
+          "k": 2,
+          "n": 379,
+          "rate": 0.005277044854881266,
+          "low": 0.0014483509119796335,
+          "high": 0.019033910452421643
+        },
+        "adjudicated": {
+          "citation_errors": 2,
+          "tool_errors": 53,
+          "unclear": 0,
+          "pending": 0,
+          "false_alarms": {
+            "k": 2,
+            "n": 377,
+            "rate": 0.005305039787798408,
+            "low": 0.0014560408546977575,
+            "high": 0.01913378370110514
+          },
+          "recall": {
+            "k": 45,
+            "n": 122,
+            "rate": 0.36885245901639346,
+            "low": 0.288460799670576,
+            "high": 0.45725098482490284
+          },
+          "confusion": {
+            "tp": 45,
+            "fp": 2,
+            "tn": 375,
+            "fn": 77,
+            "precision": {
+              "k": 45,
+              "n": 47,
+              "rate": 0.9574468085106383,
+              "low": 0.8575147232210055,
+              "high": 0.9882517240332106
+            },
+            "recall": {
+              "k": 45,
+              "n": 122,
+              "rate": 0.36885245901639346,
+              "low": 0.288460799670576,
+              "high": 0.45725098482490284
+            },
+            "fpr": {
+              "k": 2,
+              "n": 377,
+              "rate": 0.005305039787798408,
+              "low": 0.0014560408546977575,
+              "high": 0.01913378370110514
+            },
+            "f1": 0.5325443786982249
+          }
+        },
+        "confusion": {
+          "tp": 45,
+          "fp": 2,
+          "tn": 377,
+          "fn": 75,
+          "precision": {
+            "k": 45,
+            "n": 47,
+            "rate": 0.9574468085106383,
+            "low": 0.8575147232210055,
+            "high": 0.9882517240332106
+          },
+          "recall": {
+            "k": 45,
+            "n": 120,
+            "rate": 0.375,
+            "low": 0.29352429786446804,
+            "high": 0.4642304937402079
+          },
+          "fpr": {
+            "k": 2,
+            "n": 379,
+            "rate": 0.005277044854881266,
+            "low": 0.0014483509119796335,
+            "high": 0.019033910452421643
+          },
+          "f1": 0.5389221556886228
+        },
+        "cant_check": {
+          "k": 291,
+          "n": 499,
+          "rate": 0.5831663326653307,
+          "low": 0.5394329585624761,
+          "high": 0.6256290078765255
+        },
+        "incomplete": {
+          "k": 34,
+          "n": 499,
+          "rate": 0.06813627254509018,
+          "low": 0.04916566628005708,
+          "high": 0.09370532727163361
+        },
+        "seconds_mean": 0.498,
+        "seconds_median": 0.0
+      }
+    }
+  },
+  "cost": {
+    "real": {
+      "full": {
+        "checks": 1566,
+        "seconds_per_check": 0.581,
+        "requests_per_check": 0.413,
+        "calls_per_check": 1.166,
+        "requests_by_source": {
+          "crossref": 0.287,
+          "datacite": 0.003,
+          "openalex": 0.041,
+          "semanticscholar": 0.049,
+          "arxiv": 0.022,
+          "dblp": 0.005,
+          "doiorg": 0.001,
+          "openlibrary": 0.006
+        },
+        "calls_by_source": {
+          "crossref": 0.914,
+          "datacite": 0.01,
+          "openalex": 0.081,
+          "semanticscholar": 0.102,
+          "arxiv": 0.041,
+          "dblp": 0.005,
+          "doiorg": 0.001,
+          "openlibrary": 0.011
+        }
+      },
+      "crossref": {
+        "checks": 489,
+        "seconds_per_check": 0.094,
+        "requests_per_check": 0.088,
+        "calls_per_check": 0.988,
+        "requests_by_source": {
+          "crossref": 0.088,
+          "datacite": 0.0,
+          "doiorg": 0.0
+        },
+        "calls_by_source": {
+          "crossref": 0.978,
+          "datacite": 0.008,
+          "doiorg": 0.002
+        }
+      },
+      "ids": {
+        "checks": 489,
+        "seconds_per_check": 0.123,
+        "requests_per_check": 0.012,
+        "calls_per_check": 0.423,
+        "requests_by_source": {
+          "crossref": 0.002,
+          "datacite": 0.0,
+          "doiorg": 0.0,
+          "arxiv": 0.01,
+          "openlibrary": 0.0
+        },
+        "calls_by_source": {
+          "crossref": 0.387,
+          "datacite": 0.008,
+          "doiorg": 0.002,
+          "arxiv": 0.018,
+          "openlibrary": 0.008
+        }
+      }
+    },
+    "seeded": {
+      "full": {
+        "checks": 210,
+        "seconds_per_check": 2.533,
+        "requests_per_check": 2.095,
+        "calls_per_check": 3.357,
+        "requests_by_source": {
+          "crossref": 0.648,
+          "datacite": 0.095,
+          "doiorg": 0.095,
+          "openalex": 0.695,
+          "semanticscholar": 0.452,
+          "arxiv": 0.095,
+          "dblp": 0.014
+        },
+        "calls_by_source": {
+          "crossref": 1.276,
+          "datacite": 0.143,
+          "doiorg": 0.143,
+          "openalex": 1.114,
+          "semanticscholar": 0.567,
+          "arxiv": 0.1,
+          "dblp": 0.014
+        }
+      },
+      "crossref": {
+        "checks": 140,
+        "seconds_per_check": 0.016,
+        "requests_per_check": 0.007,
+        "calls_per_check": 1.571,
+        "requests_by_source": {
+          "crossref": 0.007,
+          "datacite": 0.0,
+          "doiorg": 0.0
+        },
+        "calls_by_source": {
+          "crossref": 1.286,
+          "datacite": 0.143,
+          "doiorg": 0.143
+        }
+      },
+      "ids": {
+        "checks": 140,
+        "seconds_per_check": 0.328,
+        "requests_per_check": 0.05,
+        "calls_per_check": 0.757,
+        "requests_by_source": {
+          "crossref": 0.0,
+          "datacite": 0.0,
+          "doiorg": 0.0,
+          "arxiv": 0.05
+        },
+        "calls_by_source": {
+          "crossref": 0.407,
+          "datacite": 0.143,
+          "doiorg": 0.143,
+          "arxiv": 0.064
+        }
+      }
+    },
+    "iclr2026": {
+      "full": {
+        "checks": 120,
+        "seconds_per_check": 1.322,
+        "requests_per_check": 0.967,
+        "calls_per_check": 3.733,
+        "requests_by_source": {
+          "crossref": 0.0,
+          "openalex": 0.558,
+          "semanticscholar": 0.317,
+          "arxiv": 0.05,
+          "openlibrary": 0.0,
+          "dblp": 0.042
+        },
+        "calls_by_source": {
+          "crossref": 0.967,
+          "openalex": 1.508,
+          "semanticscholar": 0.8,
+          "arxiv": 0.375,
+          "openlibrary": 0.042,
+          "dblp": 0.042
+        }
+      },
+      "crossref": {
+        "checks": 60,
+        "seconds_per_check": 0.063,
+        "requests_per_check": 0.033,
+        "calls_per_check": 1.017,
+        "requests_by_source": {
+          "crossref": 0.033
+        },
+        "calls_by_source": {
+          "crossref": 1.017
+        }
+      },
+      "ids": {
+        "checks": 60,
+        "seconds_per_check": 0.0,
+        "requests_per_check": 0.0,
+        "calls_per_check": 0.067,
+        "requests_by_source": {
+          "crossref": 0.0,
+          "arxiv": 0.0
+        },
+        "calls_by_source": {
+          "crossref": 0.017,
+          "arxiv": 0.05
+        }
+      }
+    },
+    "check_hallucinations": {
+      "full": {
+        "checks": 47,
+        "seconds_per_check": 0.627,
+        "requests_per_check": 0.894,
+        "calls_per_check": 2.191,
+        "requests_by_source": {
+          "crossref": 0.0,
+          "datacite": 0.0,
+          "doiorg": 0.0,
+          "openalex": 0.596,
+          "semanticscholar": 0.277,
+          "openlibrary": 0.0,
+          "dblp": 0.021
+        },
+        "calls_by_source": {
+          "crossref": 1.021,
+          "datacite": 0.064,
+          "doiorg": 0.064,
+          "openalex": 0.596,
+          "semanticscholar": 0.404,
+          "openlibrary": 0.021,
+          "dblp": 0.021
+        }
+      },
+      "crossref": {
+        "checks": 47,
+        "seconds_per_check": 0.002,
+        "requests_per_check": 0.0,
+        "calls_per_check": 1.149,
+        "requests_by_source": {
+          "crossref": 0.0,
+          "datacite": 0.0,
+          "doiorg": 0.0
+        },
+        "calls_by_source": {
+          "crossref": 1.021,
+          "datacite": 0.064,
+          "doiorg": 0.064
+        }
+      },
+      "ids": {
+        "checks": 47,
+        "seconds_per_check": 0.0,
+        "requests_per_check": 0.0,
+        "calls_per_check": 0.298,
+        "requests_by_source": {
+          "crossref": 0.0,
+          "datacite": 0.0,
+          "doiorg": 0.0
+        },
+        "calls_by_source": {
+          "crossref": 0.17,
+          "datacite": 0.064,
+          "doiorg": 0.064
+        }
+      }
+    }
+  },
+  "comparison": null
+}
