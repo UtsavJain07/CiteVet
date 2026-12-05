@@ -1,6 +1,6 @@
 [project]
 name = "citevet"
-version = "0.1.0"
+version = "0.2.0"
 description = "Find invented and incorrect references in papers and .bib files, with evidence for every verdict."
 readme = "README.md"
 license = "MIT"
@@ -78,7 +78,7 @@ known-first-party = ["citevet"]
 python_version = "3.12"
 strict = true
 mypy_path = "src"
-packages = ["citevet"]
+packages = ["citevet", "bench"]
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
 
@@ -93,7 +93,7 @@ warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = [".", "tests"]
 addopts = "-ra --strict-markers --import-mode=importlib"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
