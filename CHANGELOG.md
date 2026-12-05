@@ -4,6 +4,20 @@ All notable changes to CiteVet are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-04
+
+Corrections, pull-request annotations and a pre-commit hook.
+
+### Added
+
+- `citevet fix`: rewrites a `.bib` file to correct what the check found (the authors, year, venue or
+  DOI of entries with a major issue, and missing DOIs), adds a `% CiteVet:` comment above entries it
+  can't correct, and leaves everything else byte for byte as it was. Shows a diff by default;
+  `--in-place` keeps a backup; `--only` limits the kinds of fixes.
+- A GitHub Action (`uses: UtsavJain07/CiteVet@v0.5.0`): annotations on the exact `.bib` lines, a job
+  summary, `fail-on`, response caching between runs, and `problems`/`checked` outputs.
+- `--format github` for workflow annotations in any CI, and a pre-commit hook (`id: citevet`).
+
 ## [0.4.0] - 2026-12-04
 
 A web demo and a container image.
@@ -117,6 +131,7 @@ First release: check a BibTeX file from the command line or from Python.
 - A Python API: `check_path`, `check_bib_text` and their async forms.
 - Continuous integration: ruff, mypy in strict mode and the offline test suite on Python 3.12 and 3.13.
 
+[0.5.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.5.0
 [0.4.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.4.0
 [0.3.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.3.0
 [0.2.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.2.0

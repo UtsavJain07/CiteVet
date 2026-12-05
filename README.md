@@ -135,6 +135,45 @@ It needs a free `GROQ_API_KEY`. **With `--llm`, the reference strings (nothing e
 document) are sent to Groq**, whose terms forbid training on them. Without `--llm`, nothing goes to
 any language model.
 
+### Fix what it finds
+
+```bash
+citevet fix refs.bib                 # show the corrections as a diff
+citevet fix refs.bib --in-place      # apply them (the original is kept as refs.bib.bak)
+citevet fix refs.bib -o fixed.bib    # write the corrected file elsewhere
+```
+
+`fix` changes only what the check found to be wrong: the authors, year, venue or DOI of an entry with
+a major issue, and a missing DOI when the matched record has one (unless it belongs to another edition
+or version). Entries it can't correct, such as references that weren't found, get a `% CiteVet:`
+comment above them. Everything else in the file stays byte for byte as it was.
+
+### In pull requests and pre-commit
+
+The GitHub Action checks the `.bib` files of a repository and puts each problem on the line of the
+entry, with a summary of the run:
+
+```yaml
+- uses: actions/checkout@v7
+- uses: UtsavJain07/CiteVet@v0.5.0
+  with:
+    files: "paper/**/*.bib"
+    fail-on: not_found,mismatch
+```
+
+As a [pre-commit](https://pre-commit.com/) hook:
+
+```yaml
+repos:
+  - repo: https://github.com/UtsavJain07/CiteVet
+    rev: v0.5.0
+    hooks:
+      - id: citevet
+```
+
+[docs/github-action.md](docs/github-action.md) covers the inputs, outputs, caching and examples.
+`citevet check refs.bib --format github` prints the same annotations in any CI.
+
 ### Verdicts
 
 | Verdict | Meaning |
@@ -252,7 +291,6 @@ the cache, the logs or the reports.
 
 ## Roadmap
 
-- A GitHub Action that annotates `.bib` lines, and a `fix` command that writes corrected entries.
 - Checking whether the cited paper supports the citing sentence (opt-in).
 
 ## Development
