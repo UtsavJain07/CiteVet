@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block meta %}<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+{% block title %}{{ title }} · CiteVet{% endblock %}
+{% block head %}
+{% if job.status in ("queued", "running") %}
+<script src="{{ asset('check.js') }}" defer></script>
+{% endif %}
+{% endblock %}
+{% block main %}
+{% if job.status == "done" %}
+<nav class="actions" aria-label="Report actions">
+<span>Download:</span>
+{% for label, fmt in downloads %}
+<a href="/checks/{{ job.id }}.{{ fmt }}" download>{{ label }}</a>
+{% endfor %}
+<a class="again" href="/">Check another</a>
+</nav>
+{% if notices %}
+<div class="notice" role="note">
+<ul>
+{% for notice in notices %}
+<li>{{ notice }}</li>
+{% endfor %}
+</ul>
+</div>
+{% endif %}
+{{ report }}
+<p class="hint expiry">This report is deleted at {{ expires }}, {{ kept_for }} after the check finished.</p>
+{% elif job.status == "failed" %}
+<h1>{{ title }}</h1>
+<p class="problem" role="alert">{{ job.error }}</p>
+<p><a href="/">Try again</a></p>
+{% else %}
+<h1>{{ title }}</h1>
+<div id="live" class="live" data-events="/api/checks/{{ job.id }}/events">
+<p id="status" class="status" role="status">{{ status_text }}</p>
+{% if job.total %}
+<progress id="progress" max="{{ job.total }}" value="{{ job.done }}" aria-labelledby="status"></progress>
+{% else %}
+<progress id="progress" aria-labelledby="status"></progress>
+{% endif %}
+{% if notices %}
+<div class="notice" role="note">
+<ul>
+{% for notice in notices %}
+<li>{{ notice }}</li>
+{% endfor %}
+</ul>
+</div>
+{% endif %}
+<noscript><p class="hint">This page follows the check as it runs when JavaScript is on. Without it, <a href="/checks/{{ job.id }}">reload the page</a> to see how far it has got.</p></noscript>
+<p class="hint">The report appears here when the check is done. You can leave and come back: the link works for {{ kept_for }} after it finishes.</p>
+<ol id="results" class="live-list" aria-label="Results so far">
+{% for item in results %}
+<li class="live-item {{ item.tone }}" data-index="{{ item.index }}">
+<span class="cv-verdict">{{ item.label }}</span>
+<code class="cv-key">{{ item.id }}</code>
+{% if item.where %}<span class="cv-where">{{ item.where }}</span>{% endif %}
+{% if item.title %}<span class="live-title">{{ item.title }}</span>{% endif %}
+<span class="live-summary">{{ item.summary }}</span>
+</li>
+{% endfor %}
+</ol>
+</div>
+{% endif %}
+{% endblock %}

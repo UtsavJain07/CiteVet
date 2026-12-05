@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block meta %}<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+{% block title %}{{ title }} · CiteVet{% endblock %}
+{% block main %}
+<h1>{{ title }}</h1>
+<p class="problem">{{ message }}</p>
+{% if link %}
+<p><a href="{{ link }}">Follow your check</a></p>
+{% endif %}
+<p><a href="/">Back to the start page</a></p>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}CiteVet: check the references of a paper{% endblock %}
+{% block main %}
+<h1>Check your references</h1>
+<p class="lead">Upload a BibTeX file or a paper as PDF, or paste a reference list. Each reference is looked up in scholarly databases and gets a verdict (verified, mismatch, not found, can't check or incomplete) with a link to the evidence.</p>
+
+<form class="card" method="post" action="/checks" enctype="multipart/form-data" accept-charset="utf-8">
+<div class="field">
+<label for="file">Upload a file</label>
+<input id="file" name="file" type="file" accept=".bib,.pdf,.txt,.md,.text,application/pdf,text/plain" aria-describedby="file-hint">
+<p id="file-hint" class="hint">A .bib, .txt or .md file up to {{ text_limit }}, or a PDF up to {{ pdf_limit }}.</p>
+</div>
+<p class="or"><span>or</span></p>
+<div class="field">
+<label for="text">Paste BibTeX entries or a reference list</label>
+<textarea id="text" name="text" rows="9" spellcheck="false" autocomplete="off" aria-describedby="text-hint"></textarea>
+<p id="text-hint" class="hint">One reference per line or per paragraph, or numbered like [1], [2], … BibTeX entries are recognised by their <code>@article{</code> lines.</p>
+</div>
+{% if llm_available %}
+<div class="field choice">
+<input id="llm" name="llm" type="checkbox" value="on" aria-describedby="llm-hint"{% if not llm_left %} disabled{% endif %}>
+<label for="llm">Use a language model for references the rules cannot read</label>
+<p id="llm-hint" class="hint">Off by default. When on, the text of each reference (nothing else from your file) is sent to Groq, which reads its parts and suggests further searches; every verdict still rests on the database records.{% if not llm_left %} It has reached its limit for today.{% endif %}</p>
+</div>
+{% endif %}
+<p class="hint">Up to {{ max_references }} references per check, and {{ per_hour }} checks per hour ({{ per_day }} a day) from one address.</p>
+<button type="submit">Check references</button>
+</form>
+
+<section class="notes" aria-labelledby="privacy">
+<h2 id="privacy">What happens to your references</h2>
+<ul>
+<li>Your file or text is held in this server's memory until its references have been read, then dropped; it is never saved. Only a PDF touches the disk: it is written to a temporary file while its text is read, and deleted straight after.</li>
+<li>To check a reference, its identifiers, or its title, authors and year, or its text are sent as search queries to {{ sources }}. Nothing else from your document leaves the server.</li>
+{% if llm_available %}
+<li>Only when you turn the language model on, the text of each reference is also sent to Groq.</li>
+{% endif %}
+<li>The results, which include your references, are kept in this server's memory for {{ kept_for }} after the check finishes, then deleted. Anyone with the link to a check can open it until then.</li>
+{% if cached %}
+<li>To avoid asking the same thing twice, the search queries (which hold reference titles and author names) and the answers to them are cached on this server's temporary disk{% if llm_available %}, as are the language model's answers{% endif %}, for at most {{ kept_for }}; a restart deletes them sooner. Reports do not say which answers came from the cache.</li>
+{% endif %}
+<li>Your IP address (for IPv6, its /56 network) is held in this server's memory only, as a counter for the limits above, for up to a day after your last check. Starting a check leaves one cookie in your browser for a day, holding that check's link so this page can point you back to it. There are no accounts, analytics or other cookies. This server writes no access log (its own log only notes when checks start and finish, by a short code); the hosting provider keeps its usual request logs.</li>
+</ul>
+</section>
+{% endblock %}

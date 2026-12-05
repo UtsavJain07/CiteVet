@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+{% block meta %}{% endblock %}
+<title>{% block title %}CiteVet{% endblock %}</title>
+<link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ asset('report.css') }}">
+<link rel="stylesheet" href="{{ asset('app.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site">
+<div class="site-inner">
+<a class="brand" href="/">CiteVet</a>
+<span class="tagline">Checks every reference against scholarly databases</span>
+</div>
+</header>
+<main id="main" class="page">
+{% block main %}{% endblock %}
+</main>
+<footer class="site-footer">
+<p><a href="{{ project_url }}" rel="noopener noreferrer">CiteVet {{ version }}</a> is open source. This demo keeps each check's results in memory for {{ kept_for }} after it finishes, then deletes them; <a href="/#privacy">what happens to your references</a>.</p>
+</footer>
+</body>
+</html>
