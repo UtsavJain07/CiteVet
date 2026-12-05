@@ -1,0 +1,10 @@
+{
+  "citation_integrity_dev.jsonl": {
+    "sha256": "43790ab1d3cd76011194b898f86a5150c292e91d5706d2ca0bd9f767307bf6d2",
+    "items": 60
+  },
+  "scifact_dev.jsonl": {
+    "sha256": "bf07c86eae5852490c73ae34b097f53ddf7f3b4f8973d04b42a7a838ac5399f5",
+    "items": 90
+  }
+}

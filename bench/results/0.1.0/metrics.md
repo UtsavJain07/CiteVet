@@ -2,7 +2,7 @@
 
 Recomputed by `python -m bench.metrics` from the result lines in this folder. Flagged means a `not_found` or `mismatch` verdict; intervals are 95% Wilson intervals.
 
-No adjudication decisions recorded yet.
+Adjudication decisions: citation_error 3, tool_error 70.
 
 ## Dev split
 
@@ -43,9 +43,9 @@ Expected outcome: the share of seeded faults with the verdict they should get, `
 
 ## Cost per check
 
-Per check, over every session in `run_meta.json`: wall-clock seconds, network requests (retries included) and calls (requests plus cache hits). A warm cache lowers requests and seconds but not calls.
+Per check, over every session in `run_meta.json`: wall-clock seconds, network requests (retries included) and calls (requests plus cache hits). A warm cache lowers requests and seconds but not calls. The LLM columns count requests to Groq, calls (requests plus cached answers) and tokens (prompt and answer, reasoning included), for the configs that use the language model.
 
-| Dataset | Config | Checks | Seconds | Requests | Calls | Requests by source |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| iclr2026 | full | 60 | 3.23 | 3.28 | 3.28 | crossref 1.07, openalex 1.10, semanticscholar 0.57, arxiv 0.50, openlibrary 0.03, dblp 0.02 |
-| check_hallucinations | full | 47 | 1.18 | 1.72 | 1.79 | crossref 0.96, datacite 0.06, doiorg 0.06, openalex 0.34, semanticscholar 0.26, openlibrary 0.02, dblp 0.02 |
+| Dataset | Config | Checks | Seconds | Requests | Calls | LLM requests | LLM calls | LLM tokens | Requests by source |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| iclr2026 | full | 60 | 3.23 | 3.28 | 3.28 | — | — | — | crossref 1.07, openalex 1.10, semanticscholar 0.57, arxiv 0.50, openlibrary 0.03, dblp 0.02 |
+| check_hallucinations | full | 47 | 1.18 | 1.72 | 1.79 | — | — | — | crossref 0.96, datacite 0.06, doiorg 0.06, openalex 0.34, semanticscholar 0.26, openlibrary 0.02, dblp 0.02 |

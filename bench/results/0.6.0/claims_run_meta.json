@@ -1,0 +1,124 @@
+{
+  "version": "0.6.0",
+  "judge": {
+    "module": "citevet.claims.judge",
+    "model": "openai/gpt-oss-120b",
+    "fallback": "openai/gpt-oss-20b",
+    "prompt_sha256": "ee128f7d1426f6619230cdc1ac6416c25f8af421f95832fc5dd7a6ae24a8ae59",
+    "schema_sha256": "0e23cc6e11d6b736be891a96dee8caba139ccae4fe9d8bd2e90370d942aad853",
+    "source_sha256": "979f64ceeaa46ac0a46e1ed4381170c6a76f5b6487f29c139c5e122c7aacce3c",
+    "max_sentences_per_call": 8,
+    "max_abstract_chars": 3000,
+    "requested": {
+      "openai/gpt-oss-120b, low, 1152": 18,
+      "openai/gpt-oss-120b, low, 1408": 6,
+      "openai/gpt-oss-120b, low, 1536": 6,
+      "openai/gpt-oss-120b, low, 640": 164,
+      "openai/gpt-oss-120b, low, 768": 8
+    }
+  },
+  "data": {
+    "citation_integrity_dev.jsonl": "43790ab1d3cd76011194b898f86a5150c292e91d5706d2ca0bd9f767307bf6d2",
+    "scifact_dev.jsonl": "bf07c86eae5852490c73ae34b097f53ddf7f3b4f8973d04b42a7a838ac5399f5"
+  },
+  "sessions": [
+    {
+      "started": "2026-12-04T05:39:18.789671Z",
+      "finished": "2026-12-04T05:43:23.656392Z",
+      "datasets": [
+        "citation_integrity"
+      ],
+      "batches": 10,
+      "claims": 60,
+      "usage": {
+        "citation_integrity": {
+          "requests": 10,
+          "answered": 10,
+          "cache_hits": 0,
+          "prompt_tokens": 10574,
+          "completion_tokens": 6912,
+          "reasoning_tokens": 3382,
+          "unavailable": null
+        }
+      },
+      "judge_source_sha256": "b691cd102c4957de2b0762066ea356b75539a2a6fd7c5da92d402feacde0beae",
+      "stopped": null
+    },
+    {
+      "started": "2026-12-04T05:45:13.453367Z",
+      "finished": "2026-12-04T06:13:17.668162Z",
+      "datasets": [
+        "scifact"
+      ],
+      "batches": 86,
+      "claims": 90,
+      "usage": {
+        "scifact": {
+          "requests": 86,
+          "answered": 86,
+          "cache_hits": 0,
+          "prompt_tokens": 66593,
+          "completion_tokens": 13100,
+          "reasoning_tokens": 5475,
+          "unavailable": null
+        }
+      },
+      "judge_source_sha256": "9df60cc2328a147c681e618b3fe84947a680fd2bc0e7861e228c27a8eecf36c8",
+      "stopped": null
+    },
+    {
+      "started": "2026-12-04T06:13:37.518588Z",
+      "finished": "2026-12-04T06:17:37.599719Z",
+      "datasets": [
+        "citation_integrity"
+      ],
+      "batches": 10,
+      "claims": 60,
+      "usage": {
+        "citation_integrity": {
+          "requests": 8,
+          "answered": 8,
+          "cache_hits": 2,
+          "prompt_tokens": 8579,
+          "completion_tokens": 5531,
+          "reasoning_tokens": 2777,
+          "unavailable": null
+        }
+      },
+      "judge_source_sha256": "e90116e2c044e6316d2a1e3c108c367aea3d1aff576d6e11b2d7ff8a782a4c0c",
+      "stopped": null
+    },
+    {
+      "started": "2026-12-04T06:21:26.200970Z",
+      "finished": "2026-12-04T06:21:26.365175Z",
+      "datasets": [
+        "scifact",
+        "citation_integrity"
+      ],
+      "batches": 96,
+      "claims": 150,
+      "usage": {
+        "scifact": {
+          "requests": 0,
+          "answered": 0,
+          "cache_hits": 86,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "reasoning_tokens": 0,
+          "unavailable": null
+        },
+        "citation_integrity": {
+          "requests": 0,
+          "answered": 0,
+          "cache_hits": 10,
+          "prompt_tokens": 0,
+          "completion_tokens": 0,
+          "reasoning_tokens": 0,
+          "unavailable": null
+        }
+      },
+      "judge_source_sha256": "979f64ceeaa46ac0a46e1ed4381170c6a76f5b6487f29c139c5e122c7aacce3c",
+      "stopped": null
+    }
+  ]
+}

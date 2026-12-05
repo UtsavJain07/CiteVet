@@ -15,9 +15,15 @@
     "incomplete": "items with verdict incomplete / items",
     "seconds": "per item: time spent waiting for sources",
     "cost": "per check, from run_meta.json: wall-clock seconds, network requests (retries included), and calls (requests plus cache hits)",
+    "llm_cost": "per check, from run_meta.json, for configs that use the language model: requests sent to Groq, calls (requests plus answers taken from its cache, what an empty cache would have cost) and tokens (prompt and answer, reasoning included)",
+    "parsed": "items by what read a printed reference's fields before the lookups: the rules parser, the language model, or nothing (BibTeX entries and strings searched as printed)",
+    "agent": "items the recovery agent took at least one step for, and items it found the match of",
     "interval": "95% Wilson score interval"
   },
-  "adjudications": {},
+  "adjudications": {
+    "citation_error": 3,
+    "tool_error": 70
+  },
   "datasets": {
     "iclr2026": {
       "dev": {
@@ -77,7 +83,12 @@
             "high": 0.16112515805281938
           },
           "seconds_mean": 17.677,
-          "seconds_median": 16.073
+          "seconds_median": 16.073,
+          "parsed": {
+            "none": 20
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         }
       },
       "test": {
@@ -137,7 +148,12 @@
             "high": 0.08762160119728664
           },
           "seconds_mean": 8.161,
-          "seconds_median": 6.396
+          "seconds_median": 6.396,
+          "parsed": {
+            "none": 40
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         }
       }
     },
@@ -201,9 +217,9 @@
           },
           "adjudicated": {
             "citation_errors": 0,
-            "tool_errors": 0,
+            "tool_errors": 9,
             "unclear": 0,
-            "pending": 4,
+            "pending": 0,
             "false_alarms": {
               "k": 4,
               "n": 37,
@@ -290,7 +306,12 @@
             "high": 0.07555760416399632
           },
           "seconds_mean": 4.488,
-          "seconds_median": 4.239
+          "seconds_median": 4.239,
+          "parsed": {
+            "none": 47
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         }
       }
     }
@@ -353,7 +374,12 @@
           "high": 0.16112515805281938
         },
         "seconds_mean": 17.677,
-        "seconds_median": 16.073
+        "seconds_median": 16.073,
+        "parsed": {
+          "none": 20
+        },
+        "agent_used": 0,
+        "agent_matches": 0
       }
     },
     "test": {
@@ -426,9 +452,9 @@
         },
         "adjudicated": {
           "citation_errors": 0,
-          "tool_errors": 0,
+          "tool_errors": 9,
           "unclear": 0,
-          "pending": 4,
+          "pending": 0,
           "false_alarms": {
             "k": 4,
             "n": 37,
@@ -515,7 +541,12 @@
           "high": 0.04228750694412034
         },
         "seconds_mean": 6.177,
-        "seconds_median": 4.857
+        "seconds_median": 4.857,
+        "parsed": {
+          "none": 87
+        },
+        "agent_used": 0,
+        "agent_matches": 0
       }
     }
   },
@@ -541,7 +572,12 @@
           "arxiv": 0.5,
           "openlibrary": 0.033,
           "dblp": 0.017
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       }
     },
     "check_hallucinations": {
@@ -567,7 +603,12 @@
           "semanticscholar": 0.255,
           "openlibrary": 0.021,
           "dblp": 0.021
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       }
     }
   },

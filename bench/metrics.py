@@ -31,6 +31,11 @@ Definitions, for each dataset, split and config (flagged = verdict ``not_found``
 Rates come with 95% Wilson score intervals. The Badalova & Mayr comparison puts each tool's
 published output (``meta["tools"]`` of the dataset's items) next to CiteVet's verdicts on the
 same references.
+
+The claim check's judge is measured separately (``python -m bench.claims_eval``) with
+:func:`claim_label_metrics` (gold labels in the judge's own label set, as SciFact's are) and
+:func:`integrity_metrics` (citations labelled against the cited article's full text, as
+Citation-Integrity's are); see :data:`CLAIM_DEFINITIONS`.
 """
 
 from __future__ import annotations
@@ -41,7 +46,9 @@ import math
 import statistics
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -67,24 +74,37 @@ from citevet import __version__
 from citevet.models import FieldName, Verdict
 
 __all__ = [
+    "CLAIM_DEFINITIONS",
+    "CLAIM_LABELS",
     "COMPARISON_DATASET",
     "EXPECTED",
+    "INTEGRITY_LABELS",
+    "ClaimCost",
+    "ClaimLabelMetrics",
+    "ClaimsMetrics",
     "Comparison",
     "Confusion",
     "Cost",
     "GroupMetrics",
+    "IntegrityMetrics",
+    "JudgedClaim",
+    "LabelScores",
     "Metrics",
     "Rate",
+    "before_guard",
+    "claim_label_metrics",
     "compare_tools",
     "compute",
     "confusion",
     "cost_metrics",
     "format_rate",
     "group_metrics",
+    "integrity_metrics",
     "main",
     "markdown_table",
     "ordered_datasets",
     "percent",
+    "read_claims_metrics",
     "render_markdown",
     "tool_flag",
     "wilson",
@@ -870,6 +890,260 @@ def comparison_markdown(comparison: Comparison) -> str:
     return markdown_table(header, rows)
 
 
+# --- the claim check ----------------------------------------------------------------------------
+
+CLAIM_LABELS = ("supported", "not_supported", "cant_tell")
+"""The judge's labels, in the order tables list them."""
+ABSTAIN = "cant_tell"
+ACCURATE = "ACCURATE"
+INTEGRITY_LABELS = (ACCURATE, "NOT_ACCURATE", "IRRELEVANT")
+"""Citation-Integrity's labels, in the order tables list them."""
+CLAIM_DEFINITIONS: dict[str, str] = {
+    "accuracy": "claims whose label is the expected one / claims",
+    "macro_f1": "mean over the three labels of F1 (0 for a label never given correctly; a label "
+    "neither expected nor given is left out)",
+    "precision": "claims given a label that was expected / claims given that label",
+    "recall": "claims expected with a label that were given it / claims expected with it",
+    "abstain": "claims labelled cant_tell / claims",
+    "quotes_found": "quotes the model gave that appear verbatim in the abstract (case, "
+    "whitespace, quotation marks and dashes aside) / quotes the model gave",
+    "guard_changed": "claims whose label the quote guard turned into cant_tell / claims",
+    "false_alarms": "ACCURATE citations labelled not_supported / ACCURATE citations",
+    "misses": "NOT_ACCURATE and IRRELEVANT citations labelled supported / those citations",
+    "flag_precision": "not_supported labels given to NOT_ACCURATE or IRRELEVANT citations / "
+    "not_supported labels",
+    "answered_correct": "labels other than cant_tell that agree with the citation's label "
+    "(supported for ACCURATE, not_supported otherwise) / labels other than cant_tell",
+    "by_evidence": "ACCURATE and NOT_ACCURATE citations by where the annotators found the "
+    "evidence in the full text: in the abstract's paragraphs, or only in the body",
+    "before_guard": "the same measures on the labels the model gave, before the quote guard "
+    "turned those without a usable verbatim quote into cant_tell",
+    "interval": "95% Wilson score interval",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class JudgedClaim:
+    """One judged claim, as the claim metrics read it."""
+
+    expected: str
+    """The label the judge should give (SciFact), or the citation's label (Citation-Integrity)."""
+    label: str
+    """The judge's label, after the quote guard."""
+    model_label: str | None = None
+    """The label the model gave, before the guard; ``None`` when no model judged the claim."""
+    quote_found: bool | None = None
+    """Whether the model's quote is in the abstract; ``None`` when it gave none."""
+    evidence_in_abstract: bool | None = None
+    fine: str | None = None
+    """Citation-Integrity's error type of a NOT_ACCURATE citation."""
+
+
+class LabelScores(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected: int
+    predicted: int
+    precision: Rate
+    recall: Rate
+    f1: float | None = None
+
+
+class ClaimLabelMetrics(BaseModel):
+    """The judge against expected labels from its own label set (SciFact)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    n: int
+    accuracy: Rate
+    macro_f1: float | None = None
+    per_label: dict[str, LabelScores] = Field(default_factory=dict)
+    confusion: dict[str, dict[str, int]] = Field(default_factory=dict)
+    """Claims by expected label, then by the judge's label."""
+    abstain: Rate
+    quotes_found: Rate
+    guard_changed: Rate
+
+
+class IntegrityMetrics(BaseModel):
+    """The judge on citations labelled against the cited article's full text
+    (Citation-Integrity), where ``cant_tell`` counts as abstaining."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    n: int
+    counts: dict[str, dict[str, int]] = Field(default_factory=dict)
+    """Citations by label, then by the judge's label."""
+    false_alarms: Rate
+    misses: Rate
+    misses_by_label: dict[str, Rate] = Field(default_factory=dict)
+    abstain: Rate
+    abstain_by_label: dict[str, Rate] = Field(default_factory=dict)
+    flag_precision: Rate
+    answered_correct: Rate
+    by_evidence: dict[str, dict[str, int]] = Field(default_factory=dict)
+    """``<label>/abstract`` and ``<label>/body`` for ACCURATE and NOT_ACCURATE citations, then
+    the judge's label."""
+    by_type: dict[str, dict[str, int]] = Field(default_factory=dict)
+    """NOT_ACCURATE citations by error type, then the judge's label."""
+    quotes_found: Rate
+    guard_changed: Rate
+
+
+class ClaimCost(BaseModel):
+    """What judging one dataset cost, over every session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    claims: int
+    batches: int = 0
+    """Groups of claims sent together (one request each unless an answer was cut off)."""
+    requests: int = 0
+    """Requests sent to Groq, whatever their outcome."""
+    cache_hits: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    """The model's reasoning included."""
+    reasoning_tokens: int = 0
+    models: dict[str, int] = Field(default_factory=dict)
+    """Claims judged by each model."""
+
+    @property
+    def tokens(self) -> int:
+        return self.prompt_tokens + self.completion_tokens
+
+
+class ClaimsMetrics(BaseModel):
+    """Everything ``claims_metrics.json`` holds."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: str
+    judge: dict[str, Any] = Field(default_factory=dict)
+    """The model, the hashes of the instructions and schema, and the judge's limits."""
+    definitions: dict[str, str] = Field(default_factory=lambda: dict(CLAIM_DEFINITIONS))
+    scifact: ClaimLabelMetrics | None = None
+    scifact_before_guard: ClaimLabelMetrics | None = None
+    """The same measures on the model's own labels (see :func:`before_guard`)."""
+    citation_integrity: IntegrityMetrics | None = None
+    citation_integrity_before_guard: IntegrityMetrics | None = None
+    cost: dict[str, ClaimCost] = Field(default_factory=dict)
+    """By dataset."""
+
+
+def _label_counts(claims: Iterable[JudgedClaim], rows: Sequence[str]) -> dict[str, dict[str, int]]:
+    """Claims by expected label (every one of ``rows``, then any other), then by label."""
+    table = {row: dict.fromkeys(CLAIM_LABELS, 0) for row in rows}
+    for claim in claims:
+        row = table.setdefault(claim.expected, dict.fromkeys(CLAIM_LABELS, 0))
+        row[claim.label] = row.get(claim.label, 0) + 1
+    return table
+
+
+def _label_f1(tp: int, fp: int, fn: int) -> float | None:
+    return 2 * tp / (2 * tp + fp + fn) if tp + fp + fn else None
+
+
+def _quotes_found(claims: Sequence[JudgedClaim]) -> Rate:
+    given = [claim for claim in claims if claim.quote_found is not None]
+    return Rate.of(sum(1 for claim in given if claim.quote_found), len(given))
+
+
+def _guard_changed(claims: Sequence[JudgedClaim]) -> Rate:
+    changed = sum(
+        1 for claim in claims if claim.model_label is not None and claim.model_label != claim.label
+    )
+    return Rate.of(changed, len(claims))
+
+
+def before_guard(claims: Sequence[JudgedClaim]) -> list[JudgedClaim]:
+    """``claims`` with the labels the model gave, before the quote guard changed any."""
+    return [
+        replace(claim, label=claim.model_label) if claim.model_label is not None else claim
+        for claim in claims
+    ]
+
+
+def claim_label_metrics(claims: Sequence[JudgedClaim]) -> ClaimLabelMetrics:
+    """Accuracy, macro-F1, per-label precision and recall, the confusion matrix, the abstain
+    rate and the quote measures of claims whose expected label is one of :data:`CLAIM_LABELS`."""
+    n = len(claims)
+    table = _label_counts(claims, CLAIM_LABELS)
+    per_label: dict[str, LabelScores] = {}
+    for label in CLAIM_LABELS:
+        tp = table[label][label]
+        expected = sum(table[label].values())
+        predicted = sum(row.get(label, 0) for row in table.values())
+        per_label[label] = LabelScores(
+            expected=expected,
+            predicted=predicted,
+            precision=Rate.of(tp, predicted),
+            recall=Rate.of(tp, expected),
+            f1=_label_f1(tp, predicted - tp, expected - tp),
+        )
+    scores = [scores.f1 for scores in per_label.values() if scores.f1 is not None]
+    correct = sum(1 for claim in claims if claim.label == claim.expected)
+    return ClaimLabelMetrics(
+        n=n,
+        accuracy=Rate.of(correct, n),
+        macro_f1=statistics.fmean(scores) if scores else None,
+        per_label=per_label,
+        confusion=table,
+        abstain=Rate.of(sum(1 for claim in claims if claim.label == ABSTAIN), n),
+        quotes_found=_quotes_found(claims),
+        guard_changed=_guard_changed(claims),
+    )
+
+
+def integrity_metrics(claims: Sequence[JudgedClaim]) -> IntegrityMetrics:
+    """False alarms, misses, abstentions and the quote measures of claims whose expected label is
+    one of :data:`INTEGRITY_LABELS` (see :data:`CLAIM_DEFINITIONS`)."""
+    n = len(claims)
+    table = _label_counts(claims, INTEGRITY_LABELS)
+    wrong = [label for label in table if label != ACCURATE]
+    accurate = table[ACCURATE]
+    wrong_total = sum(sum(table[label].values()) for label in wrong)
+    flags = sum(row.get("not_supported", 0) for row in table.values())
+    answered = [claim for claim in claims if claim.label != ABSTAIN]
+    agree = sum(
+        1
+        for claim in answered
+        if claim.label == ("supported" if claim.expected == ACCURATE else "not_supported")
+    )
+    by_evidence: dict[str, dict[str, int]] = {}
+    by_type: dict[str, dict[str, int]] = {}
+    for claim in claims:
+        if claim.evidence_in_abstract is not None:
+            place = "abstract" if claim.evidence_in_abstract else "body"
+            row = by_evidence.setdefault(
+                f"{claim.expected}/{place}", dict.fromkeys(CLAIM_LABELS, 0)
+            )
+            row[claim.label] = row.get(claim.label, 0) + 1
+        if claim.expected != ACCURATE and claim.fine and claim.fine != claim.expected:
+            row = by_type.setdefault(claim.fine, dict.fromkeys(CLAIM_LABELS, 0))
+            row[claim.label] = row.get(claim.label, 0) + 1
+    return IntegrityMetrics(
+        n=n,
+        counts=table,
+        false_alarms=Rate.of(accurate.get("not_supported", 0), sum(accurate.values())),
+        misses=Rate.of(sum(table[label].get("supported", 0) for label in wrong), wrong_total),
+        misses_by_label={
+            label: Rate.of(table[label].get("supported", 0), sum(table[label].values()))
+            for label in wrong
+        },
+        abstain=Rate.of(sum(1 for claim in claims if claim.label == ABSTAIN), n),
+        abstain_by_label={
+            label: Rate.of(row.get(ABSTAIN, 0), sum(row.values())) for label, row in table.items()
+        },
+        flag_precision=Rate.of(sum(table[label].get("not_supported", 0) for label in wrong), flags),
+        answered_correct=Rate.of(agree, len(answered)),
+        by_evidence=dict(sorted(by_evidence.items())),
+        by_type=dict(sorted(by_type.items())),
+        quotes_found=_quotes_found(claims),
+        guard_changed=_guard_changed(claims),
+    )
+
+
 # --- inputs and command line --------------------------------------------------------------------
 
 
@@ -912,6 +1186,17 @@ def write_metrics(
     write_atomic(folder / METRICS_JSON, metrics.model_dump_json(indent=2) + "\n")
     write_atomic(folder / METRICS_MD, render_markdown(metrics))
     return metrics
+
+
+CLAIMS_METRICS_JSON = "claims_metrics.json"
+
+
+def read_claims_metrics(version: str, results_root: Path = RESULTS) -> ClaimsMetrics | None:
+    """The claim check's metrics of ``version``, or ``None`` when it was not evaluated."""
+    path = results_root / version / CLAIMS_METRICS_JSON
+    if not path.is_file():
+        return None
+    return ClaimsMetrics.model_validate_json(path.read_text(encoding="utf-8"))
 
 
 def read_metrics(version: str, results_root: Path = RESULTS) -> Metrics:

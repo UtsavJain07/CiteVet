@@ -10,6 +10,10 @@ and, for problems, a `fault`: the seeded fault type or the external dataset's ow
 tuning and checked by `bench.run`; the scripts that write these files refuse to change a file
 whose hash is recorded unless they are given `--force`.
 
+The claim-support items under `claims/` (citing sentences with the abstract they cite) have a
+format of their own, with their hashes in `claims/manifest.json`; see
+[Claim-support datasets](#claim-support-datasets-claims) below.
+
 | Path | Made by | Kind | Items | Split |
 |---|---|---|---|---|
 | `real/` | `bench/build_real.py` | bibtex | cited entries of arXiv papers | by paper |
@@ -183,11 +187,110 @@ is read from `.env`). The model's answers and the Crossref hits are cached in
   real work as far as the filter can tell; the filter only catches exact titles, so a close
   real title remains possible and `crossref_closest` is there to spot it.
 
+## Claim-support datasets: `claims/`
+
+They measure the claim check's judge (`python -m bench.claims_eval`), which reads a citing
+sentence and the abstract of the cited paper and answers `supported`, `not_supported` or
+`cant_tell`. `uv run python -m bench.import_claims [--only NAME] [--force]` downloads each
+source once into `bench/.cache/claims/` (not committed), checks it against the SHA-256 recorded
+in the script, and writes the items; `claims/manifest.json` records each file's SHA-256, and the
+script refuses to change a recorded file without `--force`. Samples use seed 0 through the same
+`seeded_order` as the external datasets, so a rerun writes byte-identical files. Sources were
+fetched on 2026-12-04.
+
+Each line is a `ClaimItem` (defined in `bench/import_claims.py`): `id`, `dataset`, `sentence`
+(what the judge reads as the citing sentence), `abstract` (what it reads as the cited paper's
+abstract), `title`, `paper` (items of one paper share its abstract and are judged together,
+up to eight to a request), `gold` (the dataset's label), `fine` (Citation-Integrity's error
+type), `origin` and `meta`.
+
+| Path | Items | Labels |
+|---|---|---|
+| `claims/scifact_dev.jsonl` | 90 claim–abstract pairs (86 abstracts) | 30 SUPPORT, 30 CONTRADICT, 30 NOT_ENOUGH_INFO |
+| `claims/citation_integrity_dev.jsonl` | 60 citing sentences (8 cited articles) | 30 ACCURATE, 18 NOT_ACCURATE, 12 IRRELEVANT |
+
+### `scifact_dev.jsonl`: SciFact
+
+- **Source:** `data/claims_dev.jsonl` and `data/corpus.jsonl` of the SciFact release
+  <https://scifact.s3-us-west-2.amazonaws.com/release/latest/data.tar.gz> (last modified
+  2021-01-26), SHA-256 `11c621288d41ac144d29b13b0f8503b3820b7d6e8b1f6ff24dff335c196d76be`.
+  Project page: <https://github.com/allenai/scifact>.
+- **Licence:** the claims are licensed under CC BY 4.0
+  (<https://creativecommons.org/licenses/by/4.0/>); the abstracts come from S2ORC and are
+  licensed under the Open Data Commons Attribution License (ODC-By 1.0,
+  <https://opendatacommons.org/licenses/by/1-0/>).
+- **Attribution:** SciFact, by David Wadden, Shanchuan Lin, Kyle Lo, Lucy Lu Wang, Madeleine
+  van Zuylen, Arman Cohan and Hannaneh Hajishirzi, *Fact or Fiction: Verifying Scientific
+  Claims*, EMNLP 2020, pages 7534–7550, doi:10.18653/v1/2020.emnlp-main.609. Changes: 90 of
+  the dev set's 339 claim–abstract pairs were sampled, each abstract's sentences were joined
+  into one text with whitespace collapsed, and the labels were renamed as described below.
+- **How the items were made.** SciFact's experts rewrote citing sentences into atomic claims
+  (CONTRADICT claims are mostly negations) and labelled each claim against the abstracts it
+  cites, from the abstract alone. Every distinct claim–cited-abstract pair of the dev set is a
+  candidate (one claim lists the same abstract twice; it counts once): 138 SUPPORT, 71
+  CONTRADICT, and 130 NOT_ENOUGH_INFO, which is a cited abstract without rationale for the
+  claim. Thirty pairs of each label were drawn in a seeded order. The judge is expected to
+  answer `supported`, `not_supported` and `cant_tell` respectively. Four abstracts are cited by
+  two sampled claims each (one of them by a SUPPORT and a CONTRADICT claim); the evaluation
+  judges such claims in one request, as CiteVet does for sentences citing the same paper.
+- **Item fields:** `id = scifact:<claim id>:<abstract id>`, `paper = scifact:<abstract id>`,
+  `gold` = `SUPPORT`, `CONTRADICT` or `NOT_ENOUGH_INFO`; `meta` keeps the claim and abstract
+  ids and the rationale sentences.
+
+### `citation_integrity_dev.jsonl`: Citation-Integrity
+
+- **Source:** `Data/multivers-format/claims-dev.jsonl` and `Data/multivers-format/corpus.jsonl`
+  at commit `e9823957bb263db9ae402351b76d88ff1a723712` (2025-02-08) of
+  <https://github.com/ScienceNLP-Lab/Citation-Integrity>, fetched from
+  `raw.githubusercontent.com`; SHA-256 `f7b6def22db00a74d6447dbdca4299d60d3773fa4d221065a26b85af1bc8d81a`
+  and `59f2309e1124c9d2ef8240d9c725e1a9377ced43ae34a13f222c7c42d40d8167`. Europe PMC's REST API
+  (<https://www.ebi.ac.uk/europepmc/webservices/rest/search>, one request per article, under two
+  a second) was used to identify each cited article and to locate its abstract; nothing from
+  Europe PMC is redistributed except the identifiers, journal, year and licence field kept in
+  `meta`.
+- **Licence:** MIT, Copyright (c) 2022 ScienceNLP-Lab (notice below). The paper is CC BY 4.0.
+- **Attribution:** Citation-Integrity, by Maria Janina Sarol, Shufan Ming, Shruthan
+  Radhakrishna, Jodi Schneider and Halil Kilicoglu, *Assessing citation integrity in biomedical
+  publications: corpus annotation and NLP models*, Bioinformatics 40(7), btae420, 2024,
+  doi:10.1093/bioinformatics/btae420.
+- **How the items were made.** The dev set has 316 real citing sentences (or clauses) from
+  biomedical papers citing 10 highly cited articles, labelled against the cited article's full
+  text. The corpus holds each article as paragraphs numbered from its title. Labels: an
+  instance with no evidence in the article is IRRELEVANT; ACCURATE is kept; the error types
+  CONTRADICT, NOT_SUBSTANTIATE, OVERSIMPLIFY, MISQUOTE, INDIRECT and ETIQUETTE are NOT_ACCURATE
+  (the type is kept in `fine`).
+  - *Abstracts.* Each article was identified in Europe PMC by its title (PMIDs pinned in the
+    script; the import checks the titles again). Two articles have no abstract (a Lancet HIV
+    comment, PMID 32272084, and a Nature Reviews Immunology comment, PMID 32358580); their 46
+    instances are left out, as CiteVet sends nothing to the judge without an abstract. For the
+    other eight, the abstract is the dataset's own copy: the paragraphs after the title that
+    match part of Europe PMC's abstract (partial similarity ≥ 85; abstract paragraphs score 93
+    or more, body paragraphs 70 or less), with section headings such as "Objectives" kept as a
+    prefix and the paragraphs joined by spaces. The space a line break left after a hyphen
+    ("Child- Pugh", "SARS- CoV-2") is removed where Europe PMC's abstract writes the word with a
+    plain hyphen, so that a quote copied from the published abstract is found in this text.
+    Their similarity to Europe PMC's text is 96.3 to 100 (two Nature letters are the manuscript's
+    version, with reference numbers). The judge reads at most 3,000 characters of an abstract,
+    so the longer abstracts of two articles are cut at a sentence end.
+  - *Citing sentences.* The dataset marks the cited article as `<|cit|>` or `<|multi_cit|>`
+    and other works as `<|other_cit|>`; they are written as `1` and `2`, in brackets unless
+    already in a bracketed list (`[2,18,2]`), as a sentence read from a PDF would print them.
+  - *Sample.* Of the 270 instances citing an article with an abstract (173 ACCURATE, 57
+    NOT_ACCURATE, 40 IRRELEVANT), half the sample is ACCURATE and the other half is split
+    between NOT_ACCURATE and IRRELEVANT in proportion: 30, 18 and 12, each drawn in a seeded
+    order. In 23 of the 48 ACCURATE or NOT_ACCURATE instances the annotators' evidence lies in
+    the abstract's paragraphs (`meta.evidence_in_abstract`).
+- **Item fields:** `id = citation_integrity:<instance id>`, `paper = pmid:<PMID>`, `gold` =
+  `ACCURATE`, `NOT_ACCURATE` or `IRRELEVANT`; `meta` keeps the PMID, PMCID, DOI, journal, year
+  and Europe PMC licence field of the cited article, the corpus ids of its abstract paragraphs,
+  their similarity to Europe PMC's abstract, the corpus ids of the evidence paragraphs and
+  whether any of them is part of the abstract.
+
 ## Licence notices
 
-The MIT-licensed sources (the CiteTracer ICLR 2026 set and the check-hallucinations corpus) are
-redistributed here in modified form under the MIT License. The check-hallucinations corpus
-carries this notice:
+The MIT-licensed sources (the CiteTracer ICLR 2026 set, the check-hallucinations corpus and
+Citation-Integrity) are redistributed here in modified form under the MIT License. The
+check-hallucinations corpus carries this notice:
 
 ```text
 MIT License
@@ -216,5 +319,9 @@ SOFTWARE.
 The Hallucinated Citation dataset card declares the MIT License without a copyright line; the
 same permission notice applies to it, with the copyright held by its authors named above.
 
-The two CC BY 4.0 sources (CiteResolve and the Badalova & Mayr dataset) are attributed in
-their sections above, with the changes made to them.
+Citation-Integrity carries the same notice with the copyright line
+"Copyright (c) 2022 ScienceNLP-Lab".
+
+The CC BY 4.0 sources (CiteResolve, the Badalova & Mayr dataset and the SciFact claims) and the
+ODC-By 1.0 SciFact abstracts are attributed in their sections above, with the changes made to
+them.

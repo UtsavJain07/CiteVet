@@ -28,9 +28,9 @@ Expected outcome: the share of seeded faults with the verdict they should get, `
 | invented_field | check_hallucinations | 4/6 | 66.7% (30.0–90.3) | — |
 | invented_title | check_hallucinations | 4/4 | 100.0% (51.0–100.0) | — |
 
-### Ablation: what each source adds
+### Ablation: configurations side by side
 
-`full`: every source, identifier lookups then searches; `crossref`: Crossref, DataCite and doi.org only; `ids`: identifier lookups only, nothing searched. Calls per reference count HTTP requests and cache hits alike.
+`full` (the default): every source, identifier lookups then searches, printed references read by the rules parser first; `crossref`: Crossref, DataCite and doi.org only; `ids`: identifier lookups only, nothing searched. Calls per reference count HTTP requests and cache hits alike, LLM calls per reference language-model requests and cached answers alike (what an empty cache would cost).
 
 | Dataset | Measure | full | crossref | ids |
 | :--- | :--- | ---: | ---: | ---: |

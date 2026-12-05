@@ -115,19 +115,19 @@ Expected outcome: the share of seeded faults with the verdict they should get, `
 
 ## Cost per check
 
-Per check, over every session in `run_meta.json`: wall-clock seconds, network requests (retries included) and calls (requests plus cache hits). A warm cache lowers requests and seconds but not calls.
+Per check, over every session in `run_meta.json`: wall-clock seconds, network requests (retries included) and calls (requests plus cache hits). A warm cache lowers requests and seconds but not calls. The LLM columns count requests to Groq, calls (requests plus cached answers) and tokens (prompt and answer, reasoning included), for the configs that use the language model.
 
-| Dataset | Config | Checks | Seconds | Requests | Calls | Requests by source |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| real | full | 1566 | 0.58 | 0.41 | 1.17 | crossref 0.29, datacite 0.00, openalex 0.04, semanticscholar 0.05, arxiv 0.02, dblp 0.01, doiorg 0.00, openlibrary 0.01 |
-| real | crossref | 489 | 0.09 | 0.09 | 0.99 | crossref 0.09 |
-| real | ids | 489 | 0.12 | 0.01 | 0.42 | crossref 0.00, arxiv 0.01 |
-| seeded | full | 210 | 2.53 | 2.10 | 3.36 | crossref 0.65, datacite 0.10, doiorg 0.10, openalex 0.69, semanticscholar 0.45, arxiv 0.10, dblp 0.01 |
-| seeded | crossref | 140 | 0.02 | 0.01 | 1.57 | crossref 0.01 |
-| seeded | ids | 140 | 0.33 | 0.05 | 0.76 | arxiv 0.05 |
-| iclr2026 | full | 120 | 1.32 | 0.97 | 3.73 | openalex 0.56, semanticscholar 0.32, arxiv 0.05, dblp 0.04 |
-| iclr2026 | crossref | 60 | 0.06 | 0.03 | 1.02 | crossref 0.03 |
-| iclr2026 | ids | 60 | 0.00 | 0.00 | 0.07 | — |
-| check_hallucinations | full | 47 | 0.63 | 0.89 | 2.19 | openalex 0.60, semanticscholar 0.28, dblp 0.02 |
-| check_hallucinations | crossref | 47 | 0.00 | 0.00 | 1.15 | — |
-| check_hallucinations | ids | 47 | 0.00 | 0.00 | 0.30 | — |
+| Dataset | Config | Checks | Seconds | Requests | Calls | LLM requests | LLM calls | LLM tokens | Requests by source |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| real | full | 1566 | 0.58 | 0.41 | 1.17 | — | — | — | crossref 0.29, datacite 0.00, openalex 0.04, semanticscholar 0.05, arxiv 0.02, dblp 0.01, doiorg 0.00, openlibrary 0.01 |
+| real | crossref | 489 | 0.09 | 0.09 | 0.99 | — | — | — | crossref 0.09 |
+| real | ids | 489 | 0.12 | 0.01 | 0.42 | — | — | — | crossref 0.00, arxiv 0.01 |
+| seeded | full | 210 | 2.53 | 2.10 | 3.36 | — | — | — | crossref 0.65, datacite 0.10, doiorg 0.10, openalex 0.69, semanticscholar 0.45, arxiv 0.10, dblp 0.01 |
+| seeded | crossref | 140 | 0.02 | 0.01 | 1.57 | — | — | — | crossref 0.01 |
+| seeded | ids | 140 | 0.33 | 0.05 | 0.76 | — | — | — | arxiv 0.05 |
+| iclr2026 | full | 120 | 1.32 | 0.97 | 3.73 | — | — | — | openalex 0.56, semanticscholar 0.32, arxiv 0.05, dblp 0.04 |
+| iclr2026 | crossref | 60 | 0.06 | 0.03 | 1.02 | — | — | — | crossref 0.03 |
+| iclr2026 | ids | 60 | 0.00 | 0.00 | 0.07 | — | — | — | — |
+| check_hallucinations | full | 47 | 0.63 | 0.89 | 2.19 | — | — | — | openalex 0.60, semanticscholar 0.28, dblp 0.02 |
+| check_hallucinations | crossref | 47 | 0.00 | 0.00 | 1.15 | — | — | — | — |
+| check_hallucinations | ids | 47 | 0.00 | 0.00 | 0.30 | — | — | — | — |

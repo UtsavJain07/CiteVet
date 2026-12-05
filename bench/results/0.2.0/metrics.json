@@ -15,6 +15,9 @@
     "incomplete": "items with verdict incomplete / items",
     "seconds": "per item: time spent waiting for sources",
     "cost": "per check, from run_meta.json: wall-clock seconds, network requests (retries included), and calls (requests plus cache hits)",
+    "llm_cost": "per check, from run_meta.json, for configs that use the language model: requests sent to Groq, calls (requests plus answers taken from its cache, what an empty cache would have cost) and tokens (prompt and answer, reasoning included)",
+    "parsed": "items by what read a printed reference's fields before the lookups: the rules parser, the language model, or nothing (BibTeX entries and strings searched as printed)",
+    "agent": "items the recovery agent took at least one step for, and items it found the match of",
     "interval": "95% Wilson score interval"
   },
   "adjudications": {
@@ -115,7 +118,12 @@
             "high": 0.02546686335923391
           },
           "seconds_mean": 0.006,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 147
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "crossref": {
           "n": 147,
@@ -208,7 +216,12 @@
             "high": 0.02546686335923391
           },
           "seconds_mean": 0.204,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 147
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "ids": {
           "n": 147,
@@ -301,7 +314,12 @@
             "high": 0.02546686335923391
           },
           "seconds_mean": 0.0,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 147
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         }
       },
       "test": {
@@ -396,7 +414,12 @@
             "high": 0.011107571757860812
           },
           "seconds_mean": 0.176,
-          "seconds_median": 0.001
+          "seconds_median": 0.001,
+          "parsed": {
+            "none": 342
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "crossref": {
           "n": 342,
@@ -489,7 +512,12 @@
             "high": 0.011107571757860812
           },
           "seconds_mean": 0.242,
-          "seconds_median": 0.001
+          "seconds_median": 0.001,
+          "parsed": {
+            "none": 342
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "ids": {
           "n": 342,
@@ -582,7 +610,12 @@
             "high": 0.13571248251874576
           },
           "seconds_mean": 0.518,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 342
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         }
       }
     },
@@ -752,7 +785,12 @@
             "high": 0.05202306241026692
           },
           "seconds_mean": 2.799,
-          "seconds_median": 0.001
+          "seconds_median": 0.001,
+          "parsed": {
+            "none": 70
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "crossref": {
           "n": 70,
@@ -918,7 +956,12 @@
             "high": 0.05202306241026692
           },
           "seconds_mean": 0.029,
-          "seconds_median": 0.001
+          "seconds_median": 0.001,
+          "parsed": {
+            "none": 70
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "ids": {
           "n": 70,
@@ -1084,7 +1127,12 @@
             "high": 0.05202306241026692
           },
           "seconds_mean": 0.306,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 70
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         }
       },
       "test": {
@@ -1252,7 +1300,12 @@
             "high": 0.05202306241026692
           },
           "seconds_mean": 8.435,
-          "seconds_median": 5.934
+          "seconds_median": 5.934,
+          "parsed": {
+            "none": 70
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "crossref": {
           "n": 70,
@@ -1418,7 +1471,12 @@
             "high": 0.05202306241026692
           },
           "seconds_mean": 0.0,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 70
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "ids": {
           "n": 70,
@@ -1584,7 +1642,12 @@
             "high": 0.05202306241026692
           },
           "seconds_mean": 1.02,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 70
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         }
       }
     },
@@ -1646,7 +1709,12 @@
             "high": 0.16112515805281938
           },
           "seconds_mean": 0.633,
-          "seconds_median": 0.002
+          "seconds_median": 0.002,
+          "parsed": {
+            "none": 20
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "crossref": {
           "n": 20,
@@ -1704,7 +1772,12 @@
             "high": 0.16112515805281938
           },
           "seconds_mean": 0.092,
-          "seconds_median": 0.001
+          "seconds_median": 0.001,
+          "parsed": {
+            "none": 20
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "ids": {
           "n": 20,
@@ -1762,7 +1835,12 @@
             "high": 0.16112515805281938
           },
           "seconds_mean": 0.001,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 20
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         }
       },
       "test": {
@@ -1822,7 +1900,12 @@
             "high": 0.08762160119728664
           },
           "seconds_mean": 7.789,
-          "seconds_median": 1.015
+          "seconds_median": 1.015,
+          "parsed": {
+            "none": 40
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "crossref": {
           "n": 40,
@@ -1880,7 +1963,12 @@
             "high": 0.08762160119728664
           },
           "seconds_mean": 0.047,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 40
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "ids": {
           "n": 40,
@@ -1938,7 +2026,12 @@
             "high": 0.08762160119728664
           },
           "seconds_mean": 0.0,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 40
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         }
       }
     },
@@ -2091,7 +2184,12 @@
             "high": 0.07555760416399632
           },
           "seconds_mean": 2.035,
-          "seconds_median": 0.001
+          "seconds_median": 0.001,
+          "parsed": {
+            "none": 47
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "crossref": {
           "n": 47,
@@ -2240,7 +2338,12 @@
             "high": 0.07555760416399632
           },
           "seconds_mean": 0.0,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 47
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         },
         "ids": {
           "n": 47,
@@ -2389,7 +2492,12 @@
             "high": 0.07555760416399632
           },
           "seconds_mean": 0.0,
-          "seconds_median": 0.0
+          "seconds_median": 0.0,
+          "parsed": {
+            "none": 47
+          },
+          "agent_used": 0,
+          "agent_matches": 0
         }
       }
     }
@@ -2651,7 +2759,12 @@
           "high": 0.01595015592209181
         },
         "seconds_mean": 0.884,
-        "seconds_median": 0.001
+        "seconds_median": 0.001,
+        "parsed": {
+          "none": 237
+        },
+        "agent_used": 0,
+        "agent_matches": 0
       },
       "crossref": {
         "n": 237,
@@ -2908,7 +3021,12 @@
           "high": 0.01595015592209181
         },
         "seconds_mean": 0.143,
-        "seconds_median": 0.001
+        "seconds_median": 0.001,
+        "parsed": {
+          "none": 237
+        },
+        "agent_used": 0,
+        "agent_matches": 0
       },
       "ids": {
         "n": 237,
@@ -3165,7 +3283,12 @@
           "high": 0.01595015592209181
         },
         "seconds_mean": 0.091,
-        "seconds_median": 0.0
+        "seconds_median": 0.0,
+        "parsed": {
+          "none": 237
+        },
+        "agent_used": 0,
+        "agent_matches": 0
       }
     },
     "test": {
@@ -3446,7 +3569,12 @@
           "high": 0.007639502975159281
         },
         "seconds_mean": 2.12,
-        "seconds_median": 0.001
+        "seconds_median": 0.001,
+        "parsed": {
+          "none": 499
+        },
+        "agent_used": 0,
+        "agent_matches": 0
       },
       "crossref": {
         "n": 499,
@@ -3725,7 +3853,12 @@
           "high": 0.007639502975159281
         },
         "seconds_mean": 0.17,
-        "seconds_median": 0.0
+        "seconds_median": 0.0,
+        "parsed": {
+          "none": 499
+        },
+        "agent_used": 0,
+        "agent_matches": 0
       },
       "ids": {
         "n": 499,
@@ -4004,7 +4137,12 @@
           "high": 0.09370532727163361
         },
         "seconds_mean": 0.498,
-        "seconds_median": 0.0
+        "seconds_median": 0.0,
+        "parsed": {
+          "none": 499
+        },
+        "agent_used": 0,
+        "agent_matches": 0
       }
     }
   },
@@ -4034,7 +4172,12 @@
           "dblp": 0.005,
           "doiorg": 0.001,
           "openlibrary": 0.011
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       },
       "crossref": {
         "checks": 489,
@@ -4050,7 +4193,12 @@
           "crossref": 0.978,
           "datacite": 0.008,
           "doiorg": 0.002
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       },
       "ids": {
         "checks": 489,
@@ -4070,7 +4218,12 @@
           "doiorg": 0.002,
           "arxiv": 0.018,
           "openlibrary": 0.008
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       }
     },
     "seeded": {
@@ -4096,7 +4249,12 @@
           "semanticscholar": 0.567,
           "arxiv": 0.1,
           "dblp": 0.014
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       },
       "crossref": {
         "checks": 140,
@@ -4112,7 +4270,12 @@
           "crossref": 1.286,
           "datacite": 0.143,
           "doiorg": 0.143
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       },
       "ids": {
         "checks": 140,
@@ -4130,7 +4293,12 @@
           "datacite": 0.143,
           "doiorg": 0.143,
           "arxiv": 0.064
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       }
     },
     "iclr2026": {
@@ -4154,7 +4322,12 @@
           "arxiv": 0.375,
           "openlibrary": 0.042,
           "dblp": 0.042
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       },
       "crossref": {
         "checks": 60,
@@ -4166,7 +4339,12 @@
         },
         "calls_by_source": {
           "crossref": 1.017
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       },
       "ids": {
         "checks": 60,
@@ -4180,7 +4358,12 @@
         "calls_by_source": {
           "crossref": 0.017,
           "arxiv": 0.05
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       }
     },
     "check_hallucinations": {
@@ -4206,7 +4389,12 @@
           "semanticscholar": 0.404,
           "openlibrary": 0.021,
           "dblp": 0.021
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       },
       "crossref": {
         "checks": 47,
@@ -4222,7 +4410,12 @@
           "crossref": 1.021,
           "datacite": 0.064,
           "doiorg": 0.064
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       },
       "ids": {
         "checks": 47,
@@ -4238,7 +4431,12 @@
           "crossref": 0.17,
           "datacite": 0.064,
           "doiorg": 0.064
-        }
+        },
+        "llm_requests": null,
+        "llm_tokens": null,
+        "llm_requests_per_check": null,
+        "llm_calls_per_check": null,
+        "llm_tokens_per_check": null
       }
     }
   },

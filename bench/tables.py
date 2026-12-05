@@ -15,6 +15,10 @@ Prints the tables and writes them to ``bench/results/<V>/tables.md``. Run
   language-model calls they cost.
 - The Badalova & Mayr comparison: CiteVet next to the tools they evaluated.
 - Reading reference lists from PDFs: per paper and overall.
+- The claim check, when ``python -m bench.claims_eval`` has written ``claims_metrics.json``:
+  the judge on SciFact (summary, per label, confusion matrix) and on Citation-Integrity
+  (false alarms, misses and abstentions, by citation label and by where the evidence is), and
+  what it cost.
 """
 
 from __future__ import annotations
@@ -28,10 +32,14 @@ from dataclasses import dataclass
 from bench.build_pdf import PdfExtraction, read_extraction
 from bench.common import RESULTS
 from bench.metrics import (
+    CLAIM_LABELS,
     DASH,
     EXPECTED_NOTE,
+    ClaimLabelMetrics,
+    ClaimsMetrics,
     Cost,
     GroupMetrics,
+    IntegrityMetrics,
     Metrics,
     Rate,
     comparison_markdown,
@@ -39,6 +47,7 @@ from bench.metrics import (
     format_number,
     format_rate,
     markdown_table,
+    read_claims_metrics,
     read_metrics,
 )
 from bench.run import CONFIGS, BenchError, setup_logging, version_tag, write_atomic
@@ -46,6 +55,7 @@ from citevet import __version__
 
 __all__ = [
     "ablation_table",
+    "claims_tables",
     "comparison_table",
     "fault_table",
     "main",
@@ -377,6 +387,295 @@ def readme_tables(
     return "\n".join(parts) + "\n"
 
 
+# --- the claim check ------------------------------------------------------------------------------
+
+SCIFACT_GOLD = {
+    "supported": "SUPPORT",
+    "not_supported": "CONTRADICT",
+    "cant_tell": "NOT ENOUGH INFO",
+}
+"""SciFact's label for each label the judge should give."""
+EVIDENCE_PLACES = {"abstract": "in the abstract", "body": "only in the body"}
+
+
+def _rate_cells(rate: Rate | None) -> list[str]:
+    return [format_rate(rate), format_count(rate)]
+
+
+def _with_before(
+    rows: Sequence[tuple[str, Rate | None, Rate | None]], before: bool, *, header: str
+) -> str:
+    """Rows of a measure, its rate and count, and the rate before the quote guard if wanted."""
+    cells = [
+        [label, *_rate_cells(rate), *([format_rate(earlier)] if before else [])]
+        for label, rate, earlier in rows
+    ]
+    columns = ("Measure", header, "Count", *(("Before the guard",) if before else ()))
+    return markdown_table(columns, cells)
+
+
+def scifact_summary_table(
+    metrics: ClaimLabelMetrics, before: ClaimLabelMetrics | None = None
+) -> str:
+    """Accuracy, abstentions, ``not_supported`` precision and recall, and the quote measures on
+    SciFact; with ``before``, the same rates on the model's labels before the quote guard."""
+    flagged = metrics.per_label.get("not_supported")
+    flagged_before = before.per_label.get("not_supported") if before is not None else None
+    rows: list[tuple[str, Rate | None, Rate | None]] = [
+        ("Accuracy", metrics.accuracy, before.accuracy if before else None),
+        ("Abstained (`cant_tell`)", metrics.abstain, before.abstain if before else None),
+        (
+            "`not_supported` precision",
+            flagged.precision if flagged else None,
+            flagged_before.precision if flagged_before else None,
+        ),
+        (
+            "`not_supported` recall",
+            flagged.recall if flagged else None,
+            flagged_before.recall if flagged_before else None,
+        ),
+        ("Model quotes found verbatim in the abstract", metrics.quotes_found, None),
+        ("Labels the quote guard turned into `cant_tell`", metrics.guard_changed, None),
+    ]
+    table = _with_before(rows, before is not None, header="Value (95% CI)")
+    macro = f"Macro-F1: {format_number(metrics.macro_f1)}"
+    if before is not None:
+        macro += f" ({format_number(before.macro_f1)} before the guard)"
+    return f"{table}\n\n{macro}."
+
+
+def scifact_label_table(metrics: ClaimLabelMetrics) -> str:
+    """Precision and recall of each label on SciFact."""
+    rows = [
+        [
+            f"`{label}`",
+            str(scores.expected),
+            str(scores.predicted),
+            format_rate(scores.precision),
+            format_rate(scores.recall),
+            format_number(scores.f1),
+        ]
+        for label, scores in metrics.per_label.items()
+    ]
+    header = ("Label", "Expected", "Given", "Precision (95% CI)", "Recall (95% CI)", "F1")
+    return markdown_table(header, rows)
+
+
+def scifact_confusion_table(metrics: ClaimLabelMetrics) -> str:
+    """SciFact's labels down, the judge's labels across."""
+    rows = [
+        [
+            f"{SCIFACT_GOLD.get(expected, expected)} (`{expected}`)",
+            *(str(row.get(label, 0)) for label in CLAIM_LABELS),
+            str(sum(row.values())),
+        ]
+        for expected, row in metrics.confusion.items()
+    ]
+    header = ("SciFact label (expected)", *(f"`{label}`" for label in CLAIM_LABELS), "Total")
+    return markdown_table(header, rows)
+
+
+def integrity_rates_table(metrics: IntegrityMetrics, before: IntegrityMetrics | None = None) -> str:
+    """False alarms, misses and abstentions on Citation-Integrity; with ``before``, the same
+    rates on the model's labels before the quote guard."""
+    rows: list[tuple[str, Rate | None, Rate | None]] = [
+        (
+            "False alarms: `not_supported` on ACCURATE",
+            metrics.false_alarms,
+            before.false_alarms if before else None,
+        ),
+        (
+            "Misses: `supported` on NOT_ACCURATE or IRRELEVANT",
+            metrics.misses,
+            before.misses if before else None,
+        ),
+    ]
+    rows += [
+        (f"Misses on {label}", rate, before.misses_by_label.get(label) if before else None)
+        for label, rate in metrics.misses_by_label.items()
+    ]
+    rows.append(
+        (
+            "Abstained (`cant_tell`), all citations",
+            metrics.abstain,
+            before.abstain if before else None,
+        )
+    )
+    rows += [
+        (f"Abstained on {label}", rate, before.abstain_by_label.get(label) if before else None)
+        for label, rate in metrics.abstain_by_label.items()
+    ]
+    rows += [
+        (
+            "`not_supported` that fall on NOT_ACCURATE or IRRELEVANT",
+            metrics.flag_precision,
+            before.flag_precision if before else None,
+        ),
+        (
+            "Labels other than `cant_tell` that agree",
+            metrics.answered_correct,
+            before.answered_correct if before else None,
+        ),
+        ("Model quotes found verbatim in the abstract", metrics.quotes_found, None),
+        ("Labels the quote guard turned into `cant_tell`", metrics.guard_changed, None),
+    ]
+    return _with_before(rows, before is not None, header="Rate (95% CI)")
+
+
+def _label_rows(table: dict[str, dict[str, int]], name: str = "") -> list[list[str]]:
+    return [
+        [
+            label,
+            *([name] if name else []),
+            str(sum(row.values())),
+            *(str(row.get(judged, 0)) for judged in CLAIM_LABELS),
+        ]
+        for label, row in table.items()
+    ]
+
+
+def integrity_counts_table(metrics: IntegrityMetrics) -> str:
+    """The judge's labels for each citation label, then for each error type."""
+    rows = _label_rows(metrics.counts)
+    rows += [
+        [f"NOT_ACCURATE: {fine}", *cells[1:]]
+        for fine, cells in zip(metrics.by_type, _label_rows(metrics.by_type), strict=True)
+    ]
+    header = ("Citation label", "n", *(f"`{label}`" for label in CLAIM_LABELS))
+    return markdown_table(header, rows)
+
+
+def integrity_evidence_table(metrics: IntegrityMetrics) -> str:
+    """The judge's labels by where the annotators found the evidence."""
+    rows: list[list[str]] = []
+    for key, row in metrics.by_evidence.items():
+        label, _, place = key.partition("/")
+        rows.append(
+            [
+                label,
+                EVIDENCE_PLACES.get(place, place),
+                str(sum(row.values())),
+                *(str(row.get(judged, 0)) for judged in CLAIM_LABELS),
+            ]
+        )
+    header = ("Citation label", "Evidence", "n", *(f"`{label}`" for label in CLAIM_LABELS))
+    return markdown_table(header, rows, text_columns=2) if rows else ""
+
+
+def claims_cost_table(metrics: ClaimsMetrics) -> str:
+    """Requests, cache hits and tokens per dataset."""
+    rows = [
+        [
+            dataset,
+            str(cost.claims),
+            str(cost.batches),
+            str(cost.requests),
+            str(cost.cache_hits),
+            f"{cost.prompt_tokens:,}",
+            f"{cost.completion_tokens:,}",
+            f"{cost.tokens:,}",
+            ", ".join(f"{model} {count}" for model, count in cost.models.items()) or DASH,
+        ]
+        for dataset, cost in metrics.cost.items()
+    ]
+    header = (
+        "Dataset",
+        "Claims",
+        "Batches",
+        "Requests",
+        "Cache hits",
+        "Prompt tokens",
+        "Answer tokens",
+        "Tokens",
+        "Claims judged by",
+    )
+    return markdown_table(header, rows, text_columns=1) if rows else ""
+
+
+GUARD_NOTE = (
+    '"Before the guard" gives the labels the model chose, before the quote guard turned those '
+    "without a usable verbatim quote into `cant_tell`."
+)
+SCIFACT_NOTE = (
+    "SciFact dev claims, each with one abstract it cites (30 pairs per label, seed 0). "
+    "SUPPORT is expected as `supported`, CONTRADICT as `not_supported` and NOT ENOUGH INFO "
+    "(a cited abstract without rationale) as `cant_tell`."
+)
+CLAIMS_COST_NOTE = (
+    "Over every session: requests sent to Groq (including those of sessions whose results were "
+    "discarded and judged again), answers taken from the local cache instead, and tokens "
+    "(prompt and answer, reasoning included). Batches are the requests the results come from."
+)
+INTEGRITY_NOTE = (
+    "Citation-Integrity dev citing sentences against the abstract of the cited article (30 "
+    "ACCURATE, the other half NOT_ACCURATE and IRRELEVANT in proportion, seed 0). The labels "
+    "were made against the full text, so `cant_tell` counts as abstaining, not as an error."
+)
+
+
+def _judge_line(metrics: ClaimsMetrics) -> str:
+    judge = metrics.judge
+    if not judge:
+        return ""
+    model = judge.get("model", DASH)
+    prompt = str(judge.get("prompt_sha256", ""))[:12] or DASH
+    return (
+        f"Judge: `{model}` on Groq, reasoning effort {judge.get('reasoning_effort', DASH)}, "
+        f"instructions sha256 `{prompt}`, up to {judge.get('max_sentences_per_call', DASH)} "
+        "sentences per request."
+    )
+
+
+def _guard_note(note: str, before: bool) -> str:
+    return f"{note} {GUARD_NOTE}" if before else note
+
+
+def claims_tables(metrics: ClaimsMetrics) -> str:
+    """The claim check's tables with headings and a line saying what the numbers are."""
+    sections: list[tuple[str, str]] = []
+    if metrics.scifact is not None:
+        sections += [
+            (
+                f"Claim check on SciFact ({metrics.scifact.n} claim–abstract pairs)",
+                _with_note(
+                    _guard_note(SCIFACT_NOTE, metrics.scifact_before_guard is not None),
+                    scifact_summary_table(metrics.scifact, metrics.scifact_before_guard),
+                ),
+            ),
+            ("SciFact: per label", scifact_label_table(metrics.scifact)),
+            ("SciFact: confusion matrix", scifact_confusion_table(metrics.scifact)),
+        ]
+    if metrics.citation_integrity is not None:
+        integrity = metrics.citation_integrity
+        sections += [
+            (
+                f"Claim check on Citation-Integrity ({integrity.n} citing sentences)",
+                _with_note(
+                    _guard_note(
+                        INTEGRITY_NOTE, metrics.citation_integrity_before_guard is not None
+                    ),
+                    integrity_rates_table(integrity, metrics.citation_integrity_before_guard),
+                ),
+            ),
+            (
+                "Citation-Integrity: labels given per citation label",
+                integrity_counts_table(integrity),
+            ),
+            ("Citation-Integrity: by where the evidence is", integrity_evidence_table(integrity)),
+        ]
+    sections.append(("Claim check: cost", _with_note(CLAIMS_COST_NOTE, claims_cost_table(metrics))))
+    parts = [
+        f"<!-- Generated by `python -m bench.claims_eval metrics` from bench/results/"
+        f"{metrics.version}/claims_*.jsonl. -->",
+        "",
+        "Parentheses hold 95% Wilson intervals. " + _judge_line(metrics),
+    ]
+    for title, table in sections:
+        if table:
+            parts += ["", f"### {title}", "", table]
+    return "\n".join(parts) + "\n"
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m bench.tables", description="Format the benchmark tables for the README."
@@ -393,6 +692,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger.error("%s", exc)
         return 2
     text = readme_tables(metrics, split=args.split, config=args.config, pdf=pdf)
+    claims = read_claims_metrics(args.version)
+    if claims is not None:
+        text += "\n" + claims_tables(claims)
     path = RESULTS / args.version / TABLES_MD
     write_atomic(path, text)
     sys.stdout.write(text)
