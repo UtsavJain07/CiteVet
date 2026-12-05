@@ -1,6 +1,6 @@
 [project]
 name = "citevet"
-version = "0.2.0"
+version = "0.3.0"
 description = "Find invented and incorrect references in papers and .bib files, with evidence for every verdict."
 readme = "README.md"
 license = "MIT"
@@ -26,6 +26,7 @@ dependencies = [
     "pydantic>=2.10",
     "pydantic-settings>=2.7",
     "pylatexenc>=2.10",
+    "pypdfium2>=5.15",
     "rapidfuzz>=3.10",
     "rich>=13.9",
     "typer>=0.15",
