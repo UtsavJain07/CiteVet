@@ -1,0 +1,40 @@
+# The image is built from pyproject.toml, uv.lock, README.md, LICENSE and src/ only.
+
+# Version control, CI and local environments
+.git
+.github
+.venv
+**/.env*
+
+# Caches and build output
+**/__pycache__
+**/*.py[cod]
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.hypothesis
+.coverage
+coverage.xml
+htmlcov
+build
+dist
+**/*.egg-info
+.cache
+**/*.sqlite3
+**/*.sqlite3-*
+
+# Not part of the package
+bench
+tests
+docs
+examples
+CHANGELOG.md
+Makefile
+Dockerfile
+.dockerignore
+render.yaml
+
+# OS and editor files
+**/.DS_Store
+.idea
+.vscode

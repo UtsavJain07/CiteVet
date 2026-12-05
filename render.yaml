@@ -1,0 +1,32 @@
+# Render Blueprint for the CiteVet web demo: one free web service that runs the published image.
+# See docs/deploy.md. Variables marked "sync: false" are asked for in the Render Dashboard when
+# the Blueprint is first applied; their values never live in this file.
+services:
+  - type: web
+    name: citevet
+    runtime: image
+    image:
+      # The package must be public, or add a GHCR credential in Render and uncomment "creds".
+      url: ghcr.io/utsavjain07/citevet:latest
+      # creds:
+      #   fromRegistryCreds:
+      #     name: ghcr
+    plan: free
+    region: virginia
+    healthCheckPath: /healthz
+    envVars:
+      # Contact address sent to Crossref; unlocks its faster pool.
+      - key: CONTACT_EMAIL
+        sync: false
+      # Optional: offers the language-model option on the upload page.
+      - key: GROQ_API_KEY
+        sync: false
+      # Optional: higher OpenAlex and Semantic Scholar quotas.
+      - key: OPENALEX_API_KEY
+        sync: false
+      - key: SEMANTIC_SCHOLAR_API_KEY
+        sync: false
+      # How many proxies append to X-Forwarded-For before a request reaches the app. Check it
+      # after the first deploy (docs/deploy.md, "Check it") and change it there if the log says so.
+      - key: CITEVET_WEB_TRUSTED_PROXIES
+        value: "1"

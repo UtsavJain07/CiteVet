@@ -30,7 +30,7 @@ jobs:
           enable-cache: true
 
       - name: Install
-        run: uv sync --locked
+        run: uv sync --locked --extra web
 
       - name: Lint
         run: |

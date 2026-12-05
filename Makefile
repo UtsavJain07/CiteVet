@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test test-live check bench bench-run bench-raw bench-pdf bench-data
+.PHONY: install lint format typecheck test test-live check bench bench-run bench-raw bench-pdf bench-data docker
 
 BENCH_VERSION ?=
 BENCH_DATASETS ?= real seeded iclr2026 citeresolve badalova_mayr check_hallucinations
@@ -11,7 +11,7 @@ BENCH_TAG_ARG = $(if $(BENCH_VERSION),--version-tag $(BENCH_VERSION))
 BENCH_ENV_FILE = $(if $(wildcard .env),--env-file .env)
 
 install:
-	uv sync
+	uv sync --extra web
 
 lint:
 	uv run ruff check .
@@ -63,3 +63,9 @@ bench-data:
 	uv run python -m bench.import_external
 	uv run --env-file .env python -m bench.invent
 	uv run python -m bench.seed_faults $(BENCH_VERSION_ARG)
+
+# The web demo's image, built for the platform it is deployed on.
+DOCKER_IMAGE ?= citevet:dev
+
+docker:
+	docker build --platform linux/amd64 -t $(DOCKER_IMAGE) .

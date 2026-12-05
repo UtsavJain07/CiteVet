@@ -1,0 +1,69 @@
+name: Deploy
+
+# Points the Render web service at an image through its deploy hook, a secret URL stored in the
+# repository secret RENDER_DEPLOY_HOOK_URL. Without that secret the job does nothing.
+#
+# - After the Release workflow succeeds for a pushed tag v1.2.3, deploys :1.2.3. Manual
+#   rebuilds of a version (Release run by hand) are not deployed automatically.
+# - Run by hand with an image tag to deploy any published version, for example to roll back.
+#
+# Nothing from the triggering run is checked out or executed: only its tag name is read, and it
+# must look like an image tag before it reaches the hook URL.
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag to deploy, such as 1.2.3 (an older tag rolls back)
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: deploy-render
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Render
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the deploy hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          REQUESTED_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.workflow_run.head_branch }}
+          IMAGE: ghcr.io/utsavjain07/citevet
+        run: |
+          if [ -z "${RENDER_DEPLOY_HOOK_URL}" ]; then
+            echo "::notice title=Deploy skipped::The RENDER_DEPLOY_HOOK_URL secret is not set, so nothing was deployed."
+            exit 0
+          fi
+
+          # A Git tag v1.2.3 is published as the image tag 1.2.3.
+          tag="${REQUESTED_TAG#v}"
+          if [[ ! "${tag}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo "::error::Not a valid image tag: ${tag}"
+            exit 1
+          fi
+          image="${IMAGE}:${tag}"
+
+          # The hook URL already carries a query string (?key=...); the image is one more parameter.
+          encoded="$(jq -rn --arg value "${image}" '$value | @uri')"
+          case "${RENDER_DEPLOY_HOOK_URL}" in
+            *\?*) separator="&" ;;
+            *) separator="?" ;;
+          esac
+          status="$(curl -fsS -X POST --retry 3 --max-time 60 -o /dev/null -w '%{http_code}' \
+            "${RENDER_DEPLOY_HOOK_URL}${separator}imgURL=${encoded}")"
+
+          echo "Render accepted the deploy of ${image} (HTTP ${status})."
+          echo "Deploy of \`${image}\` requested from Render." >> "${GITHUB_STEP_SUMMARY}"
