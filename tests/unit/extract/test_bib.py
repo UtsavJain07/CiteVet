@@ -851,3 +851,17 @@ def test_parse_bib_never_raises_on_bib_like_text(text: str) -> None:
 @given(st.text())
 def test_parse_bib_never_raises_on_any_text(text: str) -> None:
     assert isinstance(parse_bib(text), BibParseResult)
+
+
+def test_astronomy_journal_macros_become_journal_names() -> None:
+    from citevet.extract.bib import parse_bib
+
+    text = """@article{ads1, author = {Smith, J.}, title = {Rings of Saturn}, journal = {\\icarus},
+    year = 2017}
+    @article{ads2, author = {Doe, A.}, title = {Stellar winds}, journal = \\mnras, year = 2015}
+    @article{plain, author = {Roe, B.}, title = {Comets}, journal = {\\emph{Science}},
+    year = 2001}"""
+    refs = {ref.key: ref for ref in parse_bib(text).references}
+    assert refs["ads1"].venue == "Icarus"
+    assert refs["ads2"].venue == "Monthly Notices of the Royal Astronomical Society"
+    assert refs["plain"].venue == "Science"

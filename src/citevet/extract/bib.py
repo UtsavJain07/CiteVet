@@ -32,6 +32,7 @@ from bibtexparser.model import (
 
 from citevet.errors import InputError
 from citevet.extract.classify import REPORT_TYPES, THESIS_TYPES
+from citevet.extract.journal_macros import expand_journal_macro
 from citevet.extract.latex import latex_to_text, matching_brace
 from citevet.extract.names import parse_bibtex_names
 from citevet.ids import (
@@ -150,6 +151,7 @@ _NOT_INHERITED = frozenset(
     }
 )
 _ARXIV_FIELDS = ("journal", "journaltitle", "volume", "note", "howpublished", "url", "eid")
+_JOURNAL_FIELDS = frozenset({"journal", "journaltitle", "booktitle"})
 _EARLIEST_YEAR = 1400
 _LATEST_YEAR = 2100
 _MAX_CROSSREF_DEPTH = 32
@@ -799,7 +801,11 @@ def _to_reference(
 
 
 def _decode_field(name: str, value: str) -> str:
-    return _verbatim(value) if name in _VERBATIM_FIELDS else latex_to_text(value)
+    if name in _VERBATIM_FIELDS:
+        return _verbatim(value)
+    if name in _JOURNAL_FIELDS:
+        value = expand_journal_macro(value)
+    return latex_to_text(value)
 
 
 def _verbatim(value: str) -> str:

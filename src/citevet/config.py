@@ -11,7 +11,7 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -116,6 +116,14 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("CITEVET_MAX_RETRY_WAIT", "max_retry_wait"),
         description="Longest Retry-After (seconds) worth waiting for; longer means unavailable.",
     )
+    lookup: Literal["full", "identifiers"] = Field(
+        default="full",
+        validation_alias=AliasChoices("CITEVET_LOOKUP", "lookup"),
+        description=(
+            "full: identifiers, then searches. identifiers: DOI, arXiv id and ISBN lookups only; "
+            "entries without one are not searched (used to measure what searching adds)."
+        ),
+    )
     sources: Annotated[tuple[str, ...], NoDecode] = Field(
         default=ALL_SOURCES,
         validation_alias=AliasChoices("CITEVET_SOURCES", "sources"),
@@ -215,6 +223,7 @@ def source_policies(settings: Settings) -> dict[str, SourcePolicy]:
                 "openalex": BucketPolicy(rate=10.0 if openalex_key else 5.0),
                 "openalex.lookup": BucketPolicy(rate=10.0 if openalex_key else 5.0),
                 "openalex.search": BucketPolicy(rate=5.0 if openalex_key else 2.0),
+                "openalex.autocomplete": BucketPolicy(rate=5.0),
             },
             timeout=timeout,
         ),

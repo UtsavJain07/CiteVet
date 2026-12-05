@@ -1135,3 +1135,28 @@ async def test_doi_issue_alone_does_not_trigger_more_searches(
     assert result.verdict is Verdict.MISMATCH
     assert [issue.field for issue in result.major_issues] == [FieldName.DOI]
     assert [name for name in fakes.asked() if name != "crossref"] == []
+
+
+# --- identifiers-only lookups -------------------------------------------------------------------
+
+
+async def test_identifiers_only_mode_never_searches(fakes: Fakes, settings: Settings) -> None:
+    only_ids = settings.model_copy(update={"lookup": "identifiers"})
+
+    result = await Cascade(every_source(fakes), only_ids).check(nature_entry())
+
+    assert fakes.asked() == []
+    assert result.verdict is Verdict.CANT_CHECK
+    assert result.summary.startswith("No DOI, arXiv id or ISBN to look up")
+
+
+async def test_identifiers_only_mode_still_resolves_dois(fakes: Fakes, settings: Settings) -> None:
+    only_ids = settings.model_copy(update={"lookup": "identifiers"})
+    crossref = FakeCrossref(fakes, dois={NATURE_DOI: NATURE})
+
+    result = await Cascade(every_source(fakes, crossref=crossref), only_ids).check(
+        nature_entry(doi=NATURE_DOI)
+    )
+
+    assert result.verdict is Verdict.VERIFIED
+    assert "semanticscholar" not in fakes.asked()

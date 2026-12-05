@@ -420,9 +420,13 @@ class Cascade:
         if ref.isbn and lookup.match is None and classification.kind is Kind.BOOK:
             await self._lookup_isbn(lookup, ref.isbn)
         if lookup.match is None and lookup.untitled_method is None:
-            query = build_query(ref)
-            if query is not None:
-                await self._search(lookup, query, classification)
+            if self.settings.lookup == "identifiers":
+                if not lookup.attempts:
+                    return _without_identifier(ref)
+            else:
+                query = build_query(ref)
+                if query is not None:
+                    await self._search(lookup, query, classification)
         return self._result(lookup, classification)
 
     # --- identifiers ---------------------------------------------------------------------------
@@ -718,6 +722,15 @@ def _unreached_broad_sources(attempts: Sequence[Attempt]) -> str | None:
     ]
     labels = [SOURCE_LABELS.get(name, name) for name in dict.fromkeys(failed)]
     return " and ".join(labels) if labels else None
+
+
+def _without_identifier(ref: Reference) -> CheckResult:
+    """The result for an entry with nothing to look up when searching is turned off."""
+    return CheckResult(
+        reference=ref,
+        verdict=Verdict.CANT_CHECK,
+        summary="No DOI, arXiv id or ISBN to look up, and searching is turned off",
+    )
 
 
 def _required_sources(lookup: _Lookup) -> tuple[str, ...]:
