@@ -1,0 +1,87 @@
+# arXiv papers whose cited BibTeX entries make up the `real` dataset (bench/build_real.py).
+# The version of each source is pinned, so a fresh download gives the same files. The split
+# is by paper: all entries of a paper belong to its split.
+
+[[paper]]
+id = "2106.01890"
+version = 1
+title = "SimCLS: A Simple Framework for Contrastive Learning of Abstractive Summarization"
+category = "cs.CL"
+split = "dev"
+
+[[paper]]
+id = "2310.03149"
+version = 4
+title = "Attributing Learned Concepts in Neural Networks to Training Data"
+category = "cs.LG"
+split = "test"
+
+[[paper]]
+id = "2210.08391"
+version = 2
+title = "Video in 10 Bits: Few-Bit VideoQA for Efficiency and Privacy"
+category = "cs.CV"
+split = "test"
+
+[[paper]]
+id = "2206.05216"
+version = 3
+title = "Quantification of follow-up time in oncology clinical trials with a time-to-event endpoint: Asking the right questions"
+category = "stat.ME"
+split = "dev"
+
+[[paper]]
+id = "2410.20896"
+version = 1
+title = "BSD: a Bayesian framework for parametric models of neural spectra"
+category = "q-bio.NC"
+split = "dev"
+
+[[paper]]
+id = "1912.10189"
+version = 2
+title = "Emergence of functional and structural properties of the head direction system by optimization of recurrent neural networks"
+category = "q-bio.NC"
+split = "test"
+
+[[paper]]
+id = "2304.02917"
+version = 1
+title = "Spectral Type and Geometric Albedo of (98943) 2001 CC21, the Hayabusa2# Mission Target"
+category = "astro-ph.EP"
+split = "dev"
+
+[[paper]]
+id = "1911.01872"
+version = 1
+title = "Interpretability Study on Deep Learning for Jet Physics at the Large Hadron Collider"
+category = "hep-ph"
+split = "test"
+
+[[paper]]
+id = "2007.08361"
+version = 1
+title = "Unsupervised machine learning via transfer learning and k-means clustering to classify materials image data"
+category = "cond-mat.mtrl-sci"
+split = "test"
+
+[[paper]]
+id = "2107.14350"
+version = 2
+title = "Spousal Occupational Sorting and COVID-19 Incidence: Evidence from the United States"
+category = "econ.GN"
+split = "test"
+
+[[paper]]
+id = "2212.02652"
+version = 1
+title = "Discovering the mesoscale for chains of conflict"
+category = "physics.soc-ph"
+split = "test"
+
+[[paper]]
+id = "2505.08758"
+version = 1
+title = "Statistical models of barren plateaus and anti-concentration of Pauli observables"
+category = "quant-ph"
+split = "test"

@@ -1,0 +1,29 @@
+{
+ "status": "ok",
+ "message-type": "work-list",
+ "message-version": "1.0.0",
+ "message": {
+  "items-per-page": 5,
+  "total-results": 2,
+  "items": [
+   {
+    "DOI": "10.1093/mnras/stab1234",
+    "title": [
+     "Tidal disruption flares as probes of intermediate-mass black hole demographics"
+    ],
+    "subtitle": [
+     "in dwarf galaxies"
+    ]
+   },
+   {
+    "DOI": "10.3847/1538-4357/ac0001",
+    "title": [
+     "Tidal disruption events in dwarf galaxies"
+    ]
+   },
+   {
+    "DOI": "10.1000/no-title"
+   }
+  ]
+ }
+}

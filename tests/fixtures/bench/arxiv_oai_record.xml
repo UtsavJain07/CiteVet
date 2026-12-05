@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" 
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd">
+    <responseDate>2026-12-03T23:56:00Z</responseDate>
+                <request verb="GetRecord" identifier="oai:arXiv.org:2101.00001" metadataPrefix="arXiv">http://oaipmh.arxiv.org/oai</request>
+
+
+    <GetRecord>
+                <record>
+                <header>
+        <identifier>oai:arXiv.org:2101.00001</identifier>
+        <datestamp>2021-02-01</datestamp>
+            <setSpec>cs:cs:CL</setSpec>
+    </header>
+
+            <metadata>
+                        <arXiv xmlns="http://arxiv.org/OAI/arXiv/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://arxiv.org/OAI/arXiv/ https://oaipmh.arxiv.org/OAI/arXiv.xsd">
+        <id>2101.00001</id>
+        <created>2021-01-01</created>
+            <updated>2021-02-01</updated>
+        <authors>
+                <author>
+                    <keyname>Doe</keyname>
+                        <forenames>Jane</forenames>
+                </author>
+        </authors>
+        <title>A Small Paper on
+  Citations</title>
+            <categories>cs.CL cs.DL</categories>
+            <comments>4 pages</comments>
+            <license>http://creativecommons.org/licenses/by/4.0/</license>
+            <abstract>A paper that cites a few works.</abstract>
+        </arXiv>
+            </metadata>
+    </record>
+        </GetRecord>
+</OAI-PMH>

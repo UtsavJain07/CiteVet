@@ -1,0 +1,18 @@
+\documentclass{article}
+\usepackage{natbib}
+% \usepackage{unused}
+\newcommand{\mycite}[1]{\citep{#1}}
+\setcitestyle{authoryear}
+\begin{document}
+\title{A small paper}
+\maketitle
+\input{sections/intro}
+Earlier work by \citet{knuth1984} reached 100\% of \citep[see][p.~3]{lamport1994, knuth1984}.
+% \cite{commented2018}
+\iffalse
+\cite{hidden2017}
+\fi
+A dataset \citealp{dataset2020} and a reference whose entry is lost \cite{nowhere2019}.
+\bibliographystyle{plainnat}
+\bibliography{refs,extra}
+\end{document}

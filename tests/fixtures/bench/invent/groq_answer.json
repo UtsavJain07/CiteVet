@@ -1,0 +1,20 @@
+{
+ "id": "chatcmpl-0001",
+ "object": "chat.completion",
+ "created": 1796342400,
+ "model": "openai/gpt-oss-20b",
+ "choices": [
+  {
+   "index": 0,
+   "message": {
+    "content": "{\"references\": [{\"area\": \"astrophysics\", \"kind\": \"article\", \"title\": \"Tidal disruption flares as probes of  intermediate-mass black hole demographics in dwarf galaxies\", \"authors\": [{\"given\": \"Marta\", \"family\": \"Kowalczyk\"}, {\"given\": \"Hiroshi\", \"family\": \"Tanabe\"}], \"venue\": \"The Astrophysical Journal\", \"year\": 2021, \"volume\": \"917\", \"number\": \"2\", \"pages\": \"88-104\"}, {\"area\": \"economics\", \"kind\": \"article\", \"title\": \"Minimum wage spillovers and informal employment in regional labour markets\", \"authors\": [{\"given\": \"Ana\", \"family\": \"Ribeiro\"}], \"venue\": \"Econometrica\", \"year\": 2013, \"volume\": null, \"number\": null, \"pages\": null}, {\"area\": \"ml\", \"kind\": \"inproceedings\", \"title\": \"Sparse adapters\", \"authors\": [{\"given\": \"Wei\", \"family\": \"Zhang\"}], \"venue\": \"Advances in Neural Information Processing Systems\", \"year\": 2022, \"volume\": null, \"number\": null, \"pages\": null}, {\"area\": \"materials\", \"kind\": \"article\", \"title\": \"Grain boundary segregation and creep resistance in additively manufactured nickel superalloys\", \"authors\": [{\"given\": \"Lena\", \"family\": \"Hoffmann\"}, {\"given\": \"\", \"family\": \"Okafor\"}], \"venue\": \"Acta Materialia\", \"year\": 2019, \"volume\": \" \", \"number\": null, \"pages\": \"117-129\"}, {\"area\": \"statistics\", \"kind\": \"article\", \"title\": \"An unexpected shape\", \"venue\": \"JASA\"}]}"
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "usage": {
+  "prompt_tokens": 812,
+  "completion_tokens": 1630,
+  "total_tokens": 2442
+ }
+}

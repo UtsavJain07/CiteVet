@@ -1,0 +1,37 @@
+\begin{thebibliography}{6}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[{Doe et~al.(2020)Doe, Roe, and Poe}]{dataset2020}
+J.~Doe, R.~Roe, and P.~Poe.
+\newblock A dataset, 2020.
+\newblock URL \url{https://example.org/data}.
+
+\bibitem[Erd{\H{o}}s and R{\'e}nyi(1959)]{erdos1959}
+P.~Erd{\H{o}}s and A.~R{\'e}nyi.
+\newblock On random graphs {I}.
+\newblock \emph{Publicationes Mathematicae}, 6:\penalty0 290--297, 1959.
+
+\bibitem[Knuth(1984)]{knuth1984}
+D.~E. Knuth.
+\newblock \emph{The {\TeX}book}.
+\newblock Addison-Wesley, 1984.
+
+\bibitem[Lamport(1994)]{lamport1994}
+L.~Lamport.
+\newblock \emph{{\LaTeX}: A Document Preparation System}.
+\newblock Addison-Wesley, 2nd edition, 1994.
+
+\bibitem[Nobody(2019)]{nowhere2019}
+A.~Nobody.
+\newblock Lost, 2019.
+
+\bibitem[Vaswani et~al.(2017)Vaswani, Shazeer, et~al.]{vaswani2017}
+A.~Vaswani, N.~Shazeer, et~al.
+\newblock Attention is all you need.
+\newblock In \emph{Advances in Neural Information Processing Systems}, pages 5998--6008, 2017.
+
+\end{thebibliography}

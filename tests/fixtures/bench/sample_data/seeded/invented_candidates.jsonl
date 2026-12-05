@@ -1,0 +1,4 @@
+{"id": "cand-a", "split": "dev", "bibtex": "@article{zhou2021sparse,\n  title   = {Sparse Gradient Folding for Efficient Transformer Pre-training},\n  author  = {Zhou, Lin and Marsh, Peter},\n  journal = {Journal of Machine Learning Research},\n  year    = {2021}\n}"}
+{"id": "cand-b", "origin": "2202.00002", "bibtex": "@inproceedings{ortiz2019graph,\n  title     = {Graph Echo Networks for Citation Recommendation},\n  author    = {Ortiz, Maria and Keller, Tom},\n  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},\n  year      = {2019}\n}"}
+{"id": "cand-c", "bibtex": "@article{varga2018latent,\n  title   = {Latent Curriculum Distillation in Recurrent Vision Models},\n  author  = {Varga, Eszter},\n  journal = {Neural Networks},\n  year    = {2018}\n}"}
+{"id": "cand-d", "split": "test", "bibtex": "@misc{a, title={One}}\n@misc{b, title={Two}}"}

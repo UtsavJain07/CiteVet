@@ -1,0 +1,200 @@
+[
+  {
+    "paper_id": "LGmO9VvuP5",
+    "paper_title": "Evaluating dialogue systems in a dual-control environment",
+    "url": "https://openreview.net/forum?id=LGmO9VvuP5",
+    "desk_reject_comment_raw": "The following references in this submission do not refer to real documents and/or have major errors in bibliographic information:\n\n Jost Schatzmann, Daniel Jurafsky, Michael Galley, and David Trevillian. Evaluating agenda-based user simulation for reinforcement learning of dialogue management. In Speech Communication, volume 47, pp. 95-121, 2007.\n\n ",
+    "hallucinated_citations": [
+      {
+        "citation_id": "ref:1",
+        "raw_text": "Jost Schatzmann, Daniel Jurafsky, Michael Galley, and David Trevillian. Evaluating agenda-based user simulation for reinforcement learning of dialogue management. In Speech Communication, volume 47, pp. 95-121, 2007.",
+        "title": "Evaluating agenda-based user simulation for reinforcement learning of dialogue management",
+        "authors": ["Jost Schatzmann", "Daniel Jurafsky", "Michael Galley", "David Trevillian"],
+        "venue": "In Speech Communication, volume 47, pp. 95-121, 2007",
+        "year": 2007,
+        "doi": "",
+        "arxiv_id": "",
+        "url": "",
+        "volume": "",
+        "pages": "",
+        "publisher": ""
+      }
+    ],
+    "num_citations": 1
+  },
+  {
+    "paper_id": "wOubHRUZQU",
+    "paper_title": "Topology-aware generation",
+    "url": "https://openreview.net/forum?id=wOubHRUZQU",
+    "desk_reject_comment_raw": "The following references in this submission do not refer to real documents and/or have major errors in bibliographic information:\n\n Aniket Mishra, Mayank Agarwal, and Hari Sundar. TopoDiffusionNet: A topology-aware diffusion model. arXiv preprint arXiv:2410.16646, 2024.\n Zichuan Yang, George Tucker, and Ofir Nachum. Representation learning for reinforcement learning via bellman error minimization. In International Conference on Machine Learning (ICML), 2020. URL https://arxiv.org/abs/2001.07301.\n",
+    "hallucinated_citations": [
+      {
+        "citation_id": "ref:1",
+        "raw_text": "Aniket Mishra, Mayank Agarwal, and Hari Sundar. TopoDiffusionNet: A topology-aware diffusion model. arXiv preprint arXiv:2410.16646, 2024.",
+        "title": "TopoDiffusionNet: A topology-aware diffusion model",
+        "authors": ["Aniket Mishra", "Mayank Agarwal", "Hari Sundar"],
+        "venue": "arXiv preprint arXiv:2410.16646, 2024",
+        "year": 2024,
+        "doi": "",
+        "arxiv_id": "2410.16646",
+        "url": "",
+        "volume": "",
+        "pages": "",
+        "publisher": ""
+      },
+      {
+        "citation_id": "ref:2",
+        "raw_text": "Zichuan Yang, George Tucker, and Ofir Nachum. Representation learning for reinforcement learning via bellman error minimization. In International Conference on Machine Learning (ICML), 2020. URL https://arxiv.org/abs/2001.07301.",
+        "title": "Representation learning for reinforcement learning via bellman error minimization",
+        "authors": ["Zichuan Yang", "George Tucker", "Ofir Nachum"],
+        "venue": "In International Conference on Machine Learning (ICML), 2020",
+        "year": 2020,
+        "doi": "",
+        "arxiv_id": "2001.07301",
+        "url": "https://arxiv.org/abs/2001.07301",
+        "volume": "",
+        "pages": "",
+        "publisher": ""
+      }
+    ],
+    "num_citations": 2
+  },
+  {
+    "paper_id": "bb4nYKkmAn",
+    "paper_title": "Video generation benchmarks",
+    "url": "https://openreview.net/forum?id=bb4nYKkmAn",
+    "desk_reject_comment_raw": "The following references in this submission do not refer to real documents and/or have major errors in bibliographic information:\n\n James Skinner et al. Evalcrafter: Benchmarking video generation models with comprehensive evaluation. In NeurIPS Datasets and Benchmarks, 2023.\nChen Sun Wu et al. Tcc: Time-contrastive networks for self-supervised video representation learning. In CVPR, 2021.\n\n ",
+    "hallucinated_citations": [
+      {
+        "citation_id": "ref:1",
+        "raw_text": "James Skinner et al. Evalcrafter: Benchmarking video generation models with comprehensive evaluation. In NeurIPS Datasets and Benchmarks, 2023. Chen Sun Wu et al. Tcc: Time-contrastive networks for self-supervised video representation learning. In CVPR, 2021.",
+        "title": "Evalcrafter: Benchmarking video generation models with comprehensive evaluation",
+        "authors": ["James Skinner et al"],
+        "venue": "In NeurIPS Datasets and Benchmarks, 2023. Chen Sun Wu et al. Tcc: Time-contrastive networks for self-supervised video representation learning. In CVPR, 2021",
+        "year": 2021,
+        "doi": "",
+        "arxiv_id": "",
+        "url": "",
+        "volume": "",
+        "pages": "",
+        "publisher": ""
+      }
+    ],
+    "num_citations": 1
+  },
+  {
+    "paper_id": "vQmqyjRVjf",
+    "paper_title": "Image fusion",
+    "url": "https://openreview.net/forum?id=vQmqyjRVjf",
+    "desk_reject_comment_raw": "The following references in this submission do not refer to real documents and/or have major errors in bibliographic information:\n\n H. Li, X. J. Wu, and T. Durrani. SeAFusion: A Seasonal-Adaptive Infrared and Visible Image Fusion Network. IEEE Transactions on Multimedia, 24:1686-1697, 2022. doi: 10.1109/TMM. 2021.3076246.\n",
+    "hallucinated_citations": [
+      {
+        "citation_id": "ref:1",
+        "raw_text": "H. Li, X. J. Wu, and T. Durrani. SeAFusion: A Seasonal-Adaptive Infrared and Visible Image Fusion Network. IEEE Transactions on Multimedia, 24:1686-1697, 2022. doi: 10.1109/TMM. 2021.3076246.",
+        "title": "SeAFusion: A Seasonal-Adaptive Infrared and Visible Image Fusion Network",
+        "authors": ["H. Li", "X. J. Wu", "T. Durrani"],
+        "venue": "IEEE Transactions on Multimedia, 24:1686-1697, 2022",
+        "year": 2022,
+        "doi": "10.1109/tmm",
+        "arxiv_id": "",
+        "url": "",
+        "volume": "",
+        "pages": "",
+        "publisher": ""
+      }
+    ],
+    "num_citations": 1
+  },
+  {
+    "paper_id": "YVM09cKY1B",
+    "paper_title": "Search structures",
+    "url": "https://openreview.net/forum?id=YVM09cKY1B",
+    "desk_reject_comment_raw": "The following references in this submission do not refer to real documents and/or have major errors in bibliographic information:\n\n Yao, A. C. (1980). Lower bounds for comparison-based search structures. In R. M. Karp (Ed.), Proceedings of the 12th Annual ACM Symposium on Theory of Computing (pp. 341-349). ACM. https://doi.org/10.1145/800141.804720\n",
+    "hallucinated_citations": [
+      {
+        "citation_id": "ref:1",
+        "raw_text": "Yao, A. C. (1980). Lower bounds for comparison-based search structures. In R. M. Karp (Ed.), Proceedings of the 12th Annual ACM Symposium on Theory of Computing (pp. 341-349). ACM. https://doi.org/10.1145/800141.804720",
+        "title": "Lower bounds for comparison-based search structures",
+        "authors": ["Yao, A. C"],
+        "venue": "In R. M. Karp (Ed.), Proceedings of the 12th Annual ACM Symposium on Theory of Computing (pp. 341-349). ACM",
+        "year": 1980,
+        "doi": "10.1145/800141.804720",
+        "arxiv_id": "0141.80472",
+        "url": "https://doi.org/10.1145/800141.804720",
+        "volume": "",
+        "pages": "",
+        "publisher": ""
+      }
+    ],
+    "num_citations": 1
+  },
+  {
+    "paper_id": "Lq3EwXhpQ9",
+    "paper_title": "Creativity and language models",
+    "url": "https://openreview.net/forum?id=Lq3EwXhpQ9",
+    "desk_reject_comment_raw": "The following references in this submission do not refer to real documents and/or have major errors in bibliographic information:\n\n Liu, Z.; Schneider, L.; Sucholutsky, I.; and Griffiths, T. L. 2024. Large language models help people improve their creativity. arXiv preprint arXiv:2411.06225.\n",
+    "hallucinated_citations": [
+      {
+        "citation_id": "ref:1",
+        "raw_text": "Liu, Z.; Schneider, L.; Sucholutsky, I.; and Griffiths, T. L. 2024. Large language models help people improve their creativity. arXiv preprint arXiv:2411.06225.",
+        "title": "Large language models help people improve their creativity",
+        "authors": ["Liu", "Z.; Schneider", "L.; Sucholutsky", "I.;", "Griffiths, T. L"],
+        "venue": "arXiv preprint arXiv:2411.06225",
+        "year": 2024,
+        "doi": "",
+        "arxiv_id": "2411.06225",
+        "url": "",
+        "volume": "",
+        "pages": "",
+        "publisher": ""
+      }
+    ],
+    "num_citations": 1
+  },
+  {
+    "paper_id": "hNejGT1d6d",
+    "paper_title": "Related work retrieval",
+    "url": "https://openreview.net/forum?id=hNejGT1d6d",
+    "desk_reject_comment_raw": "Reviewers and AC have identified numerous hallucinated references. While submission indicates automated tool usage for retrieving related work which may have caused this issue, submitting a paper with such a large number of incorrect references is grounds for desk rejection per this year's policy.",
+    "hallucinated_citations": [
+      {
+        "citation_id": "ref:1",
+        "raw_text": "Reviewers and AC have identified numerous hallucinated references. While submission indicates automated tool usage for retrieving related work which may have caused this issue, submitting a paper with such a large number of incorrect references is grounds for desk rejection per this year's policy.",
+        "title": "While submission indicates automated tool usage for retrieving related work which may have caused this issue, submitting a paper with such a large number of incorrect references is grounds for desk rejection per this year's policy",
+        "authors": ["Reviewers", "AC have identified numerous hallucinated references"],
+        "venue": "",
+        "year": null,
+        "doi": "",
+        "arxiv_id": "",
+        "url": "",
+        "volume": "",
+        "pages": "",
+        "publisher": ""
+      }
+    ],
+    "num_citations": 1
+  },
+  {
+    "paper_id": "Zb2CnQx7Lm",
+    "paper_title": "Logical reasoning",
+    "url": "https://openreview.net/forum?id=Zb2CnQx7Lm",
+    "desk_reject_comment_raw": "The following references in this submission do not refer to real documents and/or have major errors in bibliographic information:\n\n Alex Mallen, Alexandru Tifrea, and Chitta Baral. \"The zebra puzzle: A benchmark for structured logical reasoning.\" arXiv preprint arXiv:2305.17631, 2023.\n",
+    "hallucinated_citations": [
+      {
+        "citation_id": "ref:1",
+        "raw_text": "Alex Mallen, Alexandru Tifrea, and Chitta Baral. \"The zebra puzzle: A benchmark for structured logical reasoning.\" arXiv preprint arXiv:2305.17631, 2023.",
+        "title": "A benchmark for structured logical reasoning.\"",
+        "authors": ["Alex Mallen", "Alexandru Tifrea", "Chitta Baral"],
+        "venue": "",
+        "year": 2023,
+        "doi": "",
+        "arxiv_id": "2305.17631",
+        "url": "",
+        "volume": "",
+        "pages": "",
+        "publisher": ""
+      }
+    ],
+    "num_citations": 1
+  }
+]
