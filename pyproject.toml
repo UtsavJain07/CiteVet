@@ -1,6 +1,6 @@
 [project]
 name = "citevet"
-version = "0.4.0"
+version = "0.5.0"
 description = "Find invented and incorrect references in papers and .bib files, with evidence for every verdict."
 readme = "README.md"
 license = "MIT"
