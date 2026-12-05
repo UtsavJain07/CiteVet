@@ -4,12 +4,17 @@
 and ``refs.md`` work the same way, and ``-`` reads BibTeX or a pasted list from standard input.
 ``--llm`` lets a language model on Groq parse the references the rules cannot read and search
 again for those not found. ``citevet cache`` inspects or clears the HTTP cache. Results go to
-standard output (or ``--output``) as a table, JSON, Markdown or a self-contained HTML page,
-while the progress bar, log messages, notes and errors go to standard error, so the report can
-be piped or redirected.
+standard output (or ``--output``) as a table, JSON, Markdown, a self-contained HTML page or
+annotations for GitHub Actions, while the progress bar, log messages, notes and errors go to
+standard error, so the report can be piped or redirected.
 
 Exit status: 0 when no entry matches ``--fail-on``, 1 when some do, 2 when the check could not
 run (bad options, unreadable input, no scholarly source reachable, or an internal error).
+
+``citevet fix refs.bib`` checks a .bib file the same way and rewrites what the check proves
+wrong (see :mod:`citevet.fix`): it shows the fixes as a diff, or writes them with
+``--in-place`` or ``--output``, and exits with 0 when there is nothing to fix, 1 when there
+are fixes, 2 on errors.
 """
 
 from __future__ import annotations
@@ -48,6 +53,7 @@ from citevet.errors import CiteVetError
 from citevet.models import CheckResult, Flag, Report, Verdict
 from citevet.net.cache import NotACacheError, SqliteCache, read_info
 from citevet.report import table
+from citevet.report.github import to_github, write_step_files
 from citevet.report.html import to_html
 from citevet.report.json import to_json
 from citevet.report.labels import llm_note, needs_attention, plural, printable
@@ -83,6 +89,8 @@ class OutputFormat(StrEnum):
     JSON = "json"
     MARKDOWN = "markdown"
     HTML = "html"
+    GITHUB = "github"
+    """Annotations for GitHub Actions, plus the Markdown report in the job summary."""
 
 
 _SUFFIX_FORMATS = {
@@ -344,8 +352,9 @@ def check(
             case_sensitive=False,
             metavar="FORMAT",
             help=(
-                "table, json, markdown or html. Default: table, or what the --output file "
-                "name ends with (.json, .md, .html)."
+                "table, json, markdown or html; github prints annotations for GitHub Actions "
+                "and adds the report to the job summary. Default: table, or what the --output "
+                "file name ends with (.json, .md, .html)."
             ),
             show_default=False,
         ),
@@ -491,7 +500,15 @@ def check(
             input_format=input_format,
         )
         report_format = output_format or _format_for(output)
-        _emit(report, report_format, output, only_problems=only_problems, verbose=verbose)
+        _emit(
+            report,
+            report_format,
+            output,
+            only_problems=only_problems,
+            verbose=verbose,
+            source=source,
+            fail_on=fail_values,
+        )
     if settings.llm and not quiet:
         errors.print(Text(llm_note(report.stats)), soft_wrap=True)
     if output is not None and not quiet:
@@ -662,8 +679,15 @@ def _emit(
     *,
     only_problems: bool,
     verbose: bool,
+    source: Path | None = None,
+    fail_on: frozenset[str] = frozenset(),
 ) -> None:
-    """Write the report to standard output or to ``output``."""
+    """Write the report to standard output or to ``output``.
+
+    ``source`` is the input file as given on the command line (``None`` for standard input)
+    and ``fail_on`` the parsed ``--fail-on`` list; the github format names the file in its
+    annotations and marks the entries that fail the check as errors.
+    """
     if report_format is OutputFormat.TABLE:
         if output is None:
             table.render(report, Console(), show_verified=not only_problems, verbose=verbose)
@@ -682,6 +706,16 @@ def _emit(
         text = to_json(report) + "\n"
     elif report_format is OutputFormat.HTML:
         text = to_html(report, show_verified=not only_problems)
+    elif report_format is OutputFormat.GITHUB:
+        workspace = os.environ.get("GITHUB_WORKSPACE")
+        text = to_github(report, path=source, fail_on=fail_on, workspace=workspace)
+        write_step_files(
+            report,
+            path=source,
+            fail_on=fail_on,
+            show_verified=not only_problems,
+            environ=os.environ,
+        )
     else:
         text = to_markdown(report, show_verified=not only_problems)
     if output is None:
@@ -691,6 +725,332 @@ def _emit(
         output.write_text(text, encoding="utf-8")
     except OSError as exc:
         _fail(f"cannot write {output}: {exc.strerror or exc}")
+
+
+# --- fix ------------------------------------------------------------------------------------
+
+FIX_KINDS: tuple[str, ...] = ("authors", "year", "venue", "doi", "comments")
+"""What ``citevet fix --only`` can name; ``mismatch`` stands for the four field kinds."""
+_FIELD_FIX_KINDS = ("authors", "year", "venue", "doi")
+_HEADER_STYLES = (("+++", "bold"), ("---", "bold"))
+_HUNK_STYLES = (("@@", "cyan"), ("+", "green"), ("-", "red"), ("\\", "dim"))
+
+
+def _parse_only(value: str) -> frozenset[str]:
+    """The kinds of change named in an ``--only`` list, singular or plural."""
+    names = [_normalise_choice(part) for part in value.split(",")]
+    names = [name for name in names if name]
+    choices = f"choose from {', '.join(FIX_KINDS)}, or mismatch for the first four"
+    if not names:
+        _fail(f"--only needs at least one kind of change; {choices}")
+    kinds: set[str] = set()
+    for name in names:
+        if name.rstrip("es") == "mismatch":
+            kinds.update(_FIELD_FIX_KINDS)
+            continue
+        kind = next((kind for kind in FIX_KINDS if kind.rstrip("s") == name.rstrip("s")), None)
+        if kind is None:
+            _fail(f"--only: unknown kind {name}{_suggestion(name, FIX_KINDS)}; {choices}")
+        kinds.add(kind)
+    return frozenset(kinds)
+
+
+def _fix_input(path: str) -> Path:
+    """The .bib file to fix; other files and standard input are refused."""
+    if path == "-":
+        _fail("citevet fix needs the path of a .bib file; it does not read standard input")
+    if Path(path).suffix.lower() != ".bib":
+        _fail(
+            f"citevet fix rewrites .bib files only, and {Path(path).name} is not one; "
+            "citevet check reads PDFs and reference lists"
+        )
+    return _input_file(path)
+
+
+def _lookup_settings(
+    *,
+    sources: str | None,
+    offline: bool,
+    no_cache: bool,
+    cache_path: Path | None,
+    concurrency: int | None,
+    email: str | None,
+    llm: bool | None,
+) -> Settings:
+    """Settings for the lookups of ``citevet fix``, from the same flags ``check`` takes."""
+    if email is not None and not _EMAIL_RE.match(email.strip()):
+        _fail("--email needs an address such as name@example.org")
+    settings = _settings(
+        sources=_parse_sources(sources) if sources is not None else None,
+        offline=True if offline else None,
+        use_cache=False if no_cache else None,
+        cache_path=cache_path,
+        concurrency=concurrency,
+        contact_email=email.strip() if email else None,
+        llm=llm,
+    )
+    if settings.offline and not settings.use_cache:
+        first = "--offline" if offline else "CITEVET_OFFLINE"
+        second = "--no-cache" if no_cache else "CITEVET_CACHE=0"
+        _fail(
+            f"{first} and {second} cannot be used together: an offline run answers only "
+            "from the cache"
+        )
+    if settings.llm and not settings.offline and not _has_groq_key(settings):
+        flag = "--llm" if llm else "CITEVET_LLM"
+        _fail(
+            f"{flag} needs a Groq API key: set GROQ_API_KEY in the environment or in a .env "
+            "file (free at console.groq.com)"
+        )
+    return settings
+
+
+def _show_diff(diff: str, console: Console) -> None:
+    """Print a unified diff: coloured on a terminal, else exactly as is, so it can be saved
+    and applied with ``patch`` or ``git apply``."""
+    if not console.is_terminal:
+        console.file.write(diff)
+        console.file.flush()
+        return
+    in_hunk = False
+    for line in diff.split("\n"):
+        if not line:
+            continue
+        in_hunk = in_hunk or line.startswith("@@")
+        # File names come before the first hunk; inside hunks a line starting with "---" is a
+        # removed line that began with "--".
+        styles = _HUNK_STYLES if in_hunk else _HEADER_STYLES
+        style = next((style for prefix, style in styles if line.startswith(prefix)), "")
+        console.print(Text(printable(line), style=style), soft_wrap=True)
+
+
+@app.command(
+    epilog=(
+        "Exit status: 0 nothing to fix, 1 fixes were shown or written, 2 error (including "
+        "no scholarly source reachable)."
+    )
+)
+def fix(
+    path: Annotated[
+        str,
+        typer.Argument(metavar="FILE", help="The .bib file to fix.", show_default=False),
+    ],
+    diff: Annotated[
+        bool,
+        typer.Option(
+            "--diff", help="Show the fixes as a unified diff and change no file (the default)."
+        ),
+    ] = False,
+    in_place: Annotated[
+        bool,
+        typer.Option(
+            "--in-place", help="Write the fixes into FILE, keeping the original as FILE.bak."
+        ),
+    ] = False,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-o",
+            metavar="FILE",
+            help="Write the fixed .bib file to FILE (- for standard output).",
+            show_default=False,
+        ),
+    ] = None,
+    only: Annotated[
+        str | None,
+        typer.Option(
+            "--only",
+            metavar="LIST",
+            help=(
+                f"Comma-separated kinds of change to make: {', '.join(FIX_KINDS)} (the "
+                "% CiteVet: lines above entries); mismatch stands for the first four. "
+                "Default: all."
+            ),
+            show_default=False,
+        ),
+    ] = None,
+    sources: Annotated[
+        str | None,
+        typer.Option(
+            "--sources",
+            metavar="LIST",
+            help=f"Comma-separated sources to consult. Default: all ({', '.join(ALL_SOURCES)}).",
+            show_default=False,
+        ),
+    ] = None,
+    offline: Annotated[
+        bool, typer.Option("--offline", help="Answer only from the cache; no network requests.")
+    ] = False,
+    no_cache: Annotated[
+        bool, typer.Option("--no-cache", help="Neither read nor write the HTTP cache.")
+    ] = False,
+    cache_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--cache-path", metavar="FILE", help="The HTTP cache file.", show_default=False
+        ),
+    ] = None,
+    concurrency: Annotated[
+        int | None,
+        typer.Option(
+            "--concurrency",
+            metavar="N",
+            help="References checked at the same time (1-16, default 4).",
+            show_default=False,
+        ),
+    ] = None,
+    email: Annotated[
+        str | None,
+        typer.Option(
+            "--email",
+            metavar="ADDRESS",
+            help="Contact address sent to Crossref; unlocks its faster pool.",
+            show_default=False,
+        ),
+    ] = None,
+    llm: Annotated[
+        bool | None,
+        typer.Option(
+            "--llm/--no-llm",
+            help=(
+                "Let a language model on Groq search again for references not found. Needs "
+                "GROQ_API_KEY. Default: CITEVET_LLM, off."
+            ),
+            show_default=False,
+        ),
+    ] = None,
+    quiet: Annotated[
+        bool,
+        typer.Option("--quiet", "-q", help="No progress bar, list of fixes or notes."),
+    ] = False,
+    verbose: Annotated[
+        bool,
+        typer.Option(
+            "--verbose", "-v", help="Log every source request and debug messages to stderr."
+        ),
+    ] = False,
+) -> None:
+    """Check a .bib file and rewrite it to correct what the check finds.
+
+    Fields with a major issue get the matched record's value (authors, year, journal or
+    booktitle, DOI), missing DOIs are added, and "% CiteVet:" comment lines mark entries that
+    need a person: not found, incomplete, can't check, published version available. Minor
+    differences and everything else in the file stay exactly as they are. Without --in-place
+    or --output, the fixes are shown as a diff and no file changes.
+    """
+    if quiet and verbose:
+        _fail("--quiet and --verbose cannot be used together")
+    modes = [
+        flag
+        for flag, given in (("--diff", diff), ("--in-place", in_place), ("--output", output))
+        if given
+    ]
+    if len(modes) > 1:
+        _fail(f"{' and '.join(modes)} cannot be used together; choose one")
+    selected = _parse_only(only) if only is not None else frozenset(FIX_KINDS)
+    source = _fix_input(path)
+    to_stdout = output is not None and str(output) == "-"
+    if output is not None and not to_stdout and _same_file(source, output):
+        _fail(f"--output {output} is the input file; use --in-place to rewrite it")
+    settings = _lookup_settings(
+        sources=sources,
+        offline=offline,
+        no_cache=no_cache,
+        cache_path=cache_path,
+        concurrency=concurrency,
+        email=email,
+        llm=llm,
+    )
+    # Loaded only when a fix runs, so --help, --version and the cache commands start quickly.
+    from citevet import api
+    from citevet.fix import FixKind, fix_bib_text, read_bib_file, summary_lines
+
+    errors = Console(stderr=True)
+    try:
+        bib = read_bib_file(source)
+        with (
+            _logging_to(errors, verbose=verbose, quiet=quiet),
+            _progress(errors, source.name, enabled=not quiet and errors.is_terminal) as on_result,
+        ):
+            report = api.check_bib_text(
+                bib.text, settings=settings, input_name=source.name, on_result=on_result
+            )
+    except CiteVetError as exc:
+        _fail(str(exc))
+    if _nothing_checked(report):
+        _fail(_unreachable_message(settings))
+    result = fix_bib_text(
+        bib.text, report, kinds={FixKind(kind) for kind in selected}, encoding=bib.encoding
+    )
+    # Written first, so a file that cannot be written gets one error line and no list of fixes.
+    if output is not None:
+        _write_fixed(result.text, bib.encode(result.text), output, to_stdout=to_stdout)
+    elif in_place:
+        if result.changed:
+            _write_in_place(source, bib.data, bib.encode(result.text))
+    else:
+        _show_diff(result.diff(source.name), Console(highlight=False))
+    if not quiet:
+        for warning in (*bib.warnings, *report.warnings, *result.warnings):
+            errors.print(Text(f"Warning: {printable(warning)}", style="yellow"), soft_wrap=True)
+        lines = summary_lines(result)
+        if lines:
+            errors.print(Text(f"Fixes for {source.name}:", style="bold"), soft_wrap=True)
+        for line in lines:
+            errors.print(Text(f"  {printable(line)}"), soft_wrap=True)
+        errors.print(Text(_fix_outcome(result.changed, source, output, in_place)), soft_wrap=True)
+    if result.changed:
+        raise typer.Exit(EXIT_FINDINGS)
+
+
+def _write_fixed(text: str, data: bytes, output: Path, *, to_stdout: bool) -> None:
+    """Write the fixed file to ``output``, or its text to standard output."""
+    if to_stdout:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+        return
+    try:
+        output.write_bytes(data)
+    except OSError as exc:
+        _fail(f"cannot write {output}: {exc.strerror or exc}")
+
+
+def _write_in_place(source: Path, original: bytes, data: bytes) -> None:
+    """Save the original as ``<name>.bak``, then replace the file with the fixed one.
+
+    The file is read again first: if it changed while the check ran, nothing is written, so
+    edits made meanwhile are never lost.
+    """
+    from citevet.fix import backup_path, write_atomically
+
+    backup = backup_path(source)
+    try:
+        if source.read_bytes() != original:
+            _fail(f"{source} changed while it was being checked; nothing was written")
+        backup.write_bytes(original)
+        # Through a symbolic link to the file it points to, so the link stays a link.
+        write_atomically(source.resolve(), data)
+    except OSError as exc:
+        _fail(f"cannot write {exc.filename or source}: {exc.strerror or exc}")
+
+
+def _fix_outcome(changed: bool, source: Path, output: Path | None, in_place: bool) -> str:
+    """The closing line of ``citevet fix``: what was written, or how to write it."""
+    name = source.name
+    if output is not None:
+        to_stdout = str(output) == "-"
+        if changed:
+            return f"Wrote the fixed {name} to {'standard output' if to_stdout else output}"
+        return f"Nothing to fix in {name}" + ("" if to_stdout else f"; copied it to {output}")
+    if not changed:
+        return f"Nothing to fix in {name}"
+    if in_place:
+        return f"Fixed {name}; the original is in {name}.bak"
+    return (
+        f"Nothing was written; run again with --in-place to fix {name}, or with -o FILE to "
+        "write the fixed file elsewhere"
+    )
 
 
 # --- cache ----------------------------------------------------------------------------------
