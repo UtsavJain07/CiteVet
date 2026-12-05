@@ -17,7 +17,6 @@ from citevet.match.authors import (
     same_family,
     surname_in_text,
 )
-from citevet.match.normalize import tokens
 from citevet.models import Author
 
 
@@ -356,8 +355,10 @@ def test_same_author_is_symmetric(a: Author, b: Author) -> None:
 @given(_NAMES)
 @example(Author(family="A:A"))
 @example(Author(family="The Of"))
+@example(Author(family="\u02bc"))
 def test_same_author_is_reflexive_for_names_with_words(a: Author) -> None:
-    if tokens(a.family):
+    # "Words" as the matcher sees them: apostrophes are dropped, so "ʼ" alone has none.
+    if author_key(a):
         assert same_author(a, a)
 
 
