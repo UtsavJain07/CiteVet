@@ -1,0 +1,112 @@
+name: Action self-test
+
+# Runs the action in this repository (uses: ./) on examples/sample.bib, whose last four entries
+# are planted problems: once with fail-on none, which must pass and annotate them, and once
+# with the default fail-on, which must fail. The checks send real requests to the scholarly
+# APIs, so this runs only when the action or the code it installs changes, on that one small
+# file, and the second job starts from the response cache the first one saved.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - action.yml
+      - src/**
+      - pyproject.toml
+      - uv.lock
+      - examples/sample.bib
+      - .github/workflows/action-selftest.yml
+  pull_request:
+    paths:
+      - action.yml
+      - src/**
+      - pyproject.toml
+      - uv.lock
+      - examples/sample.bib
+      - .github/workflows/action-selftest.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: action-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  annotate:
+    name: Annotates without failing (fail-on none)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Run the action
+        id: citevet
+        uses: ./
+        with:
+          files: examples/sample.bib
+          fail-on: none
+
+      - name: Check the outputs
+        env:
+          CHECKED: ${{ steps.citevet.outputs.checked }}
+          PROBLEMS: ${{ steps.citevet.outputs.problems }}
+        run: |
+          set -euo pipefail
+          entries="$(grep -c '^@' examples/sample.bib)"
+          if [ "${CHECKED}" != "${entries}" ] || [ "${PROBLEMS}" != 0 ]; then
+            echo "::error::Expected checked=${entries} and problems=0, got checked=${CHECKED} and problems=${PROBLEMS}."
+            exit 1
+          fi
+
+      - name: Check that the planted problems were annotated
+        run: |
+          set -euo pipefail
+          # The action installed citevet and filled its response cache, so the same check,
+          # answered from that cache, prints the annotations the action printed above. It
+          # leaves this step's summary and outputs alone.
+          GITHUB_STEP_SUMMARY="" GITHUB_OUTPUT="" "$(uv tool dir --bin)/citevet" check \
+            examples/sample.bib --format github --fail-on none --offline >annotations.txt
+          for key in vaswani2012attention devlin2019bert jumper2021alphafold hamilton2023neural; do
+            line="$(grep -n "{${key}," examples/sample.bib | cut -d: -f1)"
+            if ! grep -q "^::warning file=examples/sample.bib,line=${line}," annotations.txt; then
+              echo "::error::No warning annotation for ${key} on line ${line} of examples/sample.bib."
+              exit 1
+            fi
+          done
+
+  fail:
+    name: Fails on the planted problems (default fail-on)
+    needs: annotate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Run the action
+        id: citevet
+        uses: ./
+        continue-on-error: true
+        with:
+          files: examples/sample.bib
+
+      - name: Check that the action failed on the problems
+        env:
+          OUTCOME: ${{ steps.citevet.outcome }}
+          PROBLEMS: ${{ steps.citevet.outputs.problems }}
+        run: |
+          set -euo pipefail
+          if [ "${OUTCOME}" != failure ]; then
+            echo "::error::The action should fail on the planted problems, but its outcome was ${OUTCOME}."
+            exit 1
+          fi
+          # Exit status 2 (an error) fails the step too; only findings set problems.
+          if [ "${PROBLEMS:-0}" -lt 1 ]; then
+            echo "::error::The action failed without reporting any problem (problems=${PROBLEMS})."
+            exit 1
+          fi

@@ -1,0 +1,18 @@
+- id: citevet
+  name: CiteVet
+  description: Check the references in .bib files against scholarly databases.
+  # pre-commit passes several files at once and `citevet check` reads one, so each file gets
+  # its own `citevet check --quiet` run; the hook fails when any run does. Arguments from
+  # `args` that do not name a file are passed to every run.
+  entry: >-
+    python -c "import os, subprocess, sys;
+    args = sys.argv[1:];
+    files = [arg for arg in args if os.path.isfile(arg)];
+    options = [arg for arg in args if not os.path.isfile(arg)];
+    codes = [subprocess.call([sys.executable, '-m', 'citevet', 'check', '--quiet', *options, '--', path]) for path in files];
+    sys.exit(max(codes, default=0))"
+  language: python
+  files: \.bib$
+  pass_filenames: true
+  # One run at a time keeps the requests within each database's rate limits.
+  require_serial: true

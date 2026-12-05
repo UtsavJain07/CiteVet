@@ -1,0 +1,203 @@
+name: CiteVet
+description: >-
+  Check every reference in your .bib files against scholarly databases and annotate the
+  entries that need fixing.
+
+branding:
+  icon: book-open
+  color: blue
+
+inputs:
+  files:
+    description: >-
+      Files to check: glob patterns separated by spaces or new lines, relative to the working
+      directory, where ** matches any number of folders. Files under node_modules and .git
+      are skipped.
+    required: false
+    default: "**/*.bib"
+  fail-on:
+    description: >-
+      Comma-separated verdicts and flags that fail the step (verified, mismatch, not_found,
+      cant_check, incomplete, retracted, duplicate, published_version, doi_suggested), or none.
+    required: false
+    default: not_found,mismatch
+  sources:
+    description: >-
+      Comma-separated sources to consult (crossref, datacite, doiorg, openalex,
+      semanticscholar, arxiv, openlibrary, dblp). Empty means all of them.
+    required: false
+    default: ""
+  email:
+    description: >-
+      Contact address sent to Crossref, which unlocks its faster pool. Optional; pass it from
+      a secret or a variable to keep it out of the workflow file.
+    required: false
+    default: ""
+  cache:
+    description: >-
+      Keep CiteVet's response cache (~/.cache/citevet) between runs with the Actions cache:
+      true or false.
+    required: false
+    default: "true"
+  args:
+    description: >-
+      Extra arguments for citevet check, separated by spaces (values cannot contain spaces),
+      for example "--concurrency 2 --only-problems".
+    required: false
+    default: ""
+
+outputs:
+  problems:
+    description: Number of entries that matched fail-on, over all files checked.
+    value: ${{ steps.check.outputs.problems }}
+  checked:
+    description: Number of references checked, over all files.
+    value: ${{ steps.check.outputs.checked }}
+
+runs:
+  using: composite
+  steps:
+    # setup-uv publishes immutable version tags only (no @v10). The uv cache and the problem
+    # matchers are left off: both would be keyed on, or apply to, the calling workflow.
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v10.4.2
+      with:
+        enable-cache: "false"
+        add-problem-matchers: "false"
+
+    # CiteVet comes from this action's own checkout, so its version matches the action's ref,
+    # with the dependency versions pinned by the lock file next to it. Runners that keep tools
+    # between jobs rebuild it, in case the checkout under the same path has changed.
+    - name: Install CiteVet
+      shell: bash
+      run: |
+        set -euo pipefail
+        constraints="${RUNNER_TEMP:-/tmp}/citevet-constraints.txt"
+        install=(uv tool install --python 3.12 --reinstall-package citevet)
+        if uv export --project "${GITHUB_ACTION_PATH}" --frozen --no-dev --no-emit-project \
+          --no-hashes --quiet --output-file "${constraints}"; then
+          install+=(--constraints "${constraints}")
+        else
+          echo "::warning title=CiteVet::Could not read the action's lock file; installing the newest compatible dependencies instead."
+        fi
+        "${install[@]}" "${GITHUB_ACTION_PATH}"
+
+    - name: Restore the response cache
+      id: restore
+      if: inputs.cache == 'true'
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/citevet
+        key: citevet-${{ runner.os }}-${{ hashFiles('**/*.bib') }}
+        restore-keys: citevet-${{ runner.os }}-
+
+    - name: Check references
+      id: check
+      shell: bash
+      env:
+        INPUT_FILES: ${{ inputs.files }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SOURCES: ${{ inputs.sources }}
+        INPUT_EMAIL: ${{ inputs.email }}
+        INPUT_ARGS: ${{ inputs.args }}
+      run: |
+        set -euo pipefail
+        shopt -s globstar nullglob
+
+        # Inputs arrive as environment variables and are only ever split on whitespace and
+        # matched as file patterns, never run as code.
+        read -r -d '' -a patterns <<<"${INPUT_FILES}" || true
+        read -r -d '' -a extra <<<"${INPUT_ARGS}" || true
+
+        files=()
+        declare -A seen=()
+        for pattern in "${patterns[@]}"; do
+          # Unquoted on purpose, so that the shell expands the pattern. A name without
+          # wildcards stays as written: a missing file is then reported by citevet.
+          # shellcheck disable=SC2206
+          matches=(${pattern})
+          for file in "${matches[@]}"; do
+            case "/${file}/" in
+              */node_modules/* | */.git/*) continue ;;
+            esac
+            if [[ -d "${file}" || -n "${seen[${file}]:-}" ]]; then
+              continue
+            fi
+            seen["${file}"]=1
+            files+=("${file}")
+          done
+        done
+
+        if (( ${#files[@]} == 0 )); then
+          echo "::warning title=CiteVet::No files match the files input, so nothing was checked."
+          printf 'Patterns: %s\n' "${patterns[*]}"
+          printf 'checked=0\nproblems=0\n' >>"${GITHUB_OUTPUT}"
+          exit 0
+        fi
+
+        options=("${extra[@]}" --format github --fail-on "${INPUT_FAIL_ON}")
+        if [[ -n "${INPUT_SOURCES}" ]]; then
+          options+=(--sources "${INPUT_SOURCES}")
+        fi
+        if [[ -n "${INPUT_EMAIL}" ]]; then
+          options+=(--email "${INPUT_EMAIL}")
+        fi
+
+        bin="$(uv tool dir --bin)"
+        if command -v cygpath >/dev/null 2>&1; then
+          bin="$(cygpath --unix "${bin}")"
+        fi
+        export PATH="${bin}:${PATH}"
+
+        work="$(mktemp -d)"
+        trap 'rm -rf "${work}"' EXIT
+        # Standard error is shown between stop-commands markers: its messages can quote the
+        # files being checked, and a line in them must not act as a workflow command.
+        token="citevet-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+
+        # The last value citevet gave an output, or 0 when it stopped before giving one.
+        value() {
+          local found
+          found="$(sed -n "s/^$1=\([0-9][0-9]*\)\$/\1/p" "${work}/output" | tail -n 1)"
+          echo "${found:-0}"
+        }
+
+        status=0
+        checked=0
+        problems=0
+        for file in "${files[@]}"; do
+          printf 'Checking %q\n' "${file}"
+          : >"${work}/output"
+          code=0
+          GITHUB_OUTPUT="${work}/output" citevet check "${options[@]}" -- "${file}" \
+            2>"${work}/errors" || code=$?
+          if [[ -s "${work}/errors" ]]; then
+            echo "::stop-commands::${token}"
+            cat "${work}/errors"
+            [[ -z "$(tail -c 1 "${work}/errors")" ]] || echo
+            echo "::${token}::"
+          fi
+          checked=$(( checked + $(value checked) ))
+          problems=$(( problems + $(value problems) ))
+          if (( code > status )); then
+            status=${code}
+          fi
+        done
+
+        printf 'checked=%s\nproblems=%s\n' "${checked}" "${problems}" >>"${GITHUB_OUTPUT}"
+        noun="files"
+        if (( ${#files[@]} == 1 )); then
+          noun="file"
+        fi
+        echo "CiteVet checked ${checked} references in ${#files[@]} ${noun}; ${problems} matched fail-on."
+        exit "${status}"
+
+    # Saved even when the check fails, which is when it is run again.
+    - name: Save the response cache
+      if: >-
+        inputs.cache == 'true' && !cancelled() && steps.check.outcome != 'skipped'
+        && steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/citevet
+        key: ${{ steps.restore.outputs.cache-primary-key }}
