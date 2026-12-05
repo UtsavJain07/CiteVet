@@ -4,8 +4,9 @@
 and ``refs.md`` work the same way, and ``-`` reads BibTeX or a pasted list from standard input.
 ``--llm`` lets a language model on Groq parse the references the rules cannot read and search
 again for those not found. ``citevet cache`` inspects or clears the HTTP cache. Results go to
-standard output (or ``--output``), while the progress bar, log messages, notes and errors go to
-standard error, so the report can be piped or redirected.
+standard output (or ``--output``) as a table, JSON, Markdown or a self-contained HTML page,
+while the progress bar, log messages, notes and errors go to standard error, so the report can
+be piped or redirected.
 
 Exit status: 0 when no entry matches ``--fail-on``, 1 when some do, 2 when the check could not
 run (bad options, unreadable input, no scholarly source reachable, or an internal error).
@@ -47,6 +48,7 @@ from citevet.errors import CiteVetError
 from citevet.models import CheckResult, Flag, Report, Verdict
 from citevet.net.cache import NotACacheError, SqliteCache, read_info
 from citevet.report import table
+from citevet.report.html import to_html
 from citevet.report.json import to_json
 from citevet.report.labels import llm_note, needs_attention, plural, printable
 from citevet.report.markdown import to_markdown
@@ -80,12 +82,15 @@ class OutputFormat(StrEnum):
     TABLE = "table"
     JSON = "json"
     MARKDOWN = "markdown"
+    HTML = "html"
 
 
 _SUFFIX_FORMATS = {
     ".json": OutputFormat.JSON,
     ".md": OutputFormat.MARKDOWN,
     ".markdown": OutputFormat.MARKDOWN,
+    ".html": OutputFormat.HTML,
+    ".htm": OutputFormat.HTML,
 }
 
 
@@ -198,7 +203,8 @@ def _normalise_choice(value: str) -> str:
 
 
 def _format_for(output: Path | None) -> OutputFormat:
-    """The format a file name asks for: ``.json`` and ``.md`` files get JSON and Markdown."""
+    """The format a file name asks for: ``.json``, ``.md`` and ``.html`` files get JSON,
+    Markdown and HTML."""
     if output is None:
         return OutputFormat.TABLE
     return _SUFFIX_FORMATS.get(output.suffix.lower(), OutputFormat.TABLE)
@@ -338,8 +344,8 @@ def check(
             case_sensitive=False,
             metavar="FORMAT",
             help=(
-                "table, json or markdown. Default: table, or what the --output file name "
-                "ends with (.json, .md)."
+                "table, json, markdown or html. Default: table, or what the --output file "
+                "name ends with (.json, .md, .html)."
             ),
             show_default=False,
         ),
@@ -674,6 +680,8 @@ def _emit(
             kept = [result for result in report.results if needs_attention(result)]
             report = report.model_copy(update={"results": kept})
         text = to_json(report) + "\n"
+    elif report_format is OutputFormat.HTML:
+        text = to_html(report, show_verified=not only_problems)
     else:
         text = to_markdown(report, show_verified=not only_problems)
     if output is None:
