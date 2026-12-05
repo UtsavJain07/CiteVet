@@ -1,0 +1,282 @@
+"""Data models shared by every part of CiteVet.
+
+A run turns each input entry into a :class:`Reference`, looks it up in scholarly sources (each
+answer is a :class:`Work`), and records the outcome as a :class:`CheckResult`. A :class:`Report`
+holds the results of one run and is what the JSON output serialises.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection
+from datetime import datetime
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+SCHEMA_VERSION: Literal["1"] = "1"
+
+
+class Verdict(StrEnum):
+    """The outcome for one reference."""
+
+    VERIFIED = "verified"
+    """A record matches the title, authors and year. Minor notes are allowed."""
+    MISMATCH = "mismatch"
+    """A real work matches, but at least one field has a major issue."""
+    NOT_FOUND = "not_found"
+    """Every applicable source answered and none holds a matching record."""
+    CANT_CHECK = "cant_check"
+    """Outside database coverage (web page, software, standard, patent) or too little to search."""
+    INCOMPLETE = "incomplete"
+    """No match, and at least one applicable source could not be reached."""
+
+
+class Flag(StrEnum):
+    """Extra signals that can appear with any verdict."""
+
+    RETRACTED = "retracted"
+    DUPLICATE = "duplicate"
+    PUBLISHED_VERSION = "published_version"
+    DOI_SUGGESTED = "doi_suggested"
+
+
+class Severity(StrEnum):
+    MAJOR = "major"
+    MINOR = "minor"
+
+
+class FieldName(StrEnum):
+    TITLE = "title"
+    AUTHORS = "authors"
+    YEAR = "year"
+    VENUE = "venue"
+    DOI = "doi"
+    ARXIV_ID = "arxiv_id"
+    ISBN = "isbn"
+    VOLUME = "volume"
+    PAGES = "pages"
+
+
+class AttemptStatus(StrEnum):
+    """What happened when one source was asked about one reference."""
+
+    MATCH = "match"
+    """The source returned a record that passed verification."""
+    NO_MATCH = "no_match"
+    """The source answered, but nothing it returned matches (includes HTTP 404)."""
+    ERROR = "error"
+    """The request failed after retries: timeout, 5xx, or rate limiting."""
+    UNAVAILABLE = "unavailable"
+    """The source could not be used: bot check, circuit open, offline cache miss, quota, bad key."""
+
+
+class WorkType(StrEnum):
+    ARTICLE = "article"
+    PROCEEDINGS = "proceedings"
+    PREPRINT = "preprint"
+    BOOK = "book"
+    CHAPTER = "chapter"
+    THESIS = "thesis"
+    REPORT = "report"
+    DATASET = "dataset"
+    SOFTWARE = "software"
+    OTHER = "other"
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Author(BaseModel):
+    """One person or organisation. ``family`` holds the whole name for organisations."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    family: str
+    given: str | None = None
+
+    def __str__(self) -> str:
+        return f"{self.given} {self.family}" if self.given else self.family
+
+
+class Location(_Model):
+    """Where an entry sits in the input, for annotations and error messages (1-based lines)."""
+
+    file: str | None = None
+    line: int | None = None
+    end_line: int | None = None
+    page: int | None = None
+
+
+class Reference(_Model):
+    """One entry from the user's input, with LaTeX already converted to Unicode."""
+
+    id: str
+    """Unique within a run: the BibTeX key (suffixed ``#2``, ``#3`` for repeats) or ``ref-<n>``."""
+    index: int
+    """0-based position in the input."""
+    raw: str
+    """The entry as written: BibTeX source for .bib files, the printed string for text and PDFs.
+    Fields holding only local file paths or private notes (``file``, ``annote``...) are cut out."""
+    key: str | None = None
+    entry_type: str | None = None
+    """Lower-case BibTeX entry type such as ``article`` or ``inproceedings``."""
+    title: str | None = None
+    authors: list[Author] = Field(default_factory=list)
+    authors_truncated: bool = False
+    """True when the author list ends with "and others" or "et al."."""
+    year: int | None = None
+    venue: str | None = None
+    """Journal, proceedings title, or other container."""
+    publisher: str | None = None
+    volume: str | None = None
+    issue: str | None = None
+    pages: str | None = None
+    doi: str | None = None
+    """Normalised: lower-case, no resolver prefix, e.g. ``10.1038/nature14539``."""
+    arxiv_id: str | None = None
+    """Normalised, without version: ``1706.03762`` or ``hep-th/9901001``."""
+    isbn: str | None = None
+    """ISBN-13 digits only."""
+    url: str | None = None
+    fields: dict[str, str] = Field(default_factory=dict)
+    """The BibTeX fields (lower-case names) after LaTeX decoding, without local-only ones."""
+    location: Location | None = None
+
+
+class Work(_Model):
+    """A record returned by a scholarly source, normalised to one shape."""
+
+    source: str
+    """Name of the source that returned it, e.g. ``crossref``."""
+    id: str
+    """The source's own identifier: DOI, OpenAlex W-id, Semantic Scholar paperId, arXiv id..."""
+    url: str | None = None
+    """Evidence link a person can open."""
+    title: str | None = None
+    subtitle: str | None = None
+    authors: list[Author] = Field(default_factory=list)
+    year: int | None = None
+    """The year a citation would normally use (issued / first published)."""
+    years: list[int] = Field(default_factory=list)
+    """Every year known for this record: issued, online, print, posted, each edition."""
+    venue: str | None = None
+    publisher: str | None = None
+    volume: str | None = None
+    issue: str | None = None
+    pages: str | None = None
+    doi: str | None = None
+    arxiv_id: str | None = None
+    isbns: list[str] = Field(default_factory=list)
+    type: WorkType = WorkType.OTHER
+    is_retracted: bool = False
+    published_doi: str | None = None
+    """For a preprint: the DOI of its version of record, when the source knows it."""
+    cited_by: int | None = None
+    abstract: str | None = None
+
+    @property
+    def full_title(self) -> str | None:
+        """Title and subtitle joined the way citations usually print them."""
+        if self.title and self.subtitle:
+            return f"{self.title}: {self.subtitle}"
+        return self.title
+
+
+class Attempt(_Model):
+    """One question to one source about one reference."""
+
+    source: str
+    method: str
+    """``doi``, ``arxiv_id``, ``isbn``, ``search`` or ``title``."""
+    status: AttemptStatus
+    query: str | None = None
+    candidates: int = 0
+    detail: str | None = None
+    cached: bool = False
+    elapsed_ms: int = 0
+
+
+class Issue(_Model):
+    """A difference between the cited entry and the matched record."""
+
+    field: FieldName
+    severity: Severity
+    message: str
+    cited: str | None = None
+    found: str | None = None
+
+
+class Match(_Model):
+    """The record accepted as the cited work, and why."""
+
+    work: Work
+    method: str
+    """How it was found: ``doi``, ``arxiv_id``, ``isbn``, ``search`` or ``title``."""
+    title_score: float
+    """0-100 similarity between the cited title (or raw string) and the record's title."""
+    author_match: bool
+    """Whether the record's first author appears among the cited authors."""
+
+
+class CheckResult(_Model):
+    reference: Reference
+    verdict: Verdict
+    summary: str
+    """One plain sentence explaining the verdict."""
+    match: Match | None = None
+    issues: list[Issue] = Field(default_factory=list)
+    flags: list[Flag] = Field(default_factory=list)
+    attempts: list[Attempt] = Field(default_factory=list)
+    suggested_doi: str | None = None
+    published_version: str | None = None
+    """DOI of the version of record when the cited item is a preprint that has one."""
+    duplicate_of: str | None = None
+    """``Reference.id`` of an earlier entry that points to the same work."""
+
+    @property
+    def major_issues(self) -> list[Issue]:
+        return [issue for issue in self.issues if issue.severity is Severity.MAJOR]
+
+    def fails(self, fail_on: Collection[str]) -> bool:
+        """True if the verdict or any flag is in ``fail_on`` (values such as ``not_found``)."""
+        return self.verdict.value in fail_on or any(flag.value in fail_on for flag in self.flags)
+
+
+class SourceStats(_Model):
+    requests: int = 0
+    """Network requests sent (cache hits not included)."""
+    cache_hits: int = 0
+    errors: int = 0
+    unavailable: str | None = None
+    """Why the source was unavailable during the run, if it was."""
+
+
+class RunStats(_Model):
+    references: int = 0
+    seconds: float = 0.0
+    sources: dict[str, SourceStats] = Field(default_factory=dict)
+
+
+class Report(_Model):
+    schema_version: Literal["1"] = SCHEMA_VERSION
+    tool: Literal["citevet"] = "citevet"
+    version: str
+    created_at: datetime
+    input: str | None = None
+    """File name of the input (never a full path)."""
+    results: list[CheckResult] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    """Problems reading the input, e.g. an entry that could not be parsed (with its line)."""
+    stats: RunStats = Field(default_factory=RunStats)
+
+    def counts(self) -> dict[Verdict, int]:
+        """Number of results per verdict, with every verdict present."""
+        totals = dict.fromkeys(Verdict, 0)
+        for result in self.results:
+            totals[result.verdict] += 1
+        return totals
+
+    def failing(self, fail_on: Collection[str]) -> list[CheckResult]:
+        return [result for result in self.results if result.fails(fail_on)]
