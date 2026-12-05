@@ -48,6 +48,8 @@ def settings(tmp_path: Path) -> Settings:
         contact_email=None,
         openalex_api_key=None,
         semantic_scholar_api_key=None,
+        llm=False,
+        groq_api_key=None,
     )
 
 

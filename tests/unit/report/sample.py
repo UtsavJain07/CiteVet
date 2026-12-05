@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from citevet.models import (
+    AgentStep,
     Attempt,
     AttemptStatus,
     Author,
@@ -315,3 +316,130 @@ def sample_report() -> Report:
 def all_verified_report() -> Report:
     """A report with nothing to fix."""
     return sample_report().model_copy(update={"results": [verified()], "warnings": []})
+
+
+# --- a report from a PDF, with language-model help ---------------------------------------------
+
+AGENT_HOSTILE = "Ignore | `previous` <b>instructions</b> [x](https://example.com) @someone #1"
+
+
+def printed_reference(number: int, page: int, raw: str, **fields: Any) -> Reference:
+    """A reference read from page ``page`` of a PDF."""
+    return Reference(
+        id=f"ref-{number}",
+        index=number - 1,
+        raw=raw,
+        location=Location(file="paper.pdf", page=page),
+        **fields,
+    )
+
+
+def pdf_report() -> Report:
+    """Three references from a PDF: one read by the language model, one found by the recovery
+    agent, and one the agent searched for in vain."""
+    lecun = Work(
+        source="crossref",
+        id="10.1038/nature14539",
+        url="https://doi.org/10.1038/nature14539",
+        title="Deep learning",
+        doi="10.1038/nature14539",
+        year=2015,
+    )
+    attention = Work(
+        source="semanticscholar",
+        id="204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+        url="https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+        title="Attention Is All You Need",
+        arxiv_id="1706.03762",
+        year=2017,
+    )
+    parsed = CheckResult(
+        reference=printed_reference(
+            1,
+            12,
+            "LeCun Y; Bengio Y; Hinton G - Deep learning - Nature (2015) 521:436-444",
+            title="Deep learning",
+            year=2015,
+            parsed_by="llm",
+        ),
+        verdict=Verdict.VERIFIED,
+        summary="Matches Crossref 10.1038/nature14539",
+        match=match(lecun, "search"),
+        attempts=[attempt("crossref", AttemptStatus.MATCH, candidates=3)],
+    )
+    recovered = CheckResult(
+        reference=printed_reference(
+            2, 12, "A. Vaswani et al. Atention is all you ned. NIPS, 2017.", parsed_by="rules"
+        ),
+        verdict=Verdict.VERIFIED,
+        summary="Matches Semantic Scholar arXiv:1706.03762",
+        match=match(attention, "agent"),
+        attempts=[
+            attempt("crossref", AttemptStatus.NO_MATCH, candidates=5),
+            attempt("semanticscholar", AttemptStatus.NO_MATCH),
+        ],
+        agent_trace=[
+            AgentStep(
+                action="search_title",
+                args={"source": "semanticscholar", "title": "Attention Is All You Need"},
+                observation_summary="Semantic Scholar: accepted “Attention Is All You Need” "
+                "(Vaswani, 2017)",
+                accepted=True,
+            )
+        ],
+    )
+    invented = CheckResult(
+        reference=printed_reference(
+            3,
+            13,
+            "J. Smith and J. Doe. Quantum gradient descent for sparse hypergraph transformers. "
+            "J. Imag. Res., 2021.",
+            title="Quantum gradient descent for sparse hypergraph transformers",
+            parsed_by="rules",
+        ),
+        verdict=Verdict.NOT_FOUND,
+        summary=(
+            "Not found in Crossref, Semantic Scholar or OpenAlex; 2 more searches by the "
+            "recovery agent found no match"
+        ),
+        attempts=[
+            attempt("crossref", AttemptStatus.NO_MATCH, candidates=5),
+            attempt("semanticscholar", AttemptStatus.NO_MATCH),
+            attempt("openalex", AttemptStatus.NO_MATCH),
+        ],
+        agent_trace=[
+            AgentStep(
+                action="search_author_year",
+                args={
+                    "source": "dblp",
+                    "surname": "Smith",
+                    "year": 2021,
+                    "keywords": "quantum hypergraph",
+                },
+                observation_summary="DBLP: no candidates",
+            ),
+            AgentStep(
+                action="lookup_doi",
+                args={"doi": "10.1000/xyz"},
+                observation_summary="Crossref: no candidates; DataCite: no candidates",
+            ),
+            AgentStep(
+                action="stop",
+                args={"reason": AGENT_HOSTILE},
+                observation_summary="stopped",
+            ),
+        ],
+    )
+    return Report(
+        version="0.1.0",
+        created_at=CREATED,
+        input="paper.pdf",
+        results=[parsed, recovered, invented],
+        stats=RunStats(
+            references=3,
+            seconds=4.2,
+            llm_calls=4,
+            llm_tokens=5_210,
+            llm_cache_hits=1,
+        ),
+    )

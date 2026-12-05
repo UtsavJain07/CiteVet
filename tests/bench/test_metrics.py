@@ -26,7 +26,7 @@ from bench.metrics import (
     wilson,
     write_metrics,
 )
-from bench.run import ResultLine, ResultsFile, RunMeta, RunTotals, Session
+from bench.run import LLMUsage, ResultLine, ResultsFile, RunMeta, RunTotals, Session
 from citevet.models import FieldName, SourceStats, Verdict
 
 SAMPLE = Path(__file__).parent.parent / "fixtures" / "bench" / "sample_data"
@@ -43,7 +43,11 @@ def line(
     split: str = "test",
     config: str = "full",
     seconds: float = 1.0,
+    parsed_by: str | None = None,
+    agent_steps: int = 0,
+    method: str | None = None,
 ) -> ResultLine:
+    matched = None if method is None else {"source": "crossref", "id": "x", "method": method}
     return ResultLine.model_validate(
         {
             "id": item_id,
@@ -55,6 +59,9 @@ def line(
             "verdict": verdict,
             "major": list(major),
             "seconds": seconds,
+            "parsed_by": parsed_by,
+            "agent_steps": agent_steps,
+            "matched": matched,
         }
     )
 
@@ -146,6 +153,22 @@ def test_group_metrics_count_detection_false_alarms_and_coverage() -> None:
     assert rate_of(group.confusion.precision) == (2, 3)
     assert group.seconds_mean == pytest.approx(1.5)
     assert group.seconds_median == 1.0
+
+
+def test_group_metrics_count_what_read_each_reference_and_what_the_agent_found() -> None:
+    records = [
+        line("a", parsed_by="rules"),
+        line("b", parsed_by="rules", agent_steps=2, method="agent"),
+        line("c", Verdict.NOT_FOUND, parsed_by="llm", agent_steps=3),
+        line("d", Verdict.NOT_FOUND),
+        line("e", method="doi"),
+    ]
+
+    group = group_metrics(records)
+
+    assert group.parsed == {"rules": 2, "llm": 1, "none": 2}
+    assert (group.agent_used, group.agent_matches) == (2, 1)
+    assert group_metrics([line("x")]).parsed == {"none": 1}
 
 
 def test_one_label_only_has_no_confusion_matrix() -> None:
@@ -260,6 +283,31 @@ def test_cost_per_check_sums_every_session_of_a_run() -> None:
     assert cost_metrics(None) == {}
 
 
+def test_cost_per_check_counts_language_model_requests_calls_and_tokens() -> None:
+    first = session(1, 20, 40.0, crossref=SourceStats(requests=20))
+    first.llm = LLMUsage(requests=10, cache_hits=2, prompt_tokens=8_000, completion_tokens=2_000)
+    second = session(2, 20, 20.0, crossref=SourceStats(cache_hits=20))
+    second.llm = LLMUsage(requests=4, cache_hits=4, prompt_tokens=3_000, completion_tokens=1_000)
+    agent = RunTotals(dataset="citeresolve", config="agent")
+    agent.record(first)
+    agent.record(second)
+    plain = RunTotals(dataset="citeresolve", config="full")
+    plain.record(session(3, 40, 10.0, crossref=SourceStats(requests=40)))
+    meta = RunMeta(version="9.9.9", runs={"citeresolve__agent": agent, "citeresolve__full": plain})
+
+    costs = cost_metrics(meta)["citeresolve"]
+
+    assert list(costs) == ["full", "agent"]
+    assert agent.llm is not None
+    assert (agent.llm.requests, agent.llm.cache_hits, agent.llm.tokens) == (14, 6, 14_000)
+    cost = costs["agent"]
+    assert (cost.llm_requests, cost.llm_tokens) == (14, 14_000)
+    assert (cost.llm_requests_per_check, cost.llm_calls_per_check) == (0.35, 0.5)
+    assert cost.llm_tokens_per_check == 350.0
+    assert costs["full"].llm_calls_per_check is None
+    assert costs["full"].llm_requests is None
+
+
 @pytest.mark.parametrize(
     ("output", "flagged"),
     [
@@ -306,6 +354,8 @@ def test_the_comparison_puts_each_tool_and_each_citevet_config_on_the_same_refer
         line("badalova_mayr:P1:003", Verdict.VERIFIED, dataset="badalova_mayr"),
         line("badalova_mayr:P1:004", Verdict.INCOMPLETE, dataset="badalova_mayr"),
         line("badalova_mayr:P1:001", Verdict.CANT_CHECK, dataset="badalova_mayr", config="ids"),
+        line("badalova_mayr:P1:001", Verdict.NOT_FOUND, dataset="badalova_mayr", config="agent"),
+        line("badalova_mayr:P1:001", Verdict.VERIFIED, dataset="badalova_mayr", config="raw"),
     ]
 
     comparison = compare_tools(records, comparison_items())
@@ -313,7 +363,16 @@ def test_the_comparison_puts_each_tool_and_each_citevet_config_on_the_same_refer
     assert comparison is not None
     assert (comparison.n, comparison.problems) == (4, 2)
     rows = {row.tool: row for row in comparison.rows}
-    assert list(rows) == ["alpha", "beta", "CiteVet (full)", "CiteVet (ids)"]
+    assert list(rows) == [
+        "alpha",
+        "beta",
+        "CiteVet (raw)",
+        "CiteVet (full)",
+        "CiteVet (agent)",
+        "CiteVet (ids)",
+    ]
+    assert rows["CiteVet (raw)"].confusion.fn == 1
+    assert rows["CiteVet (agent)"].confusion.tp == 1
     alpha = rows["alpha"].confusion
     assert (alpha.tp, alpha.fn, alpha.fp, alpha.tn) == (1, 1, 1, 1)
     assert (rows["beta"].answered, rows["beta"].missing) == (3, 1)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from citevet.extract.rules import first_page
 from citevet.match.authors import is_truncation_marker
 from citevet.match.rank import cites_preprint
 from citevet.models import Reference
@@ -26,7 +27,9 @@ def build_query(ref: Reference) -> SearchQuery | None:
     For a BibTeX entry, ``raw`` is a bibliographic string built from its fields (family names,
     title, venue, year), the form Crossref's ``query.bibliographic`` matcher expects. For a
     reference taken from text it is the reference as printed. A reference without a title needs
-    at least :data:`MIN_LETTERS` letters in that string.
+    at least :data:`MIN_LETTERS` letters in that string, unless its authors, volume and page
+    locate it (``A. K. Geim, Science 324, 1530 (2009).``). The volume and the first page (or
+    article number) go along for the sources that can look a work up by them.
     """
     families = tuple(
         collapse_ws(author.family)
@@ -35,15 +38,20 @@ def build_query(ref: Reference) -> SearchQuery | None:
     )
     title = collapse_ws(ref.title) if ref.title else None
     raw = _bibliographic(ref, families, title) if ref.entry_type else collapse_ws(ref.raw)
-    if not title and sum(char.isalpha() for char in raw) < MIN_LETTERS:
+    located = bool(ref.authors and ref.volume and ref.pages)
+    if not title and not located and sum(char.isalpha() for char in raw) < MIN_LETTERS:
         return None
     venue = collapse_ws(ref.venue) if ref.venue else None
+    volume = collapse_ws(ref.volume) if ref.volume else None
+    page = first_page(ref.pages) if ref.pages else None
     return SearchQuery(
         raw=raw or title or "",
         title=title or None,
         authors=families,
         year=ref.year,
         venue=venue or None,
+        volume=volume or None,
+        first_page=page or None,
     )
 
 

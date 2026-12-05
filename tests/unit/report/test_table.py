@@ -13,7 +13,7 @@ from unit.report.sample import (
     sample_report,
 )
 
-from citevet.models import CheckResult, Reference, Report, Verdict
+from citevet.models import CheckResult, Match, Reference, Report, Verdict, Work
 from citevet.report.table import TABLE_MIN_WIDTH, render
 
 
@@ -223,3 +223,28 @@ def test_control_characters_from_the_data_never_reach_the_terminal(width: int) -
     assert "\x1b" not in output
     assert "\x9b" not in output
     assert "Not found]0;retitled[2J" in output
+
+
+@pytest.mark.parametrize("width", [80, TABLE_MIN_WIDTH + 20])
+def test_only_web_links_become_terminal_links(width: int) -> None:
+    def linked(key: str, url: str) -> CheckResult:
+        work = Work(source="crossref", id=key, url=url, title="A title", year=2020)
+        return CheckResult(
+            reference=reference(key, 1, "A title"),
+            verdict=Verdict.VERIFIED,
+            summary="Matches Crossref",
+            match=Match(work=work, method="search", title_score=100.0, author_match=True),
+        )
+
+    web = "https://doi.org/10.1000/abc"
+    others = ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,hi"]
+    results = [linked("web", web), *(linked(f"other{i}", url) for i, url in enumerate(others))]
+    report = all_verified_report().model_copy(update={"results": results})
+    buffer = io.StringIO()
+    console = Console(file=buffer, width=width, force_terminal=True, color_system="standard")
+    render(report, console)
+    output = buffer.getvalue()
+    targets = re.findall(r"\x1b\]8;[^;]*;([^\x1b]*)\x1b\\", output)
+    assert set(targets) - {""} == {web}
+    for url in others:
+        assert url in output

@@ -1,19 +1,22 @@
 """The terminal report: a totals heading, then every entry with the problems first.
 
-On consoles at least 100 columns wide the entries form a table (entry and line, verdict,
-title, details); narrower consoles, including output piped at the default 80 columns, get the
-same content as a list with one heading line per entry, which keeps long links and summaries
-readable instead of squeezing them into thin columns.
+On consoles at least 100 columns wide the entries form a table (entry and where it is in the
+input, verdict, title, details); narrower consoles, including output piped at the default 80
+columns, get the same content as a list with one heading line per entry, which keeps long links
+and summaries readable instead of squeezing them into thin columns.
 
 Entries that need attention carry the full story (summary, major issues, flags, evidence
-link) and are followed by a blank line; verified entries are kept to a few lines. Text from the
-input and from records is shown exactly as written: it never goes through rich markup, and
-control characters are dropped so it cannot drive the terminal.
+link) and are followed by a blank line; verified entries are kept to a few lines. A result a
+language model helped with says so. Text from the input and from records is shown exactly as
+written: it never goes through rich markup, and control characters are dropped so it cannot
+drive the terminal. Evidence links become clickable terminal links only for http(s) URLs; any
+other scheme a record carries is shown as plain text.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from urllib.parse import urlsplit
 
 from rich import box
 from rich.console import Console, Group, OverflowMethod
@@ -24,6 +27,7 @@ from rich.text import Text
 from citevet.models import CheckResult, Report, Severity
 from citevet.report.labels import (
     VERDICT_LABELS,
+    agent_step_text,
     attempt_text,
     duration_text,
     evidence_url,
@@ -31,7 +35,9 @@ from citevet.report.labels import (
     flag_labels,
     issue_text,
     issues_in_order,
-    line_number,
+    llm_assistance,
+    llm_note,
+    location_text,
     needs_attention,
     new_information,
     ordered,
@@ -57,7 +63,8 @@ def render(
     """Print ``report`` to ``console``.
 
     ``show_verified=False`` leaves out verified entries that need no attention (retracted and
-    duplicate entries are always shown). ``verbose`` adds minor notes and every source request.
+    duplicate entries are always shown). ``verbose`` adds minor notes, every source request,
+    the recovery agent's steps and the run's use of each source and of the language model.
     """
     _print(console, _wrap(_heading(report), console))
     results = [
@@ -78,6 +85,11 @@ def render(
     notes.extend(_warning(warning) for warning in report.warnings)
     if verbose and report.stats.sources:
         notes.append(_source_stats(report))
+    stats = report.stats
+    if verbose and (stats.llm_calls or stats.llm_cache_hits or stats.llm_unavailable):
+        note = Text("Language model: ", style="bold")
+        note.append(printable(llm_note(stats)))
+        notes.append(note)
     for note in notes:
         _print(console, _wrap(note, console))
 
@@ -137,9 +149,9 @@ def _table(results: Sequence[CheckResult], *, verbose: bool) -> Table:
     for position, result in enumerate(results):
         attention = needs_attention(result)
         entry = _text(result.reference.id, "bold")
-        line = line_number(result.reference)
-        if line is not None:
-            entry.append(f"\nline {line}", style="dim")
+        where = location_text(result.reference)
+        if where is not None:
+            entry.append(f"\n{where}", style="dim")
         # Problem rows are tall, so a blank line follows each one; verified rows stay packed.
         # The details are a group so that each line keeps its own wrapping.
         table.add_row(
@@ -153,13 +165,13 @@ def _table(results: Sequence[CheckResult], *, verbose: bool) -> Table:
 
 
 def _listing(result: CheckResult, console: Console, *, verbose: bool) -> list[Text]:
-    """One entry as a heading line (verdict, key, line, title) over indented details."""
+    """One entry as a heading line (verdict, key, line or page, title) over indented details."""
     heading = _verdict(result)
     heading.append("  ")
     heading.append(printable(result.reference.id), style="bold")
-    line = line_number(result.reference)
-    if line is not None:
-        heading.append(f"  line {line}", style="dim")
+    where = location_text(result.reference)
+    if where is not None:
+        heading.append(f"  {where}", style="dim")
     title = title_text(result.reference, _TITLE_LIMIT)
     if title:
         heading.append(f"  {printable(title)}", style="italic")
@@ -189,7 +201,8 @@ def _title(result: CheckResult, *, compact: bool) -> Text:
 
 
 def _details(result: CheckResult, *, verbose: bool) -> list[Text]:
-    """Summary, issues, flags, evidence link and (verbose) source requests, one per line."""
+    """Summary, issues, flags, language-model help, evidence link and (verbose) source
+    requests and recovery steps, one per line."""
     lines: list[Text] = []
     if result.summary:
         lines.append(_text(result.summary))
@@ -201,15 +214,32 @@ def _details(result: CheckResult, *, verbose: bool) -> list[Text]:
         elif not major and verbose:
             lines.append(_text(f"· {issue_text(issue)}", "dim"))
     lines.extend(_text(str(flag), flag.style) for flag in flag_labels(result))
+    assistance = llm_assistance(result)
+    if assistance:
+        lines.append(_text(assistance, "cyan"))
     url = evidence_url(result)
     if url:
         # Folded rather than cut: a shortened link is no use to anyone. The style is built
         # directly because a style string would have to parse whatever the URL contains.
-        link = Style(color="blue", link=printable(url))
-        lines.append(_text(url, link, overflow="fold"))
+        lines.append(_text(url, Style(color="blue", link=_link_target(url)), overflow="fold"))
     if verbose:
         lines.extend(_text(f"↳ {attempt_text(attempt)}", "dim") for attempt in result.attempts)
+        lines.extend(
+            _text(f"↳ {agent_step_text(step, number)}", "dim")
+            for number, step in enumerate(result.agent_trace, start=1)
+        )
     return lines
+
+
+def _link_target(url: str) -> str | None:
+    """``url`` as the target of a terminal link when it is an http(s) URL, else ``None``: a
+    record's ``javascript:`` or ``file:`` link must not become something to click."""
+    target = printable(url).strip()
+    try:
+        scheme = urlsplit(target).scheme.lower()
+    except ValueError:
+        return None
+    return target if scheme in ("http", "https") else None
 
 
 def _warning(message: str) -> Text:

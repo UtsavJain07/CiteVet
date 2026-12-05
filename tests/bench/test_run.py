@@ -11,11 +11,14 @@ from typing import Any
 
 import pytest
 from fakes import FakeFetcher
+from unit.llm.groq_fake import TEST_KEY, FakeGroq, llm_settings, make_client, ok
 
 import bench.run as bench_run
 from bench.common import Item, read_items, sha256_file, write_items
 from bench.run import (
+    CONFIGS,
     BenchError,
+    Config,
     ResultLine,
     ResultsFile,
     RunOptions,
@@ -30,7 +33,9 @@ from bench.run import (
     to_reference,
 )
 from citevet.config import ALL_SOURCES, Settings
+from citevet.llm.client import DEFAULT_MODEL, GroqClient
 from citevet.models import (
+    AgentStep,
     Attempt,
     AttemptStatus,
     Author,
@@ -97,12 +102,22 @@ class FakeCheck:
     default: Verdict = Verdict.VERIFIED
     chunks: list[list[str]] = field(default_factory=list)
     seen_settings: list[Settings] = field(default_factory=list)
+    seen_configs: list[Config] = field(default_factory=list)
+    seen_models: list[GroqClient | None] = field(default_factory=list)
 
     async def __call__(
-        self, references: Sequence[Reference], settings: Settings, http: Fetcher
+        self,
+        references: Sequence[Reference],
+        settings: Settings,
+        http: Fetcher,
+        *,
+        config: Config,
+        llm: GroqClient | None,
     ) -> Report:
         self.chunks.append([ref.id for ref in references])
         self.seen_settings.append(settings)
+        self.seen_configs.append(config)
+        self.seen_models.append(llm)
         if isinstance(http, StatsFetcher):
             counter = http.counters.setdefault("crossref", SourceStats())
             counter.requests += len(references)
@@ -140,6 +155,18 @@ def client_opener(
     return open_client
 
 
+def model_opener(
+    model: GroqClient | None, opened: list[Settings] | None = None
+) -> Callable[[Settings], contextlib.AbstractAsyncContextManager[GroqClient | None]]:
+    @contextlib.asynccontextmanager
+    async def open_model(settings: Settings) -> AsyncIterator[GroqClient | None]:
+        if opened is not None:
+            opened.append(settings)
+        yield model if settings.llm else None
+
+    return open_model
+
+
 def options(data: Path, tmp_path: Path, **overrides: Any) -> RunOptions:
     values: dict[str, Any] = {
         "dataset": "real",
@@ -155,9 +182,17 @@ def options(data: Path, tmp_path: Path, **overrides: Any) -> RunOptions:
 
 
 async def run(
-    opts: RunOptions, check: FakeCheck, client: Fetcher | None = None
+    opts: RunOptions,
+    check: FakeCheck,
+    client: Fetcher | None = None,
+    model: GroqClient | None = None,
 ) -> bench_run.RunSummary:
-    return await run_dataset(opts, check=check, open_client=client_opener(client or StatsFetcher()))
+    return await run_dataset(
+        opts,
+        check=check,
+        open_client=client_opener(client or StatsFetcher()),
+        open_model=model_opener(model),
+    )
 
 
 def stored_ids(opts: RunOptions) -> list[str]:
@@ -226,6 +261,26 @@ def test_references_take_the_item_id_and_raw_text_is_searched_for_identifiers(da
         to_reference(raw[0].model_copy(update={"raw": "  "}))
 
 
+def test_raw_items_become_references_as_a_pasted_list_reads_them() -> None:
+    def reference(raw: str) -> Reference:
+        item = Item(
+            id="tinyraw:test:09", dataset="tinyraw", split="test", label="real", kind="raw", raw=raw
+        )
+        return to_reference(item, index=3)
+
+    bracketed = reference("S. Weinberg, Cosmology (2008) [0803.1234].")
+    preprint = reference("A. Author. A title. arXiv, 2023. doi: 10.48550/arXiv.2301.01234")
+
+    assert (bracketed.id, bracketed.index, bracketed.location) == ("tinyraw:test:09", 3, None)
+    assert bracketed.arxiv_id == "0803.1234"
+    assert preprint.arxiv_id == "2301.01234"
+    # Ten digits that pass the ISBN check count only where the text says ISBN.
+    assert reference("J. Smith. A book. Press, 2001. 0-306-40615-2 copies").isbn is None
+    assert reference("J. Smith. A book. Press, 2001. ISBN 0-306-40615-2.").isbn == "9780306406157"
+    # Fields are left to the pipeline's parsers.
+    assert (bracketed.title, bracketed.parsed_by) == (None, None)
+
+
 # --- settings -----------------------------------------------------------------------------------
 
 
@@ -241,6 +296,10 @@ def clean_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> pytest
         "CITEVET_OFFLINE",
         "CITEVET_OPENALEX_API_KEY",
         "OPENALEX_API_KEY",
+        "CITEVET_LLM",
+        "CITEVET_MAX_LLM_CALLS",
+        "CITEVET_GROQ_API_KEY",
+        "GROQ_API_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
     workdir = tmp_path / "workdir"
@@ -288,6 +347,45 @@ def test_contact_address_and_user_agent_come_from_the_environment(
     assert described["contact_email"] is True
     assert described["user_agent"] == "custom"
     assert "bench@example.org" not in json.dumps(described)
+
+
+def test_configs_turn_on_the_rules_the_language_model_and_the_agent(
+    clean_environment: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Language-model help and its cap follow the config and the option, not the environment.
+    clean_environment.setenv("CITEVET_LLM", "true")
+    clean_environment.setenv("CITEVET_MAX_LLM_CALLS", "900")
+    clean_environment.setenv("GROQ_API_KEY", TEST_KEY)
+    cache = tmp_path / "bench-cache.sqlite3"
+
+    settings = {name: bench_settings(name, cache_path=cache) for name in ("raw", "full", "agent")}
+    llm = bench_settings("llm", cache_path=cache, max_llm_calls=120)
+
+    flags = {
+        name: (CONFIGS[name].rules, CONFIGS[name].llm, CONFIGS[name].agent)
+        for name in ("raw", "full", "llm", "agent")
+    }
+    assert flags == {
+        "raw": (False, False, False),
+        "full": (True, False, False),
+        "llm": (True, True, False),
+        "agent": (True, True, True),
+    }
+    assert list(CONFIGS)[:4] == ["raw", "full", "llm", "agent"]
+    assert [settings[name].llm for name in ("raw", "full", "agent")] == [False, False, True]
+    assert (llm.llm, llm.max_llm_calls, settings["agent"].max_llm_calls) == (True, 120, 40)
+    assert settings["agent"].sources == ALL_SOURCES
+    assert CONFIGS["agent"].describe()["agent"] is True
+    described = bench_run.describe_settings(llm)
+    assert (described["llm"], described["groq_api_key"], described["max_llm_calls"]) == (
+        True,
+        True,
+        120,
+    )
+    assert TEST_KEY not in json.dumps(described)
+    assert "llm" not in bench_run.describe_settings(settings["full"])
+    with pytest.raises(BenchError, match="between 0 and 120"):
+        bench_settings("agent", max_llm_calls=121)
 
 
 # --- result lines -------------------------------------------------------------------------------
@@ -347,6 +445,40 @@ def test_a_result_line_keeps_verdict_issue_fields_match_and_source_statuses(data
     assert line.matched.authors == ["LeCun", "Bengio", "Hinton"]
     assert (line.matched.years, line.matched.url) == ([2015, 2016], work.url)
     assert ResultLine.model_validate_json(line.model_dump_json()) == line
+
+
+def test_a_result_line_records_the_parser_the_agent_steps_and_the_match_method(
+    data: Path,
+) -> None:
+    item = load_dataset("tinyraw", data).items[0]
+    reference = to_reference(item).model_copy(update={"title": "Deep learning", "parsed_by": "llm"})
+    work = Work(source="crossref", id="10.1038/nature14539", title="Deep learning", year=2015)
+    steps = [
+        AgentStep(action="search_title", args={"source": "crossref", "title": "Deep learning"}),
+        AgentStep(action="lookup_doi", args={"doi": "10.1038/nature14539"}, accepted=True),
+    ]
+    result = CheckResult(
+        reference=reference,
+        verdict=Verdict.VERIFIED,
+        summary="Matches Crossref 10.1038/nature14539",
+        match=Match(work=work, method="agent", title_score=100.0, author_match=True),
+        agent_trace=steps,
+    )
+
+    line = result_line(item, "agent", result)
+
+    assert (line.parsed_by, line.agent_steps) == ("llm", 2)
+    assert line.matched is not None
+    assert line.matched.method == "agent"
+    # Lines stored before these fields existed still read.
+    stored = line.model_dump(mode="json", exclude={"parsed_by", "agent_steps"})
+    del stored["matched"]["method"]
+    older = ResultLine.model_validate(stored)
+    assert (older.parsed_by, older.agent_steps, older.matched) == (
+        None,
+        0,
+        line.matched.model_copy(update={"method": None}),
+    )
 
 
 # --- running ------------------------------------------------------------------------------------
@@ -569,6 +701,175 @@ async def test_raw_items_run_through_the_pipeline_with_a_fake_fetcher(
     ]
 
 
+@dataclass
+class AskingCheck(FakeCheck):
+    """Asks the language model once per chunk, as the parsers and the agent would."""
+
+    async def __call__(
+        self,
+        references: Sequence[Reference],
+        settings: Settings,
+        http: Fetcher,
+        *,
+        config: Config,
+        llm: GroqClient | None,
+    ) -> Report:
+        if llm is not None:
+            await llm.complete_json(
+                DEFAULT_MODEL, "Read the references.", references[0].id, {}, max_tokens=64
+            )
+        return await super().__call__(references, settings, http, config=config, llm=llm)
+
+
+async def test_a_session_shares_one_groq_client_and_records_what_it_used(
+    clean_environment: pytest.MonkeyPatch, data: Path, tmp_path: Path, settings: Settings
+) -> None:
+    clean_environment.setenv("GROQ_API_KEY", TEST_KEY)
+    fake = FakeGroq()
+    fake.add(*(ok({"read": True}, prompt_tokens=300, completion_tokens=150) for _ in range(6)))
+    first = make_client(llm_settings(settings), fake)
+    check = AskingCheck()
+    opened: list[Settings] = []
+    opts = options(data, tmp_path, config="agent", split="dev", max_llm_calls=60)
+
+    await run_dataset(
+        opts,
+        check=check,
+        open_client=client_opener(StatsFetcher()),
+        open_model=model_opener(first, opened),
+    )
+
+    assert check.seen_models == [first, first, first]
+    assert check.seen_configs == [CONFIGS["agent"]] * 3
+    assert [(each.llm, each.max_llm_calls) for each in opened] == [(True, 60)]
+    meta = read_meta(tmp_path / "results" / "9.9.9" / "run_meta.json")
+    assert meta is not None
+    session = meta.runs["real__agent"].sessions[0]
+    assert session.llm is not None
+    assert (session.llm.requests, session.llm.cache_hits, session.llm.tokens) == (3, 0, 1350)
+    assert session.settings["groq_api_key"] is True
+    assert meta.configs["agent"]["agent"] is True
+
+    second = make_client(llm_settings(settings), fake)
+    await run_dataset(
+        replace(opts, split="test"),
+        check=AskingCheck(),
+        open_client=client_opener(StatsFetcher()),
+        open_model=model_opener(second),
+    )
+
+    meta = read_meta(tmp_path / "results" / "9.9.9" / "run_meta.json")
+    assert meta is not None
+    totals = meta.runs["real__agent"].llm
+    assert totals is not None
+    assert (totals.requests, totals.prompt_tokens, totals.completion_tokens) == (6, 1800, 900)
+    assert len(fake.bodies) == 6
+
+
+async def test_the_groq_client_is_built_only_for_configs_that_use_it(settings: Settings) -> None:
+    async with bench_run.open_groq(settings) as nothing:
+        assert nothing is None
+
+    async with bench_run.open_groq(llm_settings(settings, max_llm_calls=7)) as client:
+        assert isinstance(client, GroqClient)
+        assert client.stats().requests == 0
+
+    # Its daily counts live next to the benchmark's HTTP cache.
+    assert settings.cache_path.with_name("llm-usage.sqlite3").is_file()
+
+
+async def test_configs_without_the_language_model_open_no_client(
+    data: Path, tmp_path: Path, settings: Settings
+) -> None:
+    model = make_client(llm_settings(settings), FakeGroq())
+    check = FakeCheck()
+
+    await run(options(data, tmp_path, config="raw", split="dev"), check, model=model)
+
+    assert set(check.seen_models) == {None}
+    assert {config.rules for config in check.seen_configs} == {False}
+    meta = read_meta(tmp_path / "results" / "9.9.9" / "run_meta.json")
+    assert meta is not None
+    assert meta.runs["real__raw"].llm is None
+    assert meta.runs["real__raw"].sessions[0].llm is None
+
+
+async def test_language_model_configs_need_a_groq_key_before_any_request(
+    clean_environment: pytest.MonkeyPatch, data: Path, tmp_path: Path
+) -> None:
+    check = FakeCheck()
+
+    for config in ("llm", "agent"):
+        with pytest.raises(BenchError, match="set GROQ_API_KEY"):
+            await run(options(data, tmp_path, config=config), check)
+
+    assert check.chunks == []
+    # Offline, the answers can only come from the cache, which needs no key.
+    await run(options(data, tmp_path, config="llm", split="dev", offline=True), check)
+    assert check.checked == DEV_IDS
+
+
+async def test_the_pipeline_gets_the_config_and_the_session_client(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    seen: list[tuple[bool, bool, GroqClient | None]] = []
+
+    async def fake_run(
+        references: Sequence[Reference],
+        *,
+        settings: Settings,
+        http: Fetcher,
+        llm: GroqClient | None,
+        rules: bool,
+        agent: bool,
+    ) -> Report:
+        seen.append((rules, agent, llm))
+        return Report(version="0.0.0", created_at=datetime.now(UTC))
+
+    monkeypatch.setattr(bench_run, "check_references", fake_run)
+    model = make_client(llm_settings(settings), FakeGroq())
+
+    for name in ("raw", "full", "llm", "agent"):
+        await check_with_pipeline([], settings, FakeFetcher(), config=CONFIGS[name], llm=model)
+
+    assert seen == [
+        (False, False, model),
+        (True, False, model),
+        (True, False, model),
+        (True, True, model),
+    ]
+
+
+async def test_the_rules_parser_reads_raw_items_only_under_configs_that_use_it(
+    data: Path, tmp_path: Path, fixture_text: Callable[[str], str]
+) -> None:
+    fetcher = FakeFetcher()
+    fetcher.add_text(
+        "https://api.crossref.org/works/10.1038/nature14539",
+        fixture_text("sources/crossref/work_journal_article.json"),
+        content_type="application/json",
+    )
+    lines: dict[str, ResultLine] = {}
+
+    for config in ("raw", "full"):
+        opts = options(data, tmp_path, dataset="tinyraw", split="dev", config=config, limit=1)
+        summary = await run_dataset(
+            opts, check=check_with_pipeline, open_client=client_opener(fetcher)
+        )
+        lines[config] = read_results(summary.path)[0]
+
+    assert {config: line.verdict for config, line in lines.items()} == {
+        "raw": Verdict.VERIFIED,
+        "full": Verdict.VERIFIED,
+    }
+    assert {config: line.parsed_by for config, line in lines.items()} == {
+        "raw": None,
+        "full": "rules",
+    }
+    assert lines["full"].matched is not None
+    assert lines["full"].matched.method == "doi"
+
+
 # --- command line -------------------------------------------------------------------------------
 
 
@@ -599,6 +900,8 @@ def test_the_command_line_builds_the_run_options(
             "--retry-incomplete",
             "--version-tag",
             "0.2.0-dev",
+            "--max-llm-calls",
+            "120",
         ]
     )
 
@@ -613,6 +916,7 @@ def test_the_command_line_builds_the_run_options(
             mode="retry",
             version="0.2.0-dev",
             git_commit="abc1234",
+            max_llm_calls=120,
         )
     ]
     assert bench_run.main(["--dataset", "real", "--fresh"]) == 0
@@ -637,6 +941,8 @@ def test_the_command_line_reports_benchmark_errors(monkeypatch: pytest.MonkeyPat
         ["--dataset", "real", "--limit", "0"],
         ["--dataset", "real", "--version-tag", "../elsewhere"],
         ["--dataset", "real", "--config", "everything"],
+        ["--dataset", "real", "--config", "agent", "--max-llm-calls", "121"],
+        ["--dataset", "real", "--config", "llm", "--max-llm-calls", "0"],
         ["--split", "dev"],
     ],
 )

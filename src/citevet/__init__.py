@@ -23,7 +23,16 @@ except PackageNotFoundError:  # pragma: no cover - only when running from a sour
 PROJECT_URL = "https://github.com/UtsavJain07/CiteVet"
 
 if TYPE_CHECKING:
-    from citevet.api import acheck_bib_text, acheck_path, check_bib_text, check_path
+    from citevet.api import (
+        acheck_bib_text,
+        acheck_path,
+        acheck_pdf,
+        acheck_text,
+        check_bib_text,
+        check_path,
+        check_pdf,
+        check_text,
+    )
     from citevet.config import Settings
     from citevet.errors import CiteVetError, InputError
     from citevet.models import CheckResult, Flag, Report, Verdict
@@ -33,6 +42,10 @@ _LAZY: dict[str, str] = {
     "acheck_path": "citevet.api",
     "check_bib_text": "citevet.api",
     "check_path": "citevet.api",
+    "acheck_pdf": "citevet.api",
+    "acheck_text": "citevet.api",
+    "check_pdf": "citevet.api",
+    "check_text": "citevet.api",
     "Settings": "citevet.config",
     "CiteVetError": "citevet.errors",
     "InputError": "citevet.errors",
@@ -55,8 +68,12 @@ __all__ = [
     "__version__",
     "acheck_bib_text",
     "acheck_path",
+    "acheck_pdf",
+    "acheck_text",
     "check_bib_text",
     "check_path",
+    "check_pdf",
+    "check_text",
 ]
 
 

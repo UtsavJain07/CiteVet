@@ -10,6 +10,12 @@ title searches a day, and arXiv throttles after a couple of dozen requests.
 Every question to a source becomes an :class:`~citevet.models.Attempt`, including the ones
 skipped because the source is known to be unavailable, so the verdict can say which sources
 answered and which could not be reached. Source failures never escape :meth:`Cascade.check`.
+
+With language-model help on, a reference that would end "not found" or "incomplete" gets a
+last chance: the recovery agent (:mod:`citevet.agent.recover`) searches again as the model
+directs, and a record it finds must pass the same verification as any other. Its searches are
+recorded in the result's agent trace rather than as attempts, so a verdict without a match
+still rests on the cascade's own questions.
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, 
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from citevet.agent.recover import RecoveryAgent
 from citevet.config import SOURCE_LABELS, Settings
 from citevet.errors import SourceError, SourceUnavailable
 from citevet.extract.classify import Classification, Kind, classify
@@ -75,6 +82,10 @@ _REGISTERED_ELSEWHERE = (
     "The DOI is registered, but not with Crossref or DataCite, so its record could not be read."
 )
 _DIFFERENT_WORK = "resolves to a different work"
+_TOO_LITTLE_TEXT = "There is too little text to search for."
+_RECOVERABLE = frozenset({Verdict.NOT_FOUND, Verdict.INCOMPLETE})
+"""Verdicts the recovery agent may still change. A reference that cannot be checked, or whose
+kind of work the databases cover poorly, is not searched again."""
 _BOOK_KINDS = frozenset({Kind.BOOK, Kind.CHAPTER})
 
 _cache_hits: contextvars.ContextVar[list[bool] | None] = contextvars.ContextVar(
@@ -304,6 +315,8 @@ class _Lookup:
     """doi.org knows the cited DOI, but neither Crossref nor DataCite has its record."""
     untitled_method: str | None = None
     """The identifier whose record could not be compared because the entry has no title."""
+    unsearchable: bool = False
+    """The reference has no title and too few letters to search for."""
 
     @property
     def comparable(self) -> bool:
@@ -369,15 +382,22 @@ class Cascade:
     """Checks references one at a time against a set of sources.
 
     ``thresholds`` decides which records are accepted, both for identifier lookups and for
-    search results.
+    search results. ``recovery`` is the recovery agent, when language-model help is on; it
+    searches again for references the lookups did not find.
     """
 
     def __init__(
-        self, sources: SourceSet, settings: Settings, thresholds: Thresholds = DEFAULT
+        self,
+        sources: SourceSet,
+        settings: Settings,
+        thresholds: Thresholds = DEFAULT,
+        *,
+        recovery: RecoveryAgent | None = None,
     ) -> None:
         self.sources = sources
         self.settings = settings
         self.thresholds = thresholds
+        self.recovery = recovery
 
     async def check(self, ref: Reference, prefetched: Prefetched | None = None) -> CheckResult:
         """Look ``ref`` up and decide its verdict.
@@ -425,9 +445,11 @@ class Cascade:
                     return _without_identifier(ref)
             else:
                 query = build_query(ref)
-                if query is not None:
+                if query is None:
+                    lookup.unsearchable = True
+                else:
                     await self._search(lookup, query, classification)
-        return self._result(lookup, classification)
+        return await self._recover(lookup, classification, self._result(lookup, classification))
 
     # --- identifiers ---------------------------------------------------------------------------
 
@@ -598,6 +620,10 @@ class Cascade:
     ) -> None:
         """Search the sources in order until one returns a record that fits the citation.
 
+        A reference without a title that gives its volume, first page and year is looked up in
+        OpenAlex by those numbers, and not searched for in Semantic Scholar, whose word search
+        has nothing to match in it.
+
         The first record that passes verification usually ends the search. When it disagrees
         with the citation on a field that differs between versions of a work (year, venue,
         authors), the remaining sources are asked too: a search can surface a reprint, a journal
@@ -610,8 +636,14 @@ class Cascade:
         broad_answered = False
         candidates: list[_Candidate] = []
         for source in self._search_order(preprint=preprint, book=book):
-            if source.name == "openalex" and query.title is None:
-                # OpenAlex's full-text search needs every term of a raw string to match.
+            if source.name == "openalex" and query.title is None and not query.located:
+                # OpenAlex's full-text search needs every term of a raw string to match. A work
+                # located by its volume, first page and year is looked up by those instead.
+                continue
+            if source.name == "semanticscholar" and query.located:
+                # Its search matches words, and a reference printed without a title has none to
+                # match: finding nothing there would pass for an answer that the work is
+                # missing. OpenAlex looks such a work up by its numbers.
                 continue
             if source.name == "arxiv" and not preprint and broad_answered:
                 # Semantic Scholar and OpenAlex both index arXiv fully; it is only a fallback.
@@ -655,6 +687,42 @@ class Cascade:
                 lookup.versions.append(candidate.work)
                 lookup.versions.extend(candidate.others)
 
+    # --- recovery --------------------------------------------------------------------------
+
+    async def _recover(
+        self, lookup: _Lookup, classification: Classification, result: CheckResult
+    ) -> CheckResult:
+        """Let the recovery agent search again for a reference nothing matched.
+
+        Only "not found" and "incomplete" results are searched again, and only after a full
+        lookup: an entry whose identifier points at a record it cannot be compared with is
+        left alone. A record the agent finds becomes the match (method ``agent``) and the
+        verdict is decided again from it; otherwise the summary says how many more searches
+        found nothing. Either way the agent's steps go into the result.
+        """
+        agent = self.recovery
+        if (
+            agent is None
+            or result.match is not None
+            or result.verdict not in _RECOVERABLE
+            or lookup.untitled_method is not None
+            or self.settings.lookup != "full"
+            or agent.unavailable_reason is not None
+        ):
+            return result
+        recovery = await agent.recover(lookup.ref, list(lookup.attempts))
+        if recovery.work is not None and recovery.verification is not None:
+            lookup.accept(recovery.work, "agent", recovery.verification)
+            lookup.versions.extend(recovery.versions)
+            result = self._result(lookup, classification)
+        elif recovery.searches:
+            more = (
+                "1 more search" if recovery.searches == 1 else f"{recovery.searches} more searches"
+            )
+            summary = f"{result.summary}; {more} by the recovery agent found no match"
+            result = result.model_copy(update={"summary": summary})
+        return result.model_copy(update={"agent_trace": recovery.trace})
+
     # --- verdict ---------------------------------------------------------------------------
 
     def _result(self, lookup: _Lookup, classification: Classification) -> CheckResult:
@@ -677,6 +745,8 @@ class Cascade:
             reason = f"There is no title to compare with the record its {identifier} points to."
         elif match is None and lookup.registered_without_record:
             low_coverage, reason = True, _REGISTERED_ELSEWHERE
+        elif match is None and lookup.unsearchable and not lookup.attempts:
+            checkable, reason = False, _TOO_LITTLE_TEXT
         verdict, summary = decide(
             checkable=checkable,
             low_coverage=low_coverage,
@@ -755,7 +825,11 @@ def _required_sources(lookup: _Lookup) -> tuple[str, ...]:
 
 
 def _query_text(source: str, query: SearchQuery) -> str:
-    """What a source was asked, for the attempt list: Crossref gets the bibliographic string."""
+    """What a source was asked, for the attempt list: Crossref gets the bibliographic string,
+    and OpenAlex the volume, first page and year of a work they locate."""
+    if source == "openalex" and query.located and query.year is not None:
+        years = f"{query.year - 1}–{query.year + 1}"
+        return f"volume {query.volume}, first page {query.first_page}, {years}"
     text = query.raw if source == "crossref" else (query.title or query.raw)
     return truncate(text, _QUERY_CHARS)
 

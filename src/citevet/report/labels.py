@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from citevet.config import SOURCE_LABELS
 from citevet.models import (
+    AgentStep,
     Attempt,
     AttemptStatus,
     CheckResult,
@@ -20,6 +21,7 @@ from citevet.models import (
     Issue,
     Reference,
     Report,
+    RunStats,
     Severity,
     Verdict,
     Work,
@@ -30,6 +32,7 @@ __all__ = [
     "VERDICT_LABELS",
     "FlagLabel",
     "VerdictLabel",
+    "agent_step_text",
     "attempt_text",
     "doi_url",
     "duration_text",
@@ -39,9 +42,13 @@ __all__ = [
     "issue_text",
     "issues_in_order",
     "line_number",
+    "llm_assistance",
+    "llm_note",
+    "location_text",
     "needs_attention",
     "new_information",
     "ordered",
+    "page_number",
     "plural",
     "printable",
     "source_label",
@@ -119,6 +126,7 @@ _STATUSES = {
     AttemptStatus.UNAVAILABLE: "unavailable",
 }
 _FOUND_LIMIT = 80
+_ARGUMENT_LIMIT = 80
 # C0 controls except tab and newline, DEL, and the C1 range (which includes a one-byte CSI).
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
@@ -284,6 +292,85 @@ def doi_url(doi: str) -> str:
 def line_number(reference: Reference) -> int | None:
     """The 1-based line the entry starts on, when known."""
     return reference.location.line if reference.location is not None else None
+
+
+def page_number(reference: Reference) -> int | None:
+    """The 1-based page of a PDF the reference starts on, when known."""
+    return reference.location.page if reference.location is not None else None
+
+
+def location_text(reference: Reference) -> str | None:
+    """Where the reference is in the input: ``page 12`` in a PDF, else ``line 42``."""
+    page = page_number(reference)
+    if page is not None:
+        return f"page {page}"
+    line = line_number(reference)
+    return f"line {line}" if line is not None else None
+
+
+def llm_assistance(result: CheckResult) -> str | None:
+    """What a language model contributed to the result, or ``None`` when it contributed
+    nothing: the fields it read from the reference string, the match its searches found."""
+    parts: list[str] = []
+    if result.reference.parsed_by == "llm":
+        parts.append("fields read by a language model")
+    if result.match is not None and result.match.method == "agent":
+        parts.append("match found by the recovery agent")
+    return f"LLM-assisted: {' and '.join(parts)}" if parts else None
+
+
+_ACTION_TEXTS = {
+    "search_title": "search {source} for “{title}”",
+    "search_author_year": "search {source} for {surname} {year} “{keywords}”",
+    "lookup_doi": "look up DOI {doi}",
+    "lookup_arxiv": "look up arXiv {arxiv_id}",
+}
+
+
+def agent_step_text(step: AgentStep, number: int) -> str:
+    """One recovery step on one line: ``Recovery 1: search Crossref for “…” → Crossref: 5
+    candidates, none accepted``."""
+    args = {
+        name: truncate(collapse_ws(str(value)), _ARGUMENT_LIMIT)
+        for name, value in step.args.items()
+        if value is not None
+    }
+    if "source" in args:
+        args["source"] = source_label(args["source"])
+    template = _ACTION_TEXTS.get(step.action)
+    if step.action == "stop":
+        action = f"stop ({args['reason']})" if args.get("reason") else "stop"
+    elif template is None:
+        action = step.action
+    else:
+        try:
+            action = collapse_ws(template.format_map(_Blank(args)))
+        except (KeyError, ValueError):
+            action = step.action
+    text = f"Recovery {number}: {action}"
+    if step.observation_summary and step.action != "stop":
+        text += f" → {collapse_ws(step.observation_summary)}"
+    return text
+
+
+class _Blank(dict[str, str]):
+    """Format arguments where a missing one is left out."""
+
+    def __missing__(self, key: str) -> str:
+        return ""
+
+
+def llm_note(stats: RunStats) -> str:
+    """How much a run used the language model: ``3 LLM calls (4,512 tokens)``, with answers
+    taken from the cache and why help stopped, when either happened."""
+    text = plural(stats.llm_calls, "LLM call")
+    if stats.llm_calls:
+        text += f" ({stats.llm_tokens:,} tokens)"
+    if stats.llm_cache_hits:
+        text += f"; {plural(stats.llm_cache_hits, 'answer')} taken from the cache"
+    if stats.llm_unavailable:
+        text += f"; language-model help stopped: {collapse_ws(stats.llm_unavailable)}"
+    return text
 
 
 def title_text(reference: Reference, limit: int = 90) -> str | None:

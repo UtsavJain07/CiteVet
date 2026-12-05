@@ -1,10 +1,12 @@
 """The Markdown report, written to be pasted into a GitHub issue, pull request or wiki.
 
 Entries that need attention come first in one table; verified entries follow, folded into a
-``<details>`` block. Text that comes from the input or from scholarly records (keys, titles,
-summaries quoting them, warnings) is escaped so it can neither break the table nor turn into
-markup, links, HTML, mentions of GitHub users or references to issues. Links are made only for
-http(s) URLs, with characters that could end the link destination percent-encoded.
+``<details>`` block. The second column gives each entry's line, or its page for a PDF. A
+result a language model helped with says so, and the recovery agent's steps are listed with
+it. Text that comes from the input or from scholarly records (keys, titles, summaries quoting
+them, warnings) is escaped so it can neither break the table nor turn into markup, links,
+HTML, mentions of GitHub users or references to issues. Links are made only for http(s) URLs,
+with characters that could end the link destination percent-encoded.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from citevet import PROJECT_URL
 from citevet.models import CheckResult, Flag, Report, Severity
 from citevet.report.labels import (
     VERDICT_LABELS,
+    agent_step_text,
     doi_url,
     duration_text,
     evidence_url,
@@ -25,9 +28,12 @@ from citevet.report.labels import (
     issue_text,
     issues_in_order,
     line_number,
+    llm_assistance,
+    llm_note,
     needs_attention,
     new_information,
     ordered,
+    page_number,
     plural,
     printable,
     title_text,
@@ -82,12 +88,13 @@ def to_markdown(report: Report, *, show_verified: bool = True) -> str:
     results = ordered(report.results)
     problems = [result for result in results if needs_attention(result)]
     verified = [result for result in results if not needs_attention(result)]
+    pages = any(page_number(result.reference) is not None for result in report.results)
     if problems:
-        parts.append("### Needs attention\n\n" + _problem_table(problems))
+        parts.append("### Needs attention\n\n" + _problem_table(problems, pages=pages))
     elif report.results:
         parts.append("Nothing needs attention.")
     if verified and show_verified:
-        parts.append(_verified_block(verified))
+        parts.append(_verified_block(verified, pages=pages))
     elif verified:
         parts.append(f"{plural(len(verified), 'verified entry', 'verified entries')} not shown.")
     if report.warnings:
@@ -114,29 +121,34 @@ def _totals(report: Report) -> str:
     flags = flag_counts(report)
     if flags:
         lines.append("Flags: " + " · ".join(phrase for _, phrase in flags))
+    stats = report.stats
+    if stats.llm_calls or stats.llm_cache_hits or stats.llm_unavailable:
+        lines.append(f"Language model: {escape(llm_note(stats))}")
     # A backslash at the end of a line is a hard line break in CommonMark.
     return "\\\n".join(lines)
 
 
-def _problem_table(results: Sequence[CheckResult]) -> str:
+def _problem_table(results: Sequence[CheckResult], *, pages: bool) -> str:
     rows = [
-        "| Entry | Line | Verdict | Details |",
+        f"| Entry | {_where_heading(pages)} | Verdict | Details |",
         "| --- | ---: | --- | --- |",
     ]
     for result in results:
         label = VERDICT_LABELS.get(result.verdict)
         verdict = str(label) if label else escape(str(result.verdict))
-        rows.append(f"| {_entry(result)} | {_line(result)} | {verdict} | {_details(result)} |")
+        where = _where(result, pages=pages)
+        rows.append(f"| {_entry(result)} | {where} | {verdict} | {_details(result)} |")
     return "\n".join(rows)
 
 
-def _verified_block(results: Sequence[CheckResult]) -> str:
+def _verified_block(results: Sequence[CheckResult], *, pages: bool) -> str:
     rows = [
-        "| Entry | Line | Details |",
+        f"| Entry | {_where_heading(pages)} | Details |",
         "| --- | ---: | --- |",
     ]
     rows.extend(
-        f"| {_entry(result)} | {_line(result)} | {_details(result)} |" for result in results
+        f"| {_entry(result)} | {_where(result, pages=pages)} | {_details(result)} |"
+        for result in results
     )
     summary = plural(len(results), "verified entry", "verified entries")
     # GitHub renders Markdown inside <details> only after a blank line.
@@ -149,9 +161,14 @@ def _entry(result: CheckResult) -> str:
     return f"{entry}<br>*{escape(title)}*" if title else entry
 
 
-def _line(result: CheckResult) -> str:
-    line = line_number(result.reference)
-    return "" if line is None else str(line)
+def _where_heading(pages: bool) -> str:
+    return "Page" if pages else "Line"
+
+
+def _where(result: CheckResult, *, pages: bool) -> str:
+    """The entry's page in a PDF report, else its line."""
+    number = page_number(result.reference) if pages else line_number(result.reference)
+    return "" if number is None else str(number)
 
 
 def _details(result: CheckResult) -> str:
@@ -173,9 +190,16 @@ def _details(result: CheckResult) -> str:
             lines.append(f"{text} {escape(flag.target)}")
         else:
             lines.append(f"**{text}**" if flag.flag is Flag.RETRACTED else text)
+    assistance = llm_assistance(result)
+    if assistance:
+        lines.append(f"*{escape(assistance)}*")
     url = evidence_url(result)
     if url:
         lines.append(f"Evidence: {_link(_shorten(url), url)}")
+    lines.extend(
+        escape(agent_step_text(step, number))
+        for number, step in enumerate(result.agent_trace, start=1)
+    )
     return "<br>".join(lines)
 
 

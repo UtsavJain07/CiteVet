@@ -1,4 +1,10 @@
-"""Checking a whole input: references in parallel, results in input order, one report."""
+"""Checking a whole input: references in parallel, results in input order, one report.
+
+A run reads the fields of references taken from text first (the rules parser, then, with
+language-model help on, the model for the strings the rules could not read), fetches the arXiv
+records of the whole input in one request, and checks every reference with the lookup cascade,
+whose recovery agent searches again for unmatched references when language-model help is on.
+"""
 
 from __future__ import annotations
 
@@ -8,15 +14,18 @@ import time
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from citevet import __version__
+from citevet.agent.recover import RecoveryAgent
 from citevet.config import Settings
+from citevet.llm.client import GroqClient
 from citevet.models import CheckResult, Reference, Report, RunStats, SourceStats
 from citevet.net.http import HttpClient
 from citevet.net.types import Fetcher
 from citevet.pipeline.cascade import CacheTrackingFetcher, Cascade, Prefetched, prefetch
 from citevet.pipeline.duplicates import mark_duplicates
+from citevet.pipeline.parse import parse_printed, parse_with_llm
 from citevet.sources import build_sources
 
 __all__ = ["OnResult", "run"]
@@ -41,6 +50,9 @@ async def run(
     input_name: str | None = None,
     warnings: Sequence[str] = (),
     on_result: OnResult | None = None,
+    llm: GroqClient | None = None,
+    rules: bool = True,
+    agent: bool = True,
 ) -> Report:
     """Check every reference and return the report, with results in input order.
 
@@ -49,6 +61,12 @@ async def run(
     ``settings.concurrency`` at a time, and each source still keeps to its own limits. A
     reference whose check fails unexpectedly gets an "incomplete" result and the run goes on.
     An exception raised by ``on_result`` stops the run and propagates.
+
+    References taken from text (without an entry type or a title) are read by the rules parser
+    first, unless ``rules`` is false. With ``settings.llm`` on, a Groq client is built (or
+    ``llm`` is used and left open) to parse the strings the rules could not read and, unless
+    ``agent`` is false, to run the recovery agent on references left without a match. With
+    ``settings.llm`` off, ``llm`` is ignored and nothing is sent to a language model.
     """
     if http is None:
         async with HttpClient.from_settings(settings) as client:
@@ -59,13 +77,33 @@ async def run(
                 input_name=input_name,
                 warnings=warnings,
                 on_result=on_result,
+                llm=llm,
+                rules=rules,
+                agent=agent,
+            )
+    if settings.llm and llm is None:
+        async with GroqClient.from_settings(settings) as groq:
+            return await run(
+                references,
+                settings=settings,
+                http=http,
+                input_name=input_name,
+                warnings=warnings,
+                on_result=on_result,
+                llm=groq,
+                rules=rules,
+                agent=agent,
             )
     started = time.perf_counter()
+    model = llm if settings.llm else None
+    refs = parse_printed(references) if rules else list(references)
+    if model is not None:
+        refs = await parse_with_llm(refs, model)
     sources = build_sources(CacheTrackingFetcher(http), settings)
-    prefetched = await prefetch(sources, references)
-    results = await _check_all(
-        Cascade(sources, settings), prefetched, references, settings.concurrency, on_result
-    )
+    prefetched = await prefetch(sources, refs)
+    recovery = RecoveryAgent(model, sources) if model is not None and agent else None
+    cascade = Cascade(sources, settings, recovery=recovery)
+    results = await _check_all(cascade, prefetched, refs, settings.concurrency, on_result)
     mark_duplicates(results)
     seconds = time.perf_counter() - started
     logger.debug("checked %d reference(s) in %.1f s", len(results), seconds)
@@ -79,8 +117,22 @@ async def run(
             references=len(results),
             seconds=round(seconds, 3),
             sources=http.stats() if isinstance(http, _ReportsStats) else {},
+            **_llm_stats(model),
         ),
     )
+
+
+def _llm_stats(model: GroqClient | None) -> dict[str, Any]:
+    """The language-model figures of :class:`~citevet.models.RunStats`."""
+    if model is None:
+        return {}
+    stats = model.stats()
+    return {
+        "llm_calls": stats.requests,
+        "llm_tokens": stats.tokens,
+        "llm_cache_hits": stats.cache_hits,
+        "llm_unavailable": stats.unavailable,
+    }
 
 
 async def _check_all(

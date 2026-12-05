@@ -131,3 +131,70 @@ def test_looks_like_preprint(fields: dict[str, object], expected: bool) -> None:
     ref = entry(title="Attention Is All You Need", **fields)
 
     assert looks_like_preprint(ref) is expected
+
+
+def test_a_short_reference_located_by_journal_volume_and_page_is_searched() -> None:
+    from citevet.models import Author, Reference
+    from citevet.pipeline.query import build_query
+
+    ref = Reference(
+        id="ref-1",
+        index=0,
+        raw="A. K. Geim, Science 324, 1530 (2009).",
+        authors=[Author(family="Geim", given="A. K.")],
+        year=2009,
+        venue="Science",
+        volume="324",
+        pages="1530",
+    )
+    query = build_query(ref)
+    assert query is not None
+    assert query.raw == "A. K. Geim, Science 324, 1530 (2009)."
+    unlocated = ref.model_copy(update={"volume": None, "pages": None, "authors": []})
+    assert build_query(unlocated) is None
+
+
+def test_a_reference_located_by_its_numbers_passes_them_on() -> None:
+    ref = printed(
+        "J. Aasi et al., Classical Quantum Gravity 32, 074001 (2015).",
+        authors=[Author(family="Aasi", given="J.")],
+        year=2015,
+        venue="Classical Quantum Gravity",
+        volume="32",
+        pages="074001",
+    )
+
+    query = build_query(ref)
+
+    assert query is not None
+    assert (query.volume, query.first_page, query.year) == ("32", "074001", 2015)
+    assert query.located
+
+
+@pytest.mark.parametrize(
+    ("fields", "first_page", "located"),
+    [
+        pytest.param({"pages": "1163–1174"}, "1163", True, id="page-range"),
+        pytest.param({"pages": "1163–1174", "year": None}, "1163", False, id="no-year"),
+        pytest.param({"pages": None}, None, False, id="no-page"),
+        pytest.param({"title": "Coincidence detection"}, "1163", False, id="has-a-title"),
+    ],
+)
+def test_a_query_is_located_only_by_volume_first_page_and_year_without_a_title(
+    fields: dict[str, object], first_page: str | None, located: bool
+) -> None:
+    values: dict[str, object] = {
+        "authors": [Author(family="Krolak", given="A.")],
+        "year": 1987,
+        "venue": "Gen. Relativ. Gravit.",
+        "volume": "19",
+        "pages": "1163",
+        **fields,
+    }
+    ref = printed("A. Krolak and B. F. Schutz, Gen. Relativ. Gravit. 19, 1163 (1987).", **values)
+
+    query = build_query(ref)
+
+    assert query is not None
+    assert query.first_page == first_page
+    assert query.located is located

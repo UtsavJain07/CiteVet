@@ -26,12 +26,14 @@ from unit.report.sample import (
 from citevet import __version__, api, cli
 from citevet.config import ALL_SOURCES, Settings
 from citevet.errors import InputError
-from citevet.models import Report
+from citevet.models import Report, RunStats
 from citevet.net.cache import EXPIRED_KEPT_FOR, SqliteCache
 from citevet.net.types import HttpResponse
 
 BIB = "@article{lecun2015deep,\n  title = {Deep learning},\n  year = {2015}\n}\n"
+PASTED = "1. Y. LeCun, Y. Bengio and G. Hinton. Deep learning. Nature, 2015.\n"
 SECRET = "sk-test-0123456789abcdef"
+GROQ_KEY = "gsk_test_cli_0123456789abcdefghij"
 EMAIL = "researcher@example.org"
 # Sets the terminal's window title when printed raw.
 RETITLE = "\x1b]2;PWNED\x1b\\"
@@ -52,6 +54,10 @@ ENVIRONMENT = (
     "CITEVET_CONCURRENCY",
     "CITEVET_MAX_RETRY_WAIT",
     "CITEVET_SOURCES",
+    "CITEVET_LLM",
+    "CITEVET_GROQ_API_KEY",
+    "GROQ_API_KEY",
+    "CITEVET_MAX_LLM_CALLS",
     "COLUMNS",
 )
 
@@ -65,9 +71,22 @@ class Lookups:
     calls: list[dict[str, Any]] = field(default_factory=list)
 
     def check_path(
-        self, path: Any, *, settings: Settings | None = None, on_result: Any = None
+        self,
+        path: Any,
+        *,
+        settings: Settings | None = None,
+        on_result: Any = None,
+        input_format: str | None = None,
     ) -> Report:
-        self.calls.append({"path": Path(path), "settings": settings, "on_result": on_result})
+        self.calls.append(
+            {
+                "function": "check_path",
+                "path": Path(path),
+                "settings": settings,
+                "on_result": on_result,
+                "input_format": input_format,
+            }
+        )
         return self._answer(on_result)
 
     def check_bib_text(
@@ -78,8 +97,54 @@ class Lookups:
         input_name: str | None = None,
         on_result: Any = None,
     ) -> Report:
+        return self._text("check_bib_text", text, settings, input_name, on_result)
+
+    def check_text(
+        self,
+        text: str,
+        *,
+        settings: Settings | None = None,
+        input_name: str | None = None,
+        on_result: Any = None,
+    ) -> Report:
+        return self._text("check_text", text, settings, input_name, on_result)
+
+    def check_pdf(
+        self,
+        path: Any,
+        *,
+        settings: Settings | None = None,
+        input_name: str | None = None,
+        on_result: Any = None,
+    ) -> Report:
         self.calls.append(
-            {"text": text, "input_name": input_name, "settings": settings, "on_result": on_result}
+            {
+                "function": "check_pdf",
+                "path": Path(path),
+                "pdf": Path(path).read_bytes(),
+                "input_name": input_name,
+                "settings": settings,
+                "on_result": on_result,
+            }
+        )
+        return self._answer(on_result)
+
+    def _text(
+        self,
+        function: str,
+        text: str,
+        settings: Settings | None,
+        input_name: str | None,
+        on_result: Any,
+    ) -> Report:
+        self.calls.append(
+            {
+                "function": function,
+                "text": text,
+                "input_name": input_name,
+                "settings": settings,
+                "on_result": on_result,
+            }
         )
         return self._answer(on_result)
 
@@ -113,6 +178,8 @@ def lookups(monkeypatch: pytest.MonkeyPatch) -> Lookups:
     fake = Lookups()
     monkeypatch.setattr(api, "check_path", fake.check_path)
     monkeypatch.setattr(api, "check_bib_text", fake.check_bib_text)
+    monkeypatch.setattr(api, "check_text", fake.check_text)
+    monkeypatch.setattr(api, "check_pdf", fake.check_pdf)
     return fake
 
 
@@ -125,6 +192,10 @@ def bib(tmp_path: Path) -> Path:
 
 def invoke(*args: str, stdin: str | None = None, env: dict[str, str] | None = None) -> Result:
     return CliRunner().invoke(cli.app, list(args), input=stdin, env=env)
+
+
+def invoke_bytes(*args: str, stdin: bytes) -> Result:
+    return CliRunner().invoke(cli.app, list(args), input=stdin)
 
 
 def error_line(result: Result) -> str:
@@ -303,6 +374,224 @@ def test_missing_argument_is_a_usage_error() -> None:
     result = invoke("check")
     assert result.exit_code == 2
     assert "Missing argument 'PATH'" in result.stderr
+
+
+@pytest.mark.parametrize("name", ["paper.pdf", "refs.txt", "refs.md", "refs.text", "REFS.BIB"])
+def test_pdfs_and_reference_lists_are_passed_to_the_lookups(
+    lookups: Lookups, tmp_path: Path, name: str
+) -> None:
+    path = tmp_path / name
+    path.write_text(PASTED, encoding="utf-8")
+
+    result = invoke("check", str(path))
+
+    assert result.exit_code == 1
+    call = lookups.calls[0]
+    assert (call["function"], call["path"], call["input_format"]) == ("check_path", path, None)
+
+
+def test_the_input_format_can_be_named(lookups: Lookups, tmp_path: Path) -> None:
+    path = tmp_path / "refs.list"
+    path.write_text(PASTED, encoding="utf-8")
+
+    invoke("check", str(path), "--input-format", "TEXT")
+    invoke("check", str(path), "-i", "bib")
+
+    assert [call["input_format"] for call in lookups.calls] == ["text", "bib"]
+
+
+def test_other_file_types_need_an_input_format(lookups: Lookups, tmp_path: Path) -> None:
+    path = tmp_path / "refs.docx"
+    path.write_text(PASTED, encoding="utf-8")
+
+    result = invoke("check", str(path))
+
+    assert result.exit_code == 2
+    assert error_line(result) == (
+        "Error: Cannot check refs.docx: only .bib, .pdf, .txt and .md files are supported; "
+        "name the format with --input-format bib, text or pdf"
+    )
+    assert lookups.calls == []
+
+
+def test_unknown_input_format_is_a_usage_error(lookups: Lookups, bib: Path) -> None:
+    result = invoke("check", str(bib), "--input-format", "docx")
+    assert result.exit_code == 2
+    assert "--input-format" in result.stderr
+    assert lookups.calls == []
+
+
+def test_a_pasted_list_can_come_from_standard_input(lookups: Lookups) -> None:
+    result = invoke("check", "-", stdin=PASTED)
+
+    assert result.exit_code == 1
+    call = lookups.calls[0]
+    assert (call["function"], call["text"], call["input_name"]) == (
+        "check_text",
+        PASTED,
+        "<stdin>",
+    )
+
+
+def test_standard_input_is_bibtex_when_it_starts_with_an_at_sign(lookups: Lookups) -> None:
+    invoke("check", "-", stdin=f"\n   {BIB}")
+    invoke("check", "-", stdin=f"% a comment first\n{BIB}")
+
+    assert [call["function"] for call in lookups.calls] == ["check_bib_text", "check_text"]
+
+
+def test_the_input_format_wins_over_detection_on_standard_input(lookups: Lookups) -> None:
+    invoke("check", "-", "--input-format", "text", stdin=BIB)
+    invoke("check", "-", "--input-format", "bib", stdin=PASTED)
+
+    assert [call["function"] for call in lookups.calls] == ["check_text", "check_bib_text"]
+
+
+def test_a_pdf_can_come_from_standard_input(lookups: Lookups) -> None:
+    data = b"%PDF-1.4\n% a stand-in for a real file\n"
+
+    result = invoke_bytes("check", "-", "--input-format", "pdf", stdin=data)
+
+    assert result.exit_code == 1
+    call = lookups.calls[0]
+    assert call["function"] == "check_pdf"
+    assert call["pdf"] == data
+    assert call["path"].name == "stdin.pdf"
+    assert call["input_name"] == "<stdin>"
+    # The temporary copy is gone once the check is over.
+    assert not call["path"].exists()
+
+
+def test_an_empty_pdf_on_standard_input_is_an_error(lookups: Lookups) -> None:
+    result = invoke_bytes("check", "-", "--input-format", "pdf", stdin=b"")
+    assert result.exit_code == 2
+    assert "standard input is empty" in error_line(result)
+    assert lookups.calls == []
+
+
+def test_standard_input_larger_than_a_text_file_may_be_is_refused(lookups: Lookups) -> None:
+    result = invoke("check", "-", stdin="x" * (10 * 1024 * 1024 + 1))
+    assert result.exit_code == 2
+    assert error_line(result) == "Error: standard input is larger than 10 MB"
+    assert lookups.calls == []
+
+
+def test_standard_input_up_to_the_limit_is_read(
+    lookups: Lookups, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("citevet.extract.bib.MAX_FILE_BYTES", len(PASTED.encode()))
+    invoke("check", "-", stdin=PASTED)
+    invoke("check", "-", stdin=PASTED + " ")
+    assert [call["function"] for call in lookups.calls] == ["check_text"]
+
+
+def test_a_pdf_on_standard_input_larger_than_a_pdf_file_may_be_is_refused(
+    lookups: Lookups, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = b"%PDF-1.4\n% a stand-in for a real file\n"
+    monkeypatch.setattr("citevet.extract.pdf.DEFAULT_MAX_BYTES", len(data) - 1)
+    result = invoke_bytes("check", "-", "--input-format", "pdf", stdin=data)
+    assert result.exit_code == 2
+    assert (
+        error_line(result) == f"Error: standard input is larger than {(len(data) - 1) / 1e6:g} MB"
+    )
+    assert lookups.calls == []
+
+
+# --- language-model help ----------------------------------------------------------------------
+
+
+def llm_report() -> Report:
+    report = sample_report()
+    stats = report.stats.model_copy(
+        update={"llm_calls": 3, "llm_tokens": 4512, "llm_cache_hits": 2}
+    )
+    return report.model_copy(update={"stats": stats})
+
+
+def test_llm_needs_a_groq_key(lookups: Lookups, bib: Path) -> None:
+    result = invoke("check", str(bib), "--llm")
+
+    assert result.exit_code == 2
+    assert error_line(result) == (
+        "Error: --llm needs a Groq API key: set GROQ_API_KEY in the environment or in a .env "
+        "file (free at console.groq.com)"
+    )
+    assert lookups.calls == []
+
+
+def test_llm_turned_on_in_the_environment_needs_a_key_too(
+    lookups: Lookups, bib: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CITEVET_LLM", "true")
+
+    result = invoke("check", str(bib))
+
+    assert result.exit_code == 2
+    assert error_line(result).startswith("Error: CITEVET_LLM needs a Groq API key")
+    assert invoke("check", str(bib), "--no-llm").exit_code == 1
+    assert lookups.settings.llm is False
+
+
+def test_llm_with_a_key_prints_how_much_it_was_used(
+    lookups: Lookups, bib: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", GROQ_KEY)
+    lookups.report = llm_report()
+
+    result = invoke("check", str(bib), "--llm", "--verbose")
+
+    assert result.exit_code == 1
+    assert lookups.settings.llm is True
+    assert "3 LLM calls (4,512 tokens); 2 answers taken from the cache" in result.stderr
+    assert "Language model: 3 LLM calls (4,512 tokens)" in result.stdout
+    assert GROQ_KEY not in result.stdout + result.stderr
+
+
+def test_the_llm_note_says_when_help_stopped(
+    lookups: Lookups, bib: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", GROQ_KEY)
+    report = sample_report()
+    lookups.report = report.model_copy(
+        update={
+            "stats": RunStats(
+                references=10,
+                llm_calls=40,
+                llm_tokens=61_000,
+                llm_unavailable="this run's limit of 40 language-model requests is used up",
+            )
+        }
+    )
+
+    result = invoke("check", str(bib), "--llm")
+
+    assert (
+        "40 LLM calls (61,000 tokens); language-model help stopped: this run's limit of 40 "
+        "language-model requests is used up"
+    ) in " ".join(result.stderr.split())
+
+
+def test_no_note_without_llm_or_when_quiet(
+    lookups: Lookups, bib: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", GROQ_KEY)
+    lookups.report = llm_report()
+
+    without = invoke("check", str(bib))
+    quiet = invoke("check", str(bib), "--llm", "--quiet", "-f", "json")
+
+    assert "LLM call" not in without.stderr
+    assert quiet.stderr == ""
+    assert json.loads(quiet.stdout)["stats"]["llm_calls"] == 3
+
+
+def test_an_offline_llm_run_needs_no_key(lookups: Lookups, bib: Path) -> None:
+    result = invoke("check", str(bib), "--llm", "--offline")
+
+    assert result.exit_code == 1
+    assert lookups.settings.llm is True
+    assert lookups.settings.offline is True
 
 
 # --- formats and output -----------------------------------------------------------------------
@@ -606,7 +895,17 @@ def test_help_lists_the_commands() -> None:
     assert "check" in result.stdout
     assert "cache" in result.stdout
     check_help = invoke("check", "--help").stdout
-    for option in ("--format", "--output", "--fail-on", "--sources", "--only-problems"):
+    options = (
+        "--format",
+        "--output",
+        "--fail-on",
+        "--sources",
+        "--only-problems",
+        "--input-format",
+        "--llm",
+        "--no-llm",
+    )
+    for option in options:
         assert option in check_help
 
 

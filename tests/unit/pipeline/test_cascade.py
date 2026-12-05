@@ -1160,3 +1160,183 @@ async def test_identifiers_only_mode_still_resolves_dois(fakes: Fakes, settings:
 
     assert result.verdict is Verdict.VERIFIED
     assert "semanticscholar" not in fakes.asked()
+
+
+# --- references printed without a title ---------------------------------------------------------
+
+
+async def test_reference_without_a_title_is_verified_by_its_coordinates(
+    fakes: Fakes, settings: Settings
+) -> None:
+    from citevet.extract.text import references_from_text
+    from citevet.pipeline.parse import parse_printed
+
+    printed = "[7] K. S. Novoselov, A. K. Geim, S. V. Morozov et al., Science 306, 666 (2004)."
+    [ref] = parse_printed(references_from_text(printed)[0])
+    graphene = record(
+        "Electric Field Effect in Atomically Thin Carbon Films",
+        doi="10.1126/science.1102896",
+        authors=names("K. S. Novoselov", "A. K. Geim", "S. V. Morozov"),
+        year=2004,
+        years=[2004],
+        venue="Science",
+        volume="306",
+        pages="666-669",
+        type=WorkType.ARTICLE,
+    )
+    crossref = FakeCrossref(fakes, results=[graphene])
+
+    result = await Cascade(every_source(fakes, crossref=crossref), settings).check(ref)
+
+    assert result.verdict is Verdict.VERIFIED
+    assert result.match is not None
+    assert result.match.work.doi == "10.1126/science.1102896"
+
+
+async def test_title_less_reference_with_the_wrong_page_is_not_accepted(
+    fakes: Fakes, settings: Settings
+) -> None:
+    from citevet.extract.text import references_from_text
+    from citevet.pipeline.parse import parse_printed
+
+    [ref] = parse_printed(references_from_text("[7] K. S. Novoselov, Science 306, 999 (2004).")[0])
+    other = record(
+        "Electric Field Effect in Atomically Thin Carbon Films",
+        doi="10.1126/science.1102896",
+        authors=names("K. S. Novoselov", "A. K. Geim"),
+        year=2004,
+        years=[2004],
+        venue="Science",
+        volume="306",
+        pages="666-669",
+        type=WorkType.ARTICLE,
+    )
+    crossref = FakeCrossref(fakes, results=[other])
+
+    result = await Cascade(every_source(fakes, crossref=crossref), settings).check(ref)
+
+    assert result.verdict is not Verdict.VERIFIED
+
+
+async def test_openalex_looks_up_a_reference_located_by_its_numbers(
+    fakes: Fakes, settings: Settings
+) -> None:
+    from citevet.extract.text import references_from_text
+    from citevet.models import Author
+    from citevet.pipeline.parse import parse_printed
+
+    printed = "[61] J. Aasi et al., Classical Quantum Gravity 32, 074001 (2015)."
+    [ref] = parse_printed(references_from_text(printed)[0])
+    advanced_ligo = record(
+        "Advanced LIGO",
+        source="openalex",
+        id="W1529429898",
+        doi="10.1088/0264-9381/32/7/074001",
+        authors=[Author(family="The LIGO Scientific Collaboration"), *names("J. Aasi")],
+        year=2015,
+        years=[2015],
+        venue="Classical and Quantum Gravity",
+        volume="32",
+        pages="074001",
+        type=WorkType.ARTICLE,
+    )
+    openalex = FakeOpenAlex(fakes, results=[advanced_ligo])
+
+    result = await Cascade(every_source(fakes, openalex=openalex), settings).check(ref)
+
+    # Semantic Scholar's word search has nothing to match in a string without a title.
+    assert fakes.asked() == ["crossref", "openalex"]
+    assert result.verdict is Verdict.VERIFIED
+    assert result.match is not None
+    assert result.match.work.id == "W1529429898"
+    [attempt] = [attempt for attempt in result.attempts if attempt.source == "openalex"]
+    assert attempt.query == "volume 32, first page 074001, 2014–2016"
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        pytest.param(
+            "[56] R. W. P. Drever, in Gravitational Radiation, edited by N. Deruelle and T. "
+            "Piran (North-Holland, Amsterdam, 1983), p. 321.",
+            id="chapter",
+        ),
+        pytest.param("[50] R. Schilling (unpublished).", id="no-numbers"),
+    ],
+)
+async def test_openalex_is_not_searched_for_a_reference_without_title_or_numbers(
+    fakes: Fakes, settings: Settings, printed: str
+) -> None:
+    from citevet.extract.text import references_from_text
+    from citevet.pipeline.parse import parse_printed
+
+    [ref] = parse_printed(references_from_text(printed)[0])
+
+    await Cascade(every_source(fakes), settings).check(ref)
+
+    assert "openalex" not in fakes.asked()
+
+
+async def test_a_chapter_printed_without_its_own_title_that_nothing_matches_cannot_be_checked(
+    fakes: Fakes, settings: Settings
+) -> None:
+    from citevet.extract.text import references_from_text
+    from citevet.pipeline.parse import parse_printed
+
+    printed = (
+        "[56] R. W. P. Drever, in Gravitational Radiation, edited by N. Deruelle and T. Piran "
+        "(North-Holland, Amsterdam, 1983), p. 321."
+    )
+    [ref] = parse_printed(references_from_text(printed)[0])
+
+    result = await Cascade(every_source(fakes), settings).check(ref)
+
+    assert (ref.title, ref.venue, ref.year) == (None, "Gravitational Radiation", 1983)
+    assert result.verdict is Verdict.CANT_CHECK
+    assert result.summary.endswith("book chapters are often missing from the databases searched")
+
+
+async def test_authors_and_an_arxiv_id_alone_are_verified_by_the_first_author(
+    fakes: Fakes, settings: Settings
+) -> None:
+    from citevet.extract.text import references_from_text
+    from citevet.pipeline.parse import parse_printed
+
+    printed = "[43] S. Klimenko et al., arXiv:1511.05999 [Phys. Rev. D (to be published)]."
+    [ref] = parse_printed(references_from_text(printed)[0])
+    paper = record(
+        "Method for detection and reconstruction of gravitational wave transients with networks "
+        "of advanced detectors",
+        source="arxiv",
+        arxiv_id="1511.05999",
+        authors=names("S. Klimenko", "G. Vedovato", "M. Drago"),
+        year=2015,
+        years=[2015],
+        type=WorkType.PREPRINT,
+    )
+    arxiv = FakeArxiv(fakes, ids={"1511.05999": paper})
+
+    result = await Cascade(every_source(fakes, arxiv=arxiv), settings).check(ref)
+
+    assert result.verdict is Verdict.VERIFIED
+    assert result.match is not None
+    assert result.match.method == "arxiv_id"
+    assert not result.major_issues
+
+
+async def test_a_located_reference_is_not_called_missing_when_openalex_cannot_look_it_up(
+    fakes: Fakes, settings: Settings
+) -> None:
+    from citevet.extract.text import references_from_text
+    from citevet.pipeline.parse import parse_printed
+
+    [ref] = parse_printed(
+        references_from_text("[1] J. Veitch et al., Phys. Rev. D 91, 042003 (2015).")[0]
+    )
+    openalex = FakeOpenAlex(fakes, results=SourceUnavailable("openalex", "daily budget used up"))
+
+    result = await Cascade(every_source(fakes, openalex=openalex), settings).check(ref)
+
+    assert "semanticscholar" not in fakes.asked()
+    assert result.verdict is Verdict.INCOMPLETE
+    assert "OpenAlex (daily budget used up)" in result.summary

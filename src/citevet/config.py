@@ -128,6 +128,24 @@ class Settings(BaseSettings):
         default=ALL_SOURCES,
         validation_alias=AliasChoices("CITEVET_SOURCES", "sources"),
     )
+    llm: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("CITEVET_LLM", "llm"),
+        description=(
+            "Ask a language model on Groq to parse references the rules cannot. Off by default: "
+            "when on, the reference strings (not the rest of the document) are sent to Groq."
+        ),
+    )
+    groq_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("CITEVET_GROQ_API_KEY", "GROQ_API_KEY", "groq_api_key"),
+    )
+    max_llm_calls: int = Field(
+        default=40,
+        ge=0,
+        validation_alias=AliasChoices("CITEVET_MAX_LLM_CALLS", "max_llm_calls"),
+        description="Most language-model requests one run may send (cached answers are free).",
+    )
 
     @field_validator("sources", mode="before")
     @classmethod

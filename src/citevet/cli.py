@@ -1,8 +1,11 @@
 """The ``citevet`` command line.
 
-``citevet check refs.bib`` checks every entry and prints a report; ``citevet cache`` inspects or
-clears the HTTP cache. Results go to standard output (or ``--output``), while the progress bar,
-log messages and errors go to standard error, so the report can be piped or redirected.
+``citevet check refs.bib`` checks every entry and prints a report; ``paper.pdf``, ``refs.txt``
+and ``refs.md`` work the same way, and ``-`` reads BibTeX or a pasted list from standard input.
+``--llm`` lets a language model on Groq parse the references the rules cannot read and search
+again for those not found. ``citevet cache`` inspects or clears the HTTP cache. Results go to
+standard output (or ``--output``), while the progress bar, log messages, notes and errors go to
+standard error, so the report can be piped or redirected.
 
 Exit status: 0 when no entry matches ``--fail-on``, 1 when some do, 2 when the check could not
 run (bad options, unreadable input, no scholarly source reachable, or an internal error).
@@ -17,11 +20,12 @@ import logging
 import os
 import re
 import sys
+import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Any, NoReturn
+from typing import Annotated, Any, Literal, NoReturn
 
 import typer
 from pydantic import ValidationError
@@ -44,10 +48,10 @@ from citevet.models import CheckResult, Flag, Report, Verdict
 from citevet.net.cache import NotACacheError, SqliteCache, read_info
 from citevet.report import table
 from citevet.report.json import to_json
-from citevet.report.labels import needs_attention, plural, printable
+from citevet.report.labels import llm_note, needs_attention, plural, printable
 from citevet.report.markdown import to_markdown
 
-__all__ = ["EXIT_ERROR", "EXIT_FINDINGS", "EXIT_OK", "OutputFormat", "app", "main"]
+__all__ = ["EXIT_ERROR", "EXIT_FINDINGS", "EXIT_OK", "InputFormat", "OutputFormat", "app", "main"]
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +87,22 @@ _SUFFIX_FORMATS = {
     ".md": OutputFormat.MARKDOWN,
     ".markdown": OutputFormat.MARKDOWN,
 }
+
+
+class InputFormat(StrEnum):
+    """What ``citevet check`` reads: BibTeX, a pasted reference list, or a PDF."""
+
+    BIB = "bib"
+    TEXT = "text"
+    PDF = "pdf"
+
+
+_API_FORMATS: dict[InputFormat, Literal["bib", "text", "pdf"]] = {
+    InputFormat.BIB: "bib",
+    InputFormat.TEXT: "text",
+    InputFormat.PDF: "pdf",
+}
+_STDIN_PDF_NAME = "stdin.pdf"
 
 app = typer.Typer(
     name="citevet",
@@ -271,10 +291,10 @@ def _root(
         ),
     ] = None,
 ) -> None:
-    """Check every reference in a .bib file against scholarly databases.
+    """Check the references of a .bib file, a PDF or a pasted list against scholarly databases.
 
-    Each entry gets a verdict (verified, mismatch, not found, can't check or incomplete) with
-    the differences found and a link to the matching record.
+    Each reference gets a verdict (verified, mismatch, not found, can't check or incomplete)
+    with the differences found and a link to the matching record.
     """
 
 
@@ -289,10 +309,27 @@ def check(
         str,
         typer.Argument(
             metavar="PATH",
-            help="The .bib file to check, or - to read BibTeX from standard input.",
+            help=(
+                "The file to check (.bib, .pdf, .txt or .md), or - to read standard input: "
+                "BibTeX when it starts with @, otherwise a pasted reference list."
+            ),
             show_default=False,
         ),
     ],
+    input_format: Annotated[
+        InputFormat | None,
+        typer.Option(
+            "--input-format",
+            "-i",
+            case_sensitive=False,
+            metavar="FORMAT",
+            help=(
+                "bib, text or pdf: how to read PATH. Default: from its name (.bib; .pdf; .txt, "
+                ".md), or for standard input from its first character."
+            ),
+            show_default=False,
+        ),
+    ] = None,
     output_format: Annotated[
         OutputFormat | None,
         typer.Option(
@@ -367,6 +404,18 @@ def check(
             show_default=False,
         ),
     ] = None,
+    llm: Annotated[
+        bool | None,
+        typer.Option(
+            "--llm/--no-llm",
+            help=(
+                "Let a language model on Groq read the references the rules cannot and search "
+                "again for references not found. Needs GROQ_API_KEY; the reference strings "
+                "(nothing else from the document) are sent to Groq. Default: CITEVET_LLM, off."
+            ),
+            show_default=False,
+        ),
+    ] = None,
     only_problems: Annotated[
         bool,
         typer.Option("--only-problems", help="Leave out verified entries with nothing to fix."),
@@ -383,7 +432,8 @@ def check(
         ),
     ] = False,
 ) -> None:
-    """Check every entry of a .bib file and report what needs fixing."""
+    """Check every reference of a .bib file, a PDF or a pasted list and report what needs
+    fixing."""
     if quiet and verbose:
         _fail("--quiet and --verbose cannot be used together")
     if output is not None and str(output) == "-":
@@ -402,6 +452,7 @@ def check(
         cache_path=cache_path,
         concurrency=concurrency,
         contact_email=email.strip() if email else None,
+        llm=llm,
     )
     if settings.offline and not settings.use_cache:
         first = "--offline" if offline else "CITEVET_OFFLINE"
@@ -410,18 +461,33 @@ def check(
             f"{first} and {second} cannot be used together: an offline run answers only "
             "from the cache"
         )
+    if settings.llm and not settings.offline and not _has_groq_key(settings):
+        flag = "--llm" if llm else "CITEVET_LLM"
+        _fail(
+            f"{flag} needs a Groq API key: set GROQ_API_KEY in the environment or in a .env "
+            "file (free at console.groq.com)"
+        )
     errors = Console(stderr=True)
     with _logging_to(errors, verbose=verbose, quiet=quiet):
         logger.debug(
-            "sources %s; cache %s; offline %s; concurrency %d",
+            "sources %s; cache %s; offline %s; concurrency %d; language model %s",
             ", ".join(settings.sources),
             settings.cache_path if settings.use_cache else "off",
             settings.offline,
             settings.concurrency,
+            "on" if settings.llm else "off",
         )
-        report = _run(source, settings, errors, progress=not quiet and errors.is_terminal)
+        report = _run(
+            source,
+            settings,
+            errors,
+            progress=not quiet and errors.is_terminal,
+            input_format=input_format,
+        )
         report_format = output_format or _format_for(output)
         _emit(report, report_format, output, only_problems=only_problems, verbose=verbose)
+    if settings.llm and not quiet:
+        errors.print(Text(llm_note(report.stats)), soft_wrap=True)
     if output is not None and not quiet:
         errors.print(Text(f"Wrote the {report_format} report to {output}"), soft_wrap=True)
     if _nothing_checked(report):
@@ -458,12 +524,17 @@ def _unreachable_message(settings: Settings) -> str:
     return f"couldn't reach the scholarly sources; nothing was checked — {hint}"
 
 
+def _has_groq_key(settings: Settings) -> bool:
+    key = settings.groq_api_key
+    return key is not None and bool(key.get_secret_value().strip())
+
+
 def _input_file(path: str) -> Path:
     source = Path(path)
     if not source.exists():
         _fail(f"{path}: no such file")
     if source.is_dir():
-        _fail(f"{path} is a directory; give the path of a .bib file")
+        _fail(f"{path} is a directory; give the path of a .bib, .pdf, .txt or .md file")
     return source
 
 
@@ -474,35 +545,108 @@ def _same_file(first: Path, second: Path) -> bool:
         return False
 
 
-def _run(source: Path | None, settings: Settings, console: Console, *, progress: bool) -> Report:
-    """Check the input file, or BibTeX from standard input when ``source`` is None."""
+def _run(
+    source: Path | None,
+    settings: Settings,
+    console: Console,
+    *,
+    progress: bool,
+    input_format: InputFormat | None,
+) -> Report:
+    """Check the input file, or standard input when ``source`` is None."""
     # Loaded only when a check runs, so --help, --version and the cache commands start quickly.
     from citevet import api
 
     try:
         if source is None:
-            text = _read_stdin(console)
-            with _progress(console, "standard input", enabled=progress) as on_result:
-                return api.check_bib_text(
-                    text, settings=settings, input_name=STDIN_NAME, on_result=on_result
-                )
+            return _run_stdin(settings, console, progress=progress, input_format=input_format)
+        if input_format is None and api.input_format_for(source) is None:
+            _fail(
+                f"Cannot check {source.name}: only .bib, .pdf, .txt and .md files are "
+                "supported; name the format with --input-format bib, text or pdf"
+            )
+        chosen = _API_FORMATS[input_format] if input_format is not None else None
         with _progress(console, source.name, enabled=progress) as on_result:
-            return api.check_path(source, settings=settings, on_result=on_result)
+            return api.check_path(
+                source, settings=settings, on_result=on_result, input_format=chosen
+            )
     except CiteVetError as exc:
         _fail(str(exc))
 
 
+def _run_stdin(
+    settings: Settings, console: Console, *, progress: bool, input_format: InputFormat | None
+) -> Report:
+    """Check standard input: BibTeX when it starts with ``@``, else a pasted reference list,
+    unless ``input_format`` says otherwise. A PDF is saved to a temporary file first."""
+    from citevet import api
+
+    if input_format is InputFormat.PDF:
+        data = _read_stdin_bytes()
+        with tempfile.TemporaryDirectory(prefix="citevet-") as folder:
+            pdf = Path(folder) / _STDIN_PDF_NAME
+            pdf.write_bytes(data)
+            with _progress(console, "standard input", enabled=progress) as on_result:
+                return api.check_pdf(
+                    pdf, settings=settings, input_name=STDIN_NAME, on_result=on_result
+                )
+    text = _read_stdin(console)
+    if input_format is None:
+        input_format = InputFormat.BIB if text.lstrip().startswith("@") else InputFormat.TEXT
+    check = api.check_bib_text if input_format is InputFormat.BIB else api.check_text
+    with _progress(console, "standard input", enabled=progress) as on_result:
+        return check(text, settings=settings, input_name=STDIN_NAME, on_result=on_result)
+
+
 def _read_stdin(console: Console) -> str:
+    """Standard input as text; more than a .bib or text file may hold is refused unread."""
+    from citevet.extract.bib import MAX_FILE_BYTES
+
     stream = sys.stdin
     if stream is None:
-        _fail("there is no standard input to read BibTeX from")
+        _fail("there is no standard input to read references from")
     if stream.isatty():
         end = "Ctrl-Z then Enter" if os.name == "nt" else "Ctrl-D"
-        console.print(Text(f"Reading BibTeX from standard input; end with {end}.", style="dim"))
+        console.print(
+            Text(
+                f"Reading BibTeX or a reference list from standard input; end with {end}.",
+                style="dim",
+            )
+        )
+    # One byte (or character, for a stream without bytes underneath) past the limit is enough
+    # to know the input is too large.
+    buffer = getattr(stream, "buffer", None)
     try:
-        return stream.read()
+        if buffer is None:
+            text = stream.read(MAX_FILE_BYTES + 1)
+            size = len(text)
+        else:
+            data: bytes = buffer.read(MAX_FILE_BYTES + 1)
+            size = len(data)
+            text = data.decode(stream.encoding or "utf-8", stream.errors or "strict")
     except UnicodeDecodeError:
-        _fail("standard input is not UTF-8 text; save it as a .bib file and pass its path")
+        _fail("standard input is not UTF-8 text; save it as a file and pass its path")
+    if size > MAX_FILE_BYTES:
+        _fail(f"standard input is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB")
+    return text
+
+
+def _read_stdin_bytes() -> bytes:
+    """Standard input as bytes; more than a PDF file may hold is refused unread."""
+    from citevet.extract.pdf import DEFAULT_MAX_BYTES
+
+    stream = sys.stdin
+    buffer = getattr(stream, "buffer", None) if stream is not None else None
+    if buffer is None:
+        _fail("there is no standard input to read a PDF from")
+    if stream.isatty():
+        _fail("standard input is a terminal; pipe the PDF in or pass its path")
+    data = buffer.read(DEFAULT_MAX_BYTES + 1)
+    if not isinstance(data, bytes) or not data:
+        _fail("standard input is empty; pass the PDF's path instead")
+    if len(data) > DEFAULT_MAX_BYTES:
+        _fail(f"standard input is larger than {DEFAULT_MAX_BYTES / 1_000_000:g} MB")
+    return data
 
 
 def _emit(

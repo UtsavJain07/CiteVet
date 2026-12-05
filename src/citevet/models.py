@@ -143,6 +143,10 @@ class Reference(_Model):
     fields: dict[str, str] = Field(default_factory=dict)
     """The BibTeX fields (lower-case names) after LaTeX decoding, without local-only ones."""
     location: Location | None = None
+    parsed_by: Literal["rules", "llm"] | None = None
+    """For a reference taken from text: what read its title, authors, year and venue out of
+    the printed string, the rules parser or a language model. ``None`` for BibTeX entries and
+    for strings that are searched as printed."""
 
 
 class Work(_Model):
@@ -213,11 +217,30 @@ class Match(_Model):
 
     work: Work
     method: str
-    """How it was found: ``doi``, ``arxiv_id``, ``isbn``, ``search`` or ``title``."""
+    """How it was found: ``doi``, ``arxiv_id``, ``isbn``, ``search`` or ``title``, or ``agent``
+    when the recovery agent's searches found it."""
     title_score: float
     """0-100 similarity between the cited title (or raw string) and the record's title."""
     author_match: bool
     """Whether the record's first author appears among the cited authors."""
+
+
+class AgentStep(_Model):
+    """One step of the recovery agent: the action the language model chose and what it found.
+
+    The model only picks the action. CiteVet runs it against the scholarly sources, and a record
+    becomes the match only when it passes the same verification as every other candidate.
+    """
+
+    action: str
+    """``search_title``, ``search_author_year``, ``lookup_doi``, ``lookup_arxiv`` or ``stop``."""
+    args: dict[str, str | int | None] = Field(default_factory=dict)
+    """The arguments chosen for the action: ``source``, ``title``, ``surname``, ``year``,
+    ``keywords``, ``doi``, ``arxiv_id``, or the ``reason`` for stopping."""
+    observation_summary: str = ""
+    """What running the action found, in one line."""
+    accepted: bool = False
+    """Whether a record found by this step passed verification and became the match."""
 
 
 class CheckResult(_Model):
@@ -234,6 +257,9 @@ class CheckResult(_Model):
     """DOI of the version of record when the cited item is a preprint that has one."""
     duplicate_of: str | None = None
     """``Reference.id`` of an earlier entry that points to the same work."""
+    agent_trace: list[AgentStep] = Field(default_factory=list)
+    """The recovery agent's steps, when language-model help is on and the lookups found no
+    match; empty otherwise."""
 
     @property
     def major_issues(self) -> list[Issue]:
@@ -257,6 +283,14 @@ class RunStats(_Model):
     references: int = 0
     seconds: float = 0.0
     sources: dict[str, SourceStats] = Field(default_factory=dict)
+    llm_calls: int = 0
+    """Requests sent to the language model (answers taken from its cache not included)."""
+    llm_tokens: int = 0
+    """Prompt and answer tokens those requests used, the model's reasoning included."""
+    llm_cache_hits: int = 0
+    """Language-model answers taken from the cache instead of being asked for again."""
+    llm_unavailable: str | None = None
+    """Why language-model help stopped during the run, if it did."""
 
 
 class Report(_Model):
