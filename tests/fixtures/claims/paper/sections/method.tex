@@ -1,0 +1,20 @@
+\section{Method}
+We train on hourly gauge records, as in Fig.~\ref{fig:data}.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{gauges.png}
+\caption{Gauge records used for training, following \citet{pugh2014sea}.}
+\label{fig:data}
+\end{figure}
+\begin{table}[h]
+\begin{tabular}{ll}
+Harmonic \citep{foreman1977manual} & 0.21 \\
+LSTM \citep{hochreiter1997lstm} & 0.17 \\
+\end{tabular}
+\caption{Errors in metres.}
+\end{table}
+The loss is
+\begin{equation}
+L = \frac{1}{n}\sum_i (y_i - \hat{y}_i)^2.
+\end{equation}
+It is minimised with Adam \citep{kingma2015adam}.

@@ -1,0 +1,26 @@
+\documentclass{article}
+\usepackage{natbib}
+\usepackage{graphicx}
+\newcommand{\model}{\textsc{TideNet}\xspace}
+\newcommand{\hidenote}[1]{}
+\title{Forecasting Coastal Tides with Neural Networks}
+\author{A. Writer}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Tide forecasts matter for harbours \citep{pugh2014sea}. We present \model, a neural
+forecaster that beats harmonic analysis \citep[see][]{foreman1977manual}.
+\end{abstract}
+
+\input{sections/introduction}
+\include{sections/method}
+
+\section{Conclusion}
+\model is accurate.\footnote{Code follows the style of \citet{vaswani2017attention}.}
+Future work will add storm surge data \hidenote{find a citation}.
+
+% \cite{commented2000} is not read.
+\bibliographystyle{plainnat}
+\bibliography{refs}
+\end{document}
