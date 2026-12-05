@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from urllib.parse import urlsplit
 
+from citevet.extract.rules import printed_as_chapter, printed_without_title
 from citevet.models import Reference
 
 
@@ -135,6 +136,20 @@ _WEB_WORDS_RE = re.compile(
     r"|\byoutube\b|\bpodcast\b",
     re.IGNORECASE,
 )
+# What a printed reference says about the kind of work when there is no entry type to read.
+_THESIS_RE = re.compile(r"\b(?:thesis|dissertation|habilitationsschrift)\b", re.IGNORECASE)
+_REPORT_RE = re.compile(
+    r"\b(?:technical|tech\.?|research|internal)\s+rep(?:ort\b|\.)"
+    r"|\b(?:working|white|discussion)\s+paper\b|\bunpublished\b|\bmanuscript\b",
+    re.IGNORECASE,
+)
+# Publishers of books, as printed after a title; capitalised, as names are.
+_BOOK_PUBLISHER_RE = re.compile(
+    r"\b(?:Press|Publishers?|Publishing|Verlag|Springer|Wiley|Elsevier|Routledge|Pearson"
+    r"|Prentice[\s-]Hall|McGraw[\s-]Hill|Addison[\s-]Wesley|O['’]Reilly|Penguin|Macmillan"
+    r"|Palgrave|SAGE|Taylor\s*(?:&|and)\s*Francis|CRC|Norton|Blackwell|De\s+Gruyter|Brill"
+    r"|Kluwer|Morgan\s+Kaufmann|World\s+Scientific|Dover)\b"
+)
 
 _SOFTWARE_HOSTS = (
     "github.com",
@@ -202,11 +217,25 @@ def classify(ref: Reference) -> Classification:
     that links its code, or a Zotero export that stamps ``urldate`` on every entry, is still a
     paper. An ISBN makes a book only of an entry that could be one (see :func:`_isbn_of_book`):
     the ISBN on a paper or chapter is its volume's, as in ACM's exports of conference papers.
+
+    A reference taken from text (no entry type) has only its printed string to go by. Its venue
+    presents it as published, the string itself is searched for the clues of rules 2, 3 and 6,
+    and rules 7 and 8 read the kind from it (see :func:`_printed_kind`). Rules 9 and 10 do not
+    apply: without a title, the string is searched as printed, and the missing type says
+    nothing about the work, which is taken for a paper unless the string says otherwise. A
+    journal article printed without its title (``A. Einstein, Ann. Phys. 17, 891 (1905).``,
+    see :func:`~citevet.extract.rules.printed_without_title`) names its journal, volume and
+    page, so it is a published paper whatever links follow it. A chapter printed without a
+    title of its own (``R. W. P. Drever, in Gravitational Radiation, edited by N. Deruelle and
+    T. Piran (North-Holland, Amsterdam, 1983).``, see
+    :func:`~citevet.extract.rules.printed_as_chapter`) is a chapter, with the low coverage of
+    rule 7.
     """
     entry_type = (ref.entry_type or "").lower()
-    type_kind = _kind_of_type(entry_type)
+    printed = _printed(ref)
+    type_kind = _printed_kind(ref) if printed else _kind_of_type(entry_type)
     if ref.doi or ref.arxiv_id:
-        if ref.arxiv_id and type_kind in (Kind.OTHER, Kind.WEB):
+        if ref.arxiv_id and (printed or type_kind in (Kind.OTHER, Kind.WEB)):
             type_kind = Kind.PAPER
         elif type_kind is Kind.OTHER and _isbn_of_book(ref, entry_type):
             type_kind = Kind.BOOK
@@ -225,6 +254,12 @@ def classify(ref: Reference) -> Classification:
                 kind, checkable=False, low_coverage=False, reason=_NOT_COVERED[kind]
             )
 
+    if printed:
+        if type_kind in _LOW_COVERAGE:
+            return Classification(
+                type_kind, checkable=True, low_coverage=True, reason=_LOW_COVERAGE[type_kind]
+            )
+        return Classification(type_kind, checkable=True, low_coverage=False, reason=None)
     if not ref.title and not _isbn_of_book(ref, entry_type):
         return Classification(type_kind, checkable=False, low_coverage=False, reason=_NO_TITLE)
     low_coverage_kind = _low_coverage_kind(ref, entry_type)
@@ -232,6 +267,36 @@ def classify(ref: Reference) -> Classification:
         reason = _LOW_COVERAGE[low_coverage_kind]
         return Classification(low_coverage_kind, checkable=True, low_coverage=True, reason=reason)
     return Classification(Kind.PAPER, checkable=True, low_coverage=False, reason=None)
+
+
+def _printed(ref: Reference) -> bool:
+    """Whether ``ref`` was taken from text (a PDF or a pasted list): it has no entry type."""
+    return ref.entry_type is None
+
+
+def _printed_text(ref: Reference) -> tuple[str, ...]:
+    """The printed string of a reference taken from text, to search for clues; nothing for a
+    BibTeX entry, whose fields are searched instead."""
+    return (ref.raw,) if _printed(ref) else ()
+
+
+def _printed_kind(ref: Reference) -> Kind:
+    """The kind of work a printed reference names: a chapter when it names the book it is in
+    and no title of its own, a thesis or report when the string says so ("PhD thesis",
+    "Technical Report"), a book when it carries the book's ISBN or a publisher and no journal
+    or proceedings, otherwise a paper. A clue read wrongly costs little: it can only turn "not
+    found" into "can't check"."""
+    if _journal_article_without_title(ref):
+        return Kind.PAPER
+    if _chapter_without_title(ref):
+        return Kind.CHAPTER
+    if _THESIS_RE.search(ref.raw):
+        return Kind.THESIS
+    if _REPORT_RE.search(ref.raw):
+        return Kind.REPORT
+    if not ref.venue and (_isbn_of_book(ref, "") or _BOOK_PUBLISHER_RE.search(ref.raw)):
+        return Kind.BOOK
+    return Kind.PAPER
 
 
 def _kind_of_type(entry_type: str) -> Kind:
@@ -302,14 +367,30 @@ def _is_generic(entry_type: str) -> bool:
 
 
 def _presented_as_published(ref: Reference, entry_type: str) -> bool:
-    """A typed entry with a journal, proceedings, school or publisher that is not a code host
-    or a patent office: it describes a published work, whatever its links say."""
-    if _is_generic(entry_type):
+    """A typed entry, or a reference taken from text, with a journal, proceedings, school or
+    publisher that is not a code host or a patent office: it describes a published work,
+    whatever its links say."""
+    if _is_generic(entry_type) and not _printed(ref):
         return False
+    if _journal_article_without_title(ref):
+        return True
     containers = [name for name in (ref.venue, ref.publisher) if name]
     return bool(containers) and not any(
         _CODE_HOST_NAME_RE.search(name) or _PATENT_RE.search(name) for name in containers
     )
+
+
+def _journal_article_without_title(ref: Reference) -> bool:
+    """Whether ``ref`` is taken from text and printed as authors, journal, volume, page and year
+    without a title: "K. S. Novoselov et al., Science 306, 666 (2004)"."""
+    return _printed(ref) and not ref.title and printed_without_title(ref.raw) is not None
+
+
+def _chapter_without_title(ref: Reference) -> bool:
+    """Whether ``ref`` is taken from text and printed as authors, then the book they wrote a
+    chapter in, without a title of its own: "R. W. P. Drever, in Gravitational Radiation,
+    edited by N. Deruelle and T. Piran (North-Holland, Amsterdam, 1983)"."""
+    return _printed(ref) and not ref.title and printed_as_chapter(ref.raw) is not None
 
 
 def _texts(ref: Reference, *names: str) -> list[str]:
@@ -321,6 +402,7 @@ def _mentions_patent(ref: Reference) -> bool:
     texts = [
         *_texts(ref, "title", "note", "howpublished", "number", "type", "publisher"),
         ref.venue or "",
+        *_printed_text(ref),
     ]
     return any(_PATENT_RE.search(text) for text in texts)
 
@@ -331,6 +413,7 @@ def _mentions_standard(ref: Reference) -> bool:
         *_texts(ref, "organization", "institution", "publisher"),
         ref.venue or "",
         *(author.family for author in ref.authors),
+        *_printed_text(ref),
     ]
     if any(_STANDARD_RE.search(text) for text in texts):
         return True
@@ -363,7 +446,7 @@ def _looks_like_web_page(ref: Reference) -> bool:
     if _texts(ref, "urldate", "lastchecked"):
         return True
     notes = _texts(ref, "note", "howpublished")
-    if any(_ACCESS_NOTE_RE.search(text) for text in notes):
+    if any(_ACCESS_NOTE_RE.search(text) for text in (*notes, *_printed_text(ref))):
         return True
     if not _is_generic((ref.entry_type or "").lower()):
         return False
