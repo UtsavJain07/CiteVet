@@ -4,9 +4,11 @@ The page is self-contained: its styles are inline, it loads no fonts, scripts or
 it reads the same in light and dark mode. Entries that need attention come first, in the order
 of the Markdown report, each with its verdict, where it is in the input (the line of a .bib
 entry, the page of a PDF), the summary, the issues (major first), flags, the evidence link and
-what a language model contributed. The requests made to each source, the recovery agent's
-steps and the entry as written are folded away under each entry, and verified entries follow in
-a folded section of their own.
+what a language model contributed. With the claim check on, each entry also lists its claims:
+every citing sentence with its label, the quote from the abstract and the reason, folded away
+unless the abstract does not support one of them. The requests made to each source, the
+recovery agent's steps and the entry as written are folded away under each entry, and verified
+entries follow in a folded section of their own.
 
 Text from the input and from scholarly records is escaped everywhere and loses its control
 characters, and links are made only for http(s) URLs, with ``rel="noopener noreferrer"``. The
@@ -26,12 +28,26 @@ from collections.abc import Mapping, Sequence
 from urllib.parse import urlsplit
 
 from citevet import PROJECT_URL
-from citevet.models import CheckResult, Flag, Report, RunStats, Severity, Verdict
+from citevet.models import (
+    CheckResult,
+    ClaimCheck,
+    ClaimLabel,
+    Flag,
+    Report,
+    RunStats,
+    Severity,
+    Verdict,
+)
 from citevet.report.labels import (
+    CLAIM_LABELS,
     VERDICT_LABELS,
     FlagLabel,
     agent_step_text,
     attempt_text,
+    claim_counts_text,
+    claim_location_text,
+    claim_summary,
+    claims_in_order,
     doi_url,
     duration_text,
     evidence_url,
@@ -53,7 +69,7 @@ from citevet.report.labels import (
 )
 from citevet.text import collapse_ws, truncate
 
-__all__ = ["STYLESHEET", "VERDICT_CLASSES", "report_body", "to_html"]
+__all__ = ["CLAIM_CLASSES", "STYLESHEET", "VERDICT_CLASSES", "report_body", "to_html"]
 
 VERDICT_CLASSES: dict[Verdict, str] = {
     Verdict.VERIFIED: "cv-verified",
@@ -63,6 +79,13 @@ VERDICT_CLASSES: dict[Verdict, str] = {
     Verdict.INCOMPLETE: "cv-incomplete",
 }
 """The class that gives each verdict its colour, on entries and on badges."""
+
+CLAIM_CLASSES: dict[ClaimLabel, str] = {
+    ClaimLabel.SUPPORTED: "cv-verified",
+    ClaimLabel.NOT_SUPPORTED: "cv-not-found",
+    ClaimLabel.CANT_TELL: "cv-unknown",
+}
+"""The class that gives each claim label its colour."""
 
 _TITLE_LIMIT = 400
 _RAW_LIMIT = 3000
@@ -146,6 +169,7 @@ code, pre {
   background: var(--cv-tone-bg);
 }
 .cv-verified { --cv-tone: var(--cv-verified); --cv-tone-bg: var(--cv-verified-bg); }
+.cv-unknown { --cv-tone: var(--cv-muted); --cv-tone-bg: var(--cv-soft); }
 .cv-mismatch { --cv-tone: var(--cv-mismatch); --cv-tone-bg: var(--cv-mismatch-bg); }
 .cv-not-found { --cv-tone: var(--cv-not-found); --cv-tone-bg: var(--cv-not-found-bg); }
 .cv-cant-check { --cv-tone: var(--cv-cant-check); --cv-tone-bg: var(--cv-cant-check-bg); }
@@ -177,6 +201,16 @@ code, pre {
   border-radius: 0.375rem;
   white-space: pre-wrap;
 }
+.cv-claims > ul { list-style: none; padding-left: 0; }
+.cv-claim {
+  margin: 0.5rem 0 0;
+  padding-left: 0.6rem;
+  border-left: 0.2rem solid var(--cv-tone, var(--cv-line));
+}
+.cv-claim-label { font-weight: 600; color: var(--cv-tone); }
+.cv-claim p { margin: 0.15rem 0 0; }
+.cv-quote { font-style: italic; }
+.cv-reason { color: var(--cv-muted); }
 .cv-folded > summary { cursor: pointer; margin: 2rem 0 0.75rem; }
 .cv-folded > summary h2 { display: inline; margin: 0; }
 .cv-notes {
@@ -298,6 +332,9 @@ def _header(report: Report) -> str:
     flags = flag_counts(report)
     if flags:
         lines.append(f'<p class="cv-meta">Flags: {" · ".join(phrase for _, phrase in flags)}</p>')
+    claims = claim_summary(report)
+    if claims:
+        lines.append(f'<p class="cv-meta">{_text(claims)}</p>')
     stats = report.stats
     if stats.llm_calls or stats.llm_cache_hits or stats.llm_unavailable:
         lines.append(f'<p class="cv-meta">Language model: {_text(llm_note(stats))}</p>')
@@ -341,6 +378,8 @@ def _entry(result: CheckResult, anchors: Mapping[str, str], *, attention: bool) 
     url = evidence_url(result)
     if url:
         lines.append(f'<p class="cv-evidence">Evidence: {_link(url, _shorten(url))}</p>')
+    if result.claims:
+        lines.append(_claims(result.claims))
     if result.agent_trace:
         steps = (
             f"<li>{_inline(agent_step_text(step, number))}</li>"
@@ -357,6 +396,37 @@ def _entry(result: CheckResult, anchors: Mapping[str, str], *, attention: bool) 
         lines.append(_folded("As written in the input", f'<pre dir="auto">{_text(raw)}</pre>'))
     lines.append("</li>")
     return "\n".join(lines)
+
+
+def _claims(claims: Sequence[ClaimCheck]) -> str:
+    """The claims of an entry, folded away unless the abstract does not support one."""
+    ordered_claims = claims_in_order(claims)
+    items = "".join(_claim(claim) for claim in ordered_claims)
+    opened = " open" if any(c.label is ClaimLabel.NOT_SUPPORTED for c in claims) else ""
+    return (
+        f'<details class="cv-more cv-claims"{opened}>'
+        f"<summary>{_text(claim_counts_text(ordered_claims))}</summary>"
+        f"<ul>{items}</ul></details>"
+    )
+
+
+def _claim(claim: ClaimCheck) -> str:
+    label = CLAIM_LABELS[claim.label]
+    head = (
+        f'<span class="cv-claim-label"><span aria-hidden="true">{label.symbol}</span> '
+        f"{label.text}</span>"
+    )
+    where = claim_location_text(claim)
+    if where:
+        head += f' <span class="cv-where">{_inline(where)}</span>'
+    parts = [
+        f'<li class="cv-claim {CLAIM_CLASSES[claim.label]}">{head}',
+        f'<p dir="auto">“{_inline(claim.sentence)}”</p>',
+    ]
+    if claim.quote:
+        parts.append(f'<p class="cv-quote" dir="auto">Abstract: “{_inline(claim.quote)}”</p>')
+    parts.append(f'<p class="cv-reason">{_inline(claim.reason)}</p></li>')
+    return "".join(parts)
 
 
 def _entry_head(result: CheckResult) -> str:

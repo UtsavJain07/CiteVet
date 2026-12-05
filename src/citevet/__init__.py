@@ -27,10 +27,12 @@ if TYPE_CHECKING:
         acheck_bib_text,
         acheck_path,
         acheck_pdf,
+        acheck_tex,
         acheck_text,
         check_bib_text,
         check_path,
         check_pdf,
+        check_tex,
         check_text,
     )
     from citevet.config import Settings
@@ -43,8 +45,10 @@ _LAZY: dict[str, str] = {
     "check_bib_text": "citevet.api",
     "check_path": "citevet.api",
     "acheck_pdf": "citevet.api",
+    "acheck_tex": "citevet.api",
     "acheck_text": "citevet.api",
     "check_pdf": "citevet.api",
+    "check_tex": "citevet.api",
     "check_text": "citevet.api",
     "Settings": "citevet.config",
     "CiteVetError": "citevet.errors",
@@ -69,10 +73,12 @@ __all__ = [
     "acheck_bib_text",
     "acheck_path",
     "acheck_pdf",
+    "acheck_tex",
     "acheck_text",
     "check_bib_text",
     "check_path",
     "check_pdf",
+    "check_tex",
     "check_text",
 ]
 

@@ -1,12 +1,14 @@
 """The ``citevet`` command line.
 
-``citevet check refs.bib`` checks every entry and prints a report; ``paper.pdf``, ``refs.txt``
-and ``refs.md`` work the same way, and ``-`` reads BibTeX or a pasted list from standard input.
-``--llm`` lets a language model on Groq parse the references the rules cannot read and search
-again for those not found. ``citevet cache`` inspects or clears the HTTP cache. Results go to
-standard output (or ``--output``) as a table, JSON, Markdown, a self-contained HTML page or
-annotations for GitHub Actions, while the progress bar, log messages, notes and errors go to
-standard error, so the report can be piped or redirected.
+``citevet check refs.bib`` checks every entry and prints a report; ``paper.tex`` (its
+bibliography), ``paper.pdf``, ``refs.txt`` and ``refs.md`` work the same way, and ``-`` reads
+BibTeX or a pasted list from standard input. ``--llm`` lets a language model on Groq parse the
+references the rules cannot read and search again for those not found. ``--claims`` checks, for
+a LaTeX source or a PDF, that the abstract of each cited paper supports the sentences citing it,
+which sends those sentences and abstracts to Groq. ``citevet cache`` inspects or clears the HTTP
+cache. Results go to standard output (or ``--output``) as a table, JSON, Markdown, a
+self-contained HTML page or annotations for GitHub Actions, while the progress bar, log
+messages, notes and errors go to standard error, so the report can be piped or redirected.
 
 Exit status: 0 when no entry matches ``--fail-on``, 1 when some do, 2 when the check could not
 run (bad options, unreadable input, no scholarly source reachable, or an internal error).
@@ -42,6 +44,7 @@ from rich.progress import (
     MofNCompleteColumn,
     Progress,
     SpinnerColumn,
+    TaskID,
     TextColumn,
     TimeElapsedColumn,
 )
@@ -50,13 +53,13 @@ from rich.text import Text
 from citevet import PROJECT_URL, __version__
 from citevet.config import ALL_SOURCES, Settings
 from citevet.errors import CiteVetError
-from citevet.models import CheckResult, Flag, Report, Verdict
+from citevet.models import CheckResult, ClaimLabel, Flag, Report, Verdict
 from citevet.net.cache import NotACacheError, SqliteCache, read_info
 from citevet.report import table
 from citevet.report.github import to_github, write_step_files
 from citevet.report.html import to_html
 from citevet.report.json import to_json
-from citevet.report.labels import llm_note, needs_attention, plural, printable
+from citevet.report.labels import claims_note, llm_note, needs_attention, plural, printable
 from citevet.report.markdown import to_markdown
 
 __all__ = ["EXIT_ERROR", "EXIT_FINDINGS", "EXIT_OK", "InputFormat", "OutputFormat", "app", "main"]
@@ -68,7 +71,12 @@ EXIT_FINDINGS = 1
 EXIT_ERROR = 2
 
 DEFAULT_FAIL_ON = "not_found,mismatch"
-FAIL_ON_VALUES: tuple[str, ...] = (*(v.value for v in Verdict), *(f.value for f in Flag))
+FAIL_ON_VALUES: tuple[str, ...] = (
+    *(v.value for v in Verdict),
+    *(f.value for f in Flag),
+    ClaimLabel.NOT_SUPPORTED.value,
+)
+CLAIMS_NOTE = "Note: with --claims, citing sentences and abstracts are sent to Groq."
 STDIN_NAME = "<stdin>"
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # Settings fields that come from command-line flags, for naming the flag in error messages.
@@ -80,6 +88,7 @@ _FLAGS = {
 }
 
 OnResult = Callable[[CheckResult, int, int], None]
+OnClaims = Callable[[int, int], None]
 
 
 class OutputFormat(StrEnum):
@@ -103,18 +112,23 @@ _SUFFIX_FORMATS = {
 
 
 class InputFormat(StrEnum):
-    """What ``citevet check`` reads: BibTeX, a pasted reference list, or a PDF."""
+    """What ``citevet check`` reads: BibTeX, a pasted reference list, a PDF or a LaTeX source."""
 
     BIB = "bib"
     TEXT = "text"
     PDF = "pdf"
+    TEX = "tex"
 
 
-_API_FORMATS: dict[InputFormat, Literal["bib", "text", "pdf"]] = {
+_API_FORMATS: dict[InputFormat, Literal["bib", "text", "pdf", "tex"]] = {
     InputFormat.BIB: "bib",
     InputFormat.TEXT: "text",
     InputFormat.PDF: "pdf",
+    InputFormat.TEX: "tex",
 }
+_SUFFIX_INPUTS = {".bib": InputFormat.BIB, ".pdf": InputFormat.PDF, ".tex": InputFormat.TEX}
+"""Inputs whose suffix decides whether citing sentences can be read from them."""
+_CLAIM_INPUTS = frozenset({InputFormat.PDF, InputFormat.TEX})
 _STDIN_PDF_NAME = "stdin.pdf"
 
 app = typer.Typer(
@@ -258,8 +272,19 @@ def _logging_to(console: Console, *, verbose: bool, quiet: bool) -> Iterator[Non
 @contextmanager
 def _progress(console: Console, label: str, *, enabled: bool) -> Iterator[OnResult | None]:
     """A progress bar on ``console`` and the callback that advances it (None when disabled)."""
+    with _progress_bars(console, label, enabled=enabled) as (on_result, _):
+        yield on_result
+
+
+@contextmanager
+def _progress_bars(
+    console: Console, label: str, *, enabled: bool
+) -> Iterator[tuple[OnResult | None, OnClaims | None]]:
+    """Progress bars on ``console`` for the references and then the claim check, with the
+    callbacks that advance them (both None when disabled). The claims bar appears when the
+    claim check starts."""
     if not enabled:
-        yield None
+        yield None, None
         return
     columns = (
         SpinnerColumn(),
@@ -272,6 +297,7 @@ def _progress(console: Console, label: str, *, enabled: bool) -> Iterator[OnResu
         description = f"Checking {label}"
         # The total is unknown until the input has been read; the bar pulses until then.
         task = progress.add_task(description, total=None)
+        claims_task: TaskID | None = None
         flagged = 0
 
         def on_result(result: CheckResult, done: int, total: int) -> None:
@@ -281,7 +307,13 @@ def _progress(console: Console, label: str, *, enabled: bool) -> Iterator[OnResu
             note = f" ({flagged} to look at)" if flagged else ""
             progress.update(task, completed=done, total=total, description=description + note)
 
-        yield on_result
+        def on_claims(done: int, total: int) -> None:
+            nonlocal claims_task
+            if claims_task is None:
+                claims_task = progress.add_task("Checking claims", total=total)
+            progress.update(claims_task, completed=done, total=total)
+
+        yield on_result, on_claims
 
 
 # --- check ----------------------------------------------------------------------------------
@@ -305,7 +337,8 @@ def _root(
         ),
     ] = None,
 ) -> None:
-    """Check the references of a .bib file, a PDF or a pasted list against scholarly databases.
+    """Check the references of a .bib file, a LaTeX source, a PDF or a pasted list against
+    scholarly databases.
 
     Each reference gets a verdict (verified, mismatch, not found, can't check or incomplete)
     with the differences found and a link to the matching record.
@@ -324,8 +357,8 @@ def check(
         typer.Argument(
             metavar="PATH",
             help=(
-                "The file to check (.bib, .pdf, .txt or .md), or - to read standard input: "
-                "BibTeX when it starts with @, otherwise a pasted reference list."
+                "The file to check (.bib, .tex, .pdf, .txt or .md), or - to read standard "
+                "input: BibTeX when it starts with @, otherwise a pasted reference list."
             ),
             show_default=False,
         ),
@@ -338,8 +371,8 @@ def check(
             case_sensitive=False,
             metavar="FORMAT",
             help=(
-                "bib, text or pdf: how to read PATH. Default: from its name (.bib; .pdf; .txt, "
-                ".md), or for standard input from its first character."
+                "bib, tex, text or pdf: how to read PATH. Default: from its name (.bib; .tex; "
+                ".pdf; .txt, .md), or for standard input from its first character."
             ),
             show_default=False,
         ),
@@ -431,6 +464,30 @@ def check(
             show_default=False,
         ),
     ] = None,
+    claims: Annotated[
+        bool | None,
+        typer.Option(
+            "--claims/--no-claims",
+            help=(
+                "Also check that the abstract of each cited paper supports the sentences that "
+                "cite it (LaTeX sources and PDFs). Needs GROQ_API_KEY; the citing sentences "
+                "and the cited abstracts are sent to Groq. Default: CITEVET_CLAIMS, off."
+            ),
+            show_default=False,
+        ),
+    ] = None,
+    bib: Annotated[
+        Path | None,
+        typer.Option(
+            "--bib",
+            metavar="FILE",
+            help=(
+                "For a LaTeX source: the .bib file to check. Default: the .bib files the "
+                "source names, else the bibliography written into it."
+            ),
+            show_default=False,
+        ),
+    ] = None,
     only_problems: Annotated[
         bool,
         typer.Option("--only-problems", help="Leave out verified entries with nothing to fix."),
@@ -447,8 +504,8 @@ def check(
         ),
     ] = False,
 ) -> None:
-    """Check every reference of a .bib file, a PDF or a pasted list and report what needs
-    fixing."""
+    """Check every reference of a .bib file, a LaTeX source, a PDF or a pasted list and report
+    what needs fixing."""
     if quiet and verbose:
         _fail("--quiet and --verbose cannot be used together")
     if output is not None and str(output) == "-":
@@ -460,6 +517,16 @@ def check(
     source = None if path == "-" else _input_file(path)
     if source is not None and output is not None and _same_file(source, output):
         _fail(f"--output {output} would overwrite the input file")
+    kind = _input_kind(source, input_format)
+    if bib is not None:
+        if kind is not InputFormat.TEX:
+            _fail("--bib applies only to LaTeX sources (.tex)")
+        bib = _input_file(str(bib))
+    if claims and kind not in _CLAIM_INPUTS:
+        _fail(
+            "--claims needs a LaTeX source (.tex) or a PDF: a .bib file or a reference list "
+            "holds no citing sentences"
+        )
     settings = _settings(
         sources=chosen,
         offline=True if offline else None,
@@ -468,7 +535,10 @@ def check(
         concurrency=concurrency,
         contact_email=email.strip() if email else None,
         llm=llm,
+        claims=claims,
     )
+    # With CITEVET_CLAIMS set, inputs without citing sentences are checked as usual.
+    judge_claims = settings.claims and kind in _CLAIM_INPUTS
     if settings.offline and not settings.use_cache:
         first = "--offline" if offline else "CITEVET_OFFLINE"
         second = "--no-cache" if no_cache else "CITEVET_CACHE=0"
@@ -482,15 +552,24 @@ def check(
             f"{flag} needs a Groq API key: set GROQ_API_KEY in the environment or in a .env "
             "file (free at console.groq.com)"
         )
+    if judge_claims and not settings.offline and not _has_groq_key(settings):
+        flag = "--claims" if claims else "CITEVET_CLAIMS"
+        _fail(
+            f"{flag} needs a Groq API key: set GROQ_API_KEY in the environment or in a .env "
+            "file (free at console.groq.com)"
+        )
     errors = Console(stderr=True)
+    if judge_claims and not quiet:
+        errors.print(Text(CLAIMS_NOTE), soft_wrap=True)
     with _logging_to(errors, verbose=verbose, quiet=quiet):
         logger.debug(
-            "sources %s; cache %s; offline %s; concurrency %d; language model %s",
+            "sources %s; cache %s; offline %s; concurrency %d; language model %s; claims %s",
             ", ".join(settings.sources),
             settings.cache_path if settings.use_cache else "off",
             settings.offline,
             settings.concurrency,
             "on" if settings.llm else "off",
+            "on" if judge_claims else "off",
         )
         report = _run(
             source,
@@ -498,6 +577,8 @@ def check(
             errors,
             progress=not quiet and errors.is_terminal,
             input_format=input_format,
+            bib=bib,
+            claims=judge_claims,
         )
         report_format = output_format or _format_for(output)
         _emit(
@@ -508,9 +589,13 @@ def check(
             verbose=verbose,
             source=source,
             fail_on=fail_values,
+            latex=kind is InputFormat.TEX,
+            bib=bib,
         )
     if settings.llm and not quiet:
         errors.print(Text(llm_note(report.stats)), soft_wrap=True)
+    if judge_claims and not quiet:
+        errors.print(Text(f"Claim check: {claims_note(report.stats)}"), soft_wrap=True)
     if output is not None and not quiet:
         errors.print(Text(f"Wrote the {report_format} report to {output}"), soft_wrap=True)
     if _nothing_checked(report):
@@ -547,6 +632,19 @@ def _unreachable_message(settings: Settings) -> str:
     return f"couldn't reach the scholarly sources; nothing was checked — {hint}"
 
 
+def _input_kind(source: Path | None, input_format: InputFormat | None) -> InputFormat | None:
+    """How the input will be read, as far as its name or ``--input-format`` tells: standard
+    input and unknown suffixes give ``None``, reference lists ``text``."""
+    if input_format is not None:
+        return input_format
+    if source is None:
+        return None
+    suffix = source.suffix.lower()
+    if suffix in _SUFFIX_INPUTS:
+        return _SUFFIX_INPUTS[suffix]
+    return InputFormat.TEXT if suffix in (".txt", ".md", ".text") else None
+
+
 def _has_groq_key(settings: Settings) -> bool:
     key = settings.groq_api_key
     return key is not None and bool(key.get_secret_value().strip())
@@ -557,7 +655,7 @@ def _input_file(path: str) -> Path:
     if not source.exists():
         _fail(f"{path}: no such file")
     if source.is_dir():
-        _fail(f"{path} is a directory; give the path of a .bib, .pdf, .txt or .md file")
+        _fail(f"{path} is a directory; give the path of a .bib, .tex, .pdf, .txt or .md file")
     return source
 
 
@@ -575,8 +673,11 @@ def _run(
     *,
     progress: bool,
     input_format: InputFormat | None,
+    bib: Path | None = None,
+    claims: bool = False,
 ) -> Report:
-    """Check the input file, or standard input when ``source`` is None."""
+    """Check the input file, or standard input when ``source`` is None. ``bib`` is the
+    ``--bib`` file of a LaTeX source; ``claims`` shows the claim check's progress."""
     # Loaded only when a check runs, so --help, --version and the cache commands start quickly.
     from citevet import api
 
@@ -585,13 +686,23 @@ def _run(
             return _run_stdin(settings, console, progress=progress, input_format=input_format)
         if input_format is None and api.input_format_for(source) is None:
             _fail(
-                f"Cannot check {source.name}: only .bib, .pdf, .txt and .md files are "
-                "supported; name the format with --input-format bib, text or pdf"
+                f"Cannot check {source.name}: only .bib, .tex, .pdf, .txt and .md files are "
+                "supported; name the format with --input-format bib, tex, text or pdf"
             )
         chosen = _API_FORMATS[input_format] if input_format is not None else None
-        with _progress(console, source.name, enabled=progress) as on_result:
+        with _progress_bars(console, source.name, enabled=progress) as (on_result, on_claims):
+            if (chosen or api.input_format_for(source)) == "tex":
+                return api.check_tex(
+                    source,
+                    bib=bib,
+                    settings=settings,
+                    on_result=on_result,
+                    on_claims=on_claims if claims else None,
+                )
+            # Passed only when the claim check runs, so the call is otherwise unchanged.
+            extra = {"on_claims": on_claims} if claims and on_claims is not None else {}
             return api.check_path(
-                source, settings=settings, on_result=on_result, input_format=chosen
+                source, settings=settings, on_result=on_result, input_format=chosen, **extra
             )
     except CiteVetError as exc:
         _fail(str(exc))
@@ -604,6 +715,11 @@ def _run_stdin(
     unless ``input_format`` says otherwise. A PDF is saved to a temporary file first."""
     from citevet import api
 
+    if input_format is InputFormat.TEX:
+        _fail(
+            "a LaTeX source cannot be read from standard input: pass the path of its main "
+            ".tex file, next to which its included files and bibliography are found"
+        )
     if input_format is InputFormat.PDF:
         data = _read_stdin_bytes()
         with tempfile.TemporaryDirectory(prefix="citevet-") as folder:
@@ -681,12 +797,16 @@ def _emit(
     verbose: bool,
     source: Path | None = None,
     fail_on: frozenset[str] = frozenset(),
+    latex: bool = False,
+    bib: Path | None = None,
 ) -> None:
     """Write the report to standard output or to ``output``.
 
     ``source`` is the input file as given on the command line (``None`` for standard input)
     and ``fail_on`` the parsed ``--fail-on`` list; the github format names the file in its
-    annotations and marks the entries that fail the check as errors.
+    annotations and marks the entries that fail the check as errors. ``latex`` says the input
+    is a LaTeX source, whose entries sit in its bibliography files (in ``bib``, the ``--bib``
+    file, when given) and whose claims are annotated at their citing lines.
     """
     if report_format is OutputFormat.TABLE:
         if output is None:
@@ -708,13 +828,17 @@ def _emit(
         text = to_html(report, show_verified=not only_problems)
     elif report_format is OutputFormat.GITHUB:
         workspace = os.environ.get("GITHUB_WORKSPACE")
-        text = to_github(report, path=source, fail_on=fail_on, workspace=workspace)
+        text = to_github(
+            report, path=source, fail_on=fail_on, workspace=workspace, latex=latex, bib_path=bib
+        )
         write_step_files(
             report,
             path=source,
             fail_on=fail_on,
             show_verified=not only_problems,
             environ=os.environ,
+            latex=latex,
+            bib_path=bib,
         )
     else:
         text = to_markdown(report, show_verified=not only_problems)

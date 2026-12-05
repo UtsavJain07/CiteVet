@@ -408,8 +408,8 @@ def test_other_file_types_need_an_input_format(lookups: Lookups, tmp_path: Path)
 
     assert result.exit_code == 2
     assert error_line(result) == (
-        "Error: Cannot check refs.docx: only .bib, .pdf, .txt and .md files are supported; "
-        "name the format with --input-format bib, text or pdf"
+        "Error: Cannot check refs.docx: only .bib, .tex, .pdf, .txt and .md files are "
+        "supported; name the format with --input-format bib, tex, text or pdf"
     )
     assert lookups.calls == []
 

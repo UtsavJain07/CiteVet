@@ -243,6 +243,36 @@ class AgentStep(_Model):
     """Whether a record found by this step passed verification and became the match."""
 
 
+class ClaimLabel(StrEnum):
+    """Whether the abstract of a cited paper supports a sentence that cites it."""
+
+    SUPPORTED = "supported"
+    """The abstract states or clearly implies what the sentence says about the paper."""
+    NOT_SUPPORTED = "not_supported"
+    """The abstract says something that contradicts the sentence."""
+    CANT_TELL = "cant_tell"
+    """The abstract does not address the sentence, there is no abstract, or the sentence was
+    not judged. Expected for most sentences: abstracts leave out most details."""
+
+
+class ClaimCheck(_Model):
+    """One citing sentence, checked against the abstract of the reference it cites."""
+
+    sentence: str
+    """The citing sentence as plain text, as it was judged."""
+    location: Location | None = None
+    """Where the citation is: the file (relative to the main ``.tex`` file's folder) and line
+    of a LaTeX source, or the page of a PDF. The first place, when the sentence recurs."""
+    label: ClaimLabel
+    quote: str | None = None
+    """The span of the abstract the label rests on, exactly as the abstract writes it."""
+    reason: str
+    """One sentence: why the label, or why the sentence could not be judged."""
+    model: str | None = None
+    """The language model that judged the sentence; ``None`` when none did (no abstract, a
+    limit reached, the model unavailable)."""
+
+
 class CheckResult(_Model):
     reference: Reference
     verdict: Verdict
@@ -260,14 +290,26 @@ class CheckResult(_Model):
     agent_trace: list[AgentStep] = Field(default_factory=list)
     """The recovery agent's steps, when language-model help is on and the lookups found no
     match; empty otherwise."""
+    claims: list[ClaimCheck] = Field(default_factory=list)
+    """The sentences citing this reference, checked against its abstract, in document order.
+    Empty unless the claim check is on and the reference has a verified or mismatched match."""
 
     @property
     def major_issues(self) -> list[Issue]:
         return [issue for issue in self.issues if issue.severity is Severity.MAJOR]
 
     def fails(self, fail_on: Collection[str]) -> bool:
-        """True if the verdict or any flag is in ``fail_on`` (values such as ``not_found``)."""
+        """True if the verdict, any flag or any claim's label is in ``fail_on`` (values such
+        as ``not_found`` or ``not_supported``)."""
+        return self.entry_fails(fail_on) or bool(self.failing_claims(fail_on))
+
+    def entry_fails(self, fail_on: Collection[str]) -> bool:
+        """True if the verdict or any flag is in ``fail_on``, whatever the claims say."""
         return self.verdict.value in fail_on or any(flag.value in fail_on for flag in self.flags)
+
+    def failing_claims(self, fail_on: Collection[str]) -> list[ClaimCheck]:
+        """The claims whose label is in ``fail_on``."""
+        return [claim for claim in self.claims if claim.label.value in fail_on]
 
 
 class SourceStats(_Model):
@@ -291,6 +333,23 @@ class RunStats(_Model):
     """Language-model answers taken from the cache instead of being asked for again."""
     llm_unavailable: str | None = None
     """Why language-model help stopped during the run, if it did."""
+    claims: int = 0
+    """Citing sentences checked against cited abstracts; a sentence that cites several
+    references counts once for each."""
+    claims_judged: int = 0
+    """Of those, the sentences a language model judged. The others had no abstract, or were
+    not judged because a limit was reached or the model was unavailable."""
+    claims_left_out: int = 0
+    """Citing sentences of matched references left unchecked by the per-document limit."""
+    claim_llm_calls: int = 0
+    """Requests the claim check sent to the language model (cached answers not included).
+    Counted apart from :attr:`llm_calls`."""
+    claim_llm_tokens: int = 0
+    """Prompt and answer tokens those requests used, the model's reasoning included."""
+    claim_llm_cache_hits: int = 0
+    """Claim verdicts taken from the language-model cache instead of being asked for again."""
+    claims_unavailable: str | None = None
+    """Why the claim check stopped judging during the run, if it did."""
 
 
 class Report(_Model):
@@ -314,3 +373,11 @@ class Report(_Model):
 
     def failing(self, fail_on: Collection[str]) -> list[CheckResult]:
         return [result for result in self.results if result.fails(fail_on)]
+
+    def claim_counts(self) -> dict[ClaimLabel, int]:
+        """Number of checked claims per label, with every label present."""
+        totals = dict.fromkeys(ClaimLabel, 0)
+        for result in self.results:
+            for claim in result.claims:
+                totals[claim.label] += 1
+        return totals

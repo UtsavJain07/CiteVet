@@ -7,7 +7,14 @@ turns into annotations shown next to the entry's lines in a pull request:
 - a warning for every other entry a person should look at: not found, incomplete, a major
   issue, retracted or listed twice;
 - a notice where CiteVet only has a suggestion: a DOI to add, or the published version of a
-  cited preprint.
+  cited preprint;
+- for a LaTeX source checked with the claim check, a warning on the line of every citing
+  sentence that the cited abstract does not support (an error when ``--fail-on`` names
+  ``not_supported``).
+
+The entries of a LaTeX source sit in its ``.bib`` files (or in the ``\\bibitem`` entries of
+its source), whose paths their locations give relative to the main file's folder; a ``.bib``
+file named with ``--bib`` holds them all.
 
 A notice with the totals comes first. GitHub shows at most :data:`ANNOTATION_LIMIT`
 annotations of each level per step (and 50 per job) and leaves the rest in the step's log, so
@@ -35,9 +42,11 @@ from enum import StrEnum
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from citevet.models import CheckResult, Flag, Report, Severity, Verdict
+from citevet.models import CheckResult, ClaimCheck, ClaimLabel, Flag, Report, Severity, Verdict
 from citevet.report.labels import (
+    CLAIM_LABELS,
     VERDICT_LABELS,
+    claim_summary,
     evidence_url,
     flag_counts,
     flag_labels,
@@ -138,8 +147,9 @@ class Annotation:
 
 def annotation_level(result: CheckResult, fail_on: Collection[str]) -> Level | None:
     """How an entry is annotated: an error when it matches ``fail_on``, a warning when a person
-    should look at it, a notice for a suggestion, or ``None`` when there is nothing to say."""
-    if result.fails(fail_on):
+    should look at it, a notice for a suggestion, or ``None`` when there is nothing to say.
+    Claims are annotated on their own lines (see :func:`claim_level`), not on the entry."""
+    if result.entry_fails(fail_on):
         return Level.ERROR
     if (
         result.verdict in _WARNING_VERDICTS
@@ -150,6 +160,60 @@ def annotation_level(result: CheckResult, fail_on: Collection[str]) -> Level | N
     if result.flags:
         return Level.NOTICE
     return None
+
+
+def claim_level(claim: ClaimCheck, fail_on: Collection[str]) -> Level | None:
+    """How a claim is annotated: an error when its label is in ``fail_on``, a warning when the
+    abstract does not support the sentence, else ``None``."""
+    if claim.label.value in fail_on:
+        return Level.ERROR
+    if claim.label is ClaimLabel.NOT_SUPPORTED:
+        return Level.WARNING
+    return None
+
+
+@dataclass(frozen=True, slots=True)
+class _Places:
+    """Which file each annotation goes in, as GitHub names it."""
+
+    file: str | None
+    """The input, for entries of anything but a LaTeX source."""
+    folder: Path | None = None
+    """For a LaTeX source: the main file's folder, as given on the command line."""
+    bib_file: str | None = None
+    """For a LaTeX source checked against ``--bib``: that file."""
+    workspace: str | None = None
+
+    def entry(self, result: CheckResult) -> str | None:
+        if self.folder is None:
+            return self.file
+        if self.bib_file is not None:
+            return self.bib_file
+        location = result.reference.location
+        if location is None or not location.file:
+            return None
+        return annotation_path(self.folder / location.file, self.workspace)
+
+    def claim(self, claim: ClaimCheck) -> str | None:
+        location = claim.location
+        if self.folder is None or location is None or not location.file:
+            return None
+        if location.page is not None or location.line is None or location.line < 1:
+            return None
+        return annotation_path(self.folder / location.file, self.workspace)
+
+
+def _places(
+    path: str | os.PathLike[str] | None,
+    workspace: str | None,
+    latex: bool,
+    bib_path: str | os.PathLike[str] | None,
+) -> _Places:
+    file = annotation_path(path, workspace) if path is not None else None
+    if not latex or path is None:
+        return _Places(file)
+    bib_file = annotation_path(bib_path, workspace) if bib_path is not None else None
+    return _Places(file, Path(os.fspath(path)).parent, bib_file, workspace)
 
 
 def annotation_path(path: str | os.PathLike[str], workspace: str | None = None) -> str:
@@ -175,22 +239,57 @@ def annotation_path(path: str | os.PathLike[str], workspace: str | None = None) 
     return Path(text).as_posix()
 
 
-def annotate(report: Report, *, file: str | None, fail_on: Collection[str]) -> list[Annotation]:
+def annotate(
+    report: Report,
+    *,
+    file: str | None,
+    fail_on: Collection[str],
+    folder: str | os.PathLike[str] | None = None,
+    bib_file: str | None = None,
+    workspace: str | None = None,
+) -> list[Annotation]:
     """The annotations for the entries of ``report``, read from ``file``.
 
     Errors come first, then warnings, then notices, each in report order (problems first).
     Without a file, or for entries without a line in it, there is nothing to annotate.
+
+    For a LaTeX source, ``folder`` is the main file's folder as given on the command line:
+    entries sit in the files their locations name relative to it, or all in ``bib_file`` (the
+    ``--bib`` file, as annotations name it) when given, and claims the cited abstract does not
+    support are annotated at their citing lines. ``workspace`` is as for
+    :func:`annotation_path`.
     """
-    if file is None:
+    places = _Places(file, Path(folder) if folder is not None else None, bib_file, workspace)
+    return _annotate(report, places, fail_on)
+
+
+def _annotate(report: Report, places: _Places, fail_on: Collection[str]) -> list[Annotation]:
+    if places.file is None:
         return []
     found: list[Annotation] = []
     for result in ordered(report.results):
         level = annotation_level(result, fail_on)
         lines = _lines(result)
-        if level is None or lines is None:
-            continue
-        start, end = lines
-        found.append(Annotation(level, file, start, end, _title(result), _message(result)))
+        file = places.entry(result)
+        if level is not None and lines is not None and file is not None:
+            start, end = lines
+            found.append(Annotation(level, file, start, end, _title(result), _message(result)))
+        for claim in result.claims:
+            claim_file = places.claim(claim)
+            level = claim_level(claim, fail_on)
+            if level is None or claim_file is None or claim.location is None:
+                continue
+            line = claim.location.line or 1
+            found.append(
+                Annotation(
+                    level,
+                    claim_file,
+                    line,
+                    line,
+                    _claim_title(claim),
+                    _claim_message(result, claim),
+                )
+            )
     # A stable sort keeps the report order within each level.
     found.sort(key=lambda annotation: _LEVEL_ORDER[annotation.level])
     return found
@@ -202,15 +301,20 @@ def to_github(
     path: str | os.PathLike[str] | None,
     fail_on: Collection[str],
     workspace: str | None = None,
+    latex: bool = False,
+    bib_path: str | os.PathLike[str] | None = None,
 ) -> str:
     """The workflow commands for standard output: the totals notice, then the annotations.
 
     ``path`` is the input file as given on the command line (``None`` for standard input).
+    ``latex`` says it is a LaTeX source, whose entries sit in its bibliography files (in
+    ``bib_path``, the ``--bib`` file as given, when there is one) and whose claims are
+    annotated at their citing lines.
     """
-    file = annotation_path(path, workspace) if path is not None else None
-    found = annotate(report, file=file, fail_on=fail_on)
-    unannotated = _to_annotate(report, fail_on) - len(found)
-    lines = [_totals(report, file or report.input, fail_on, unannotated)]
+    places = _places(path, workspace, latex, bib_path)
+    found = _annotate(report, places, fail_on)
+    unannotated = _to_annotate(report, fail_on) - _entries_annotated(found)
+    lines = [_totals(report, places.file or report.input, fail_on, unannotated)]
     lines.extend(annotation.command() for annotation in found)
     return "\n".join(lines) + "\n"
 
@@ -222,14 +326,18 @@ def step_summary(
     fail_on: Collection[str],
     show_verified: bool = True,
     workspace: str | None = None,
+    latex: bool = False,
+    bib_path: str | os.PathLike[str] | None = None,
 ) -> str:
     """The job summary for one input: the Markdown report under the file's path, followed by
     a note when GitHub will not show every annotation or some entries could not be annotated.
+    ``latex`` and ``bib_path`` are as for :func:`to_github`.
     """
-    file = annotation_path(path, workspace) if path is not None else None
+    places = _places(path, workspace, latex, bib_path)
+    file = places.file
     titled = report.model_copy(update={"input": file}) if file is not None else report
     parts = [to_markdown(titled, show_verified=show_verified).rstrip("\n")]
-    found = annotate(report, file=file, fail_on=fail_on)
+    found = _annotate(report, places, fail_on)
     levels = Counter(annotation.level for annotation in found)
     over = [
         plural(levels[level], level.value) for level in Level if levels[level] > ANNOTATION_LIMIT
@@ -240,13 +348,22 @@ def step_summary(
             f"step, and this check raised {' and '.join(over)}. Every entry is in the report "
             "above, and every annotation is in the step's log."
         )
-    unannotated = _to_annotate(report, fail_on) - len(found)
+    unannotated = _to_annotate(report, fail_on) - _entries_annotated(found)
     if unannotated:
         were = "has" if unannotated == 1 else "have"
         parts.append(
             f"**Note:** {plural(unannotated, 'entry', 'entries')} to look at {were} no line in "
             "a file to annotate (references read from a PDF or from standard input); the "
             "report above lists them."
+        )
+    claims = sum(
+        1 for result in report.results for claim in result.claims if claim_level(claim, fail_on)
+    ) - (len(found) - _entries_annotated(found))
+    if claims:
+        were = "has" if claims == 1 else "have"
+        parts.append(
+            f"**Note:** {plural(claims, 'claim')} to look at {were} no line in a file to "
+            "annotate (citing sentences read from a PDF); the report above lists them."
         )
     return "\n\n".join(parts) + "\n"
 
@@ -263,6 +380,8 @@ def write_step_files(
     fail_on: Collection[str],
     show_verified: bool = True,
     environ: Mapping[str, str],
+    latex: bool = False,
+    bib_path: str | os.PathLike[str] | None = None,
 ) -> None:
     """Append the job summary and the step outputs to the files the runner names in
     ``environ`` (``GITHUB_STEP_SUMMARY``, ``GITHUB_OUTPUT``); nothing happens outside Actions.
@@ -281,6 +400,8 @@ def write_step_files(
             fail_on=fail_on,
             show_verified=show_verified,
             workspace=workspace,
+            latex=latex,
+            bib_path=bib_path,
         )
     outputs = environ.get("GITHUB_OUTPUT")
     if outputs:
@@ -297,6 +418,8 @@ def _write_summary(
     fail_on: Collection[str],
     show_verified: bool,
     workspace: str | None,
+    latex: bool,
+    bib_path: str | os.PathLike[str] | None,
 ) -> None:
     """Append the summary, shortened when it would push the step past GitHub's size limit:
     first without the verified entries, then down to a pointer to the log."""
@@ -308,7 +431,13 @@ def _write_summary(
 
     def summary(*, verified: bool) -> str:
         return step_summary(
-            report, path=path, fail_on=fail_on, show_verified=verified, workspace=workspace
+            report,
+            path=path,
+            fail_on=fail_on,
+            show_verified=verified,
+            workspace=workspace,
+            latex=latex,
+            bib_path=bib_path,
         )
 
     text = summary(verified=show_verified)
@@ -339,6 +468,11 @@ def _to_annotate(report: Report, fail_on: Collection[str]) -> int:
     return sum(1 for result in report.results if annotation_level(result, fail_on) is not None)
 
 
+def _entries_annotated(found: Collection[Annotation]) -> int:
+    """How many of ``found`` annotate entries rather than claims."""
+    return sum(1 for annotation in found if not annotation.title.startswith(_CLAIM_TITLE))
+
+
 def _lines(result: CheckResult) -> tuple[int, int] | None:
     """The first and last line of the entry in its file, or ``None`` when it has none.
 
@@ -360,6 +494,27 @@ def _title(result: CheckResult) -> str:
     title = f"CiteVet: {VERDICT_LABELS[result.verdict].text}"
     flags = [_FLAG_WORDS[label.flag] for label in flag_labels(result)]
     return f"{title} ({', '.join(flags)})" if flags else title
+
+
+_CLAIM_TITLE = "CiteVet: claim "
+
+
+def _claim_title(claim: ClaimCheck) -> str:
+    """``CiteVet: claim not supported``."""
+    return _CLAIM_TITLE + CLAIM_LABELS[claim.label].text.lower()
+
+
+def _claim_message(result: CheckResult, claim: ClaimCheck) -> str:
+    """The entry key and the reason, the quote from the abstract, the citing sentence and the
+    evidence link, one per line."""
+    lines = [f"{result.reference.id}: {claim.reason}"]
+    if claim.quote:
+        lines.append(f"Abstract: “{claim.quote}”")
+    lines.append(f"Sentence: {claim.sentence}")
+    url = evidence_url(result)
+    if url and _is_http(url):
+        lines.append(f"Evidence: {url}")
+    return "\n".join(truncate(collapse_ws(printable(line)), _LINE_LIMIT) for line in lines)
 
 
 def _message(result: CheckResult) -> str:
@@ -400,6 +555,9 @@ def _totals(report: Report, name: str | None, fail_on: Collection[str], unannota
     flags = flag_counts(report)
     if flags:
         text += "; flags: " + " · ".join(phrase for _, phrase in flags)
+    claims = claim_summary(report)
+    if claims:
+        text += f"; {claims}"
     failing = len(report.failing(fail_on))
     if failing:
         listed = ",".join(sorted(fail_on))

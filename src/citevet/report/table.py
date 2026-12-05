@@ -7,10 +7,12 @@ and summaries readable instead of squeezing them into thin columns.
 
 Entries that need attention carry the full story (summary, major issues, flags, evidence
 link) and are followed by a blank line; verified entries are kept to a few lines. A result a
-language model helped with says so. Text from the input and from records is shown exactly as
-written: it never goes through rich markup, and control characters are dropped so it cannot
-drive the terminal. Evidence links become clickable terminal links only for http(s) URLs; any
-other scheme a record carries is shown as plain text.
+language model helped with says so. With the claim check on, the heading counts the claims,
+every entry lists the citing sentences its abstract does not support, and ``verbose`` lists
+all of its claims with the quote and the reason. Text from the input and from records is
+shown exactly as written: it never goes through rich markup, and control characters are
+dropped so it cannot drive the terminal. Evidence links become clickable terminal links only
+for http(s) URLs; any other scheme a record carries is shown as plain text.
 """
 
 from __future__ import annotations
@@ -24,11 +26,16 @@ from rich.style import Style
 from rich.table import Table
 from rich.text import Text
 
-from citevet.models import CheckResult, Report, Severity
+from citevet.models import CheckResult, ClaimCheck, ClaimLabel, Report, Severity
 from citevet.report.labels import (
+    CLAIM_LABELS,
     VERDICT_LABELS,
     agent_step_text,
     attempt_text,
+    claim_location_text,
+    claim_summary,
+    claims_in_order,
+    claims_note,
     duration_text,
     evidence_url,
     flag_counts,
@@ -47,12 +54,14 @@ from citevet.report.labels import (
     title_text,
     verdict_counts,
 )
+from citevet.text import collapse_ws, truncate
 
 __all__ = ["TABLE_MIN_WIDTH", "render"]
 
 TABLE_MIN_WIDTH = 100
 """Consoles narrower than this get the list layout instead of the table."""
 _TITLE_LIMIT = 90
+_SENTENCE_LIMIT = 240
 _INDENT = 2
 _MIN_WRAP = 20
 
@@ -63,8 +72,9 @@ def render(
     """Print ``report`` to ``console``.
 
     ``show_verified=False`` leaves out verified entries that need no attention (retracted and
-    duplicate entries are always shown). ``verbose`` adds minor notes, every source request,
-    the recovery agent's steps and the run's use of each source and of the language model.
+    duplicate entries are always shown). ``verbose`` adds minor notes, every claim, every
+    source request, the recovery agent's steps and the run's use of each source and of the
+    language model.
     """
     _print(console, _wrap(_heading(report), console))
     results = [
@@ -89,6 +99,10 @@ def render(
     if verbose and (stats.llm_calls or stats.llm_cache_hits or stats.llm_unavailable):
         note = Text("Language model: ", style="bold")
         note.append(printable(llm_note(stats)))
+        notes.append(note)
+    if verbose and (stats.claims or stats.claim_llm_calls or stats.claims_unavailable):
+        note = Text("Claim check: ", style="bold")
+        note.append(printable(claims_note(stats)))
         notes.append(note)
     for note in notes:
         _print(console, _wrap(note, console))
@@ -137,6 +151,9 @@ def _heading(report: Report) -> Text:
     if flags:
         heading.append("\nFlags: ")
         heading.append(" · ".join(phrase for _, phrase in flags))
+    claims = claim_summary(report)
+    if claims:
+        heading.append(f"\n{claims}")
     return heading
 
 
@@ -222,6 +239,9 @@ def _details(result: CheckResult, *, verbose: bool) -> list[Text]:
         # Folded rather than cut: a shortened link is no use to anyone. The style is built
         # directly because a style string would have to parse whatever the URL contains.
         lines.append(_text(url, Style(color="blue", link=_link_target(url)), overflow="fold"))
+    for claim in claims_in_order(result.claims):
+        if verbose or claim.label is ClaimLabel.NOT_SUPPORTED:
+            lines.extend(_claim(claim))
     if verbose:
         lines.extend(_text(f"↳ {attempt_text(attempt)}", "dim") for attempt in result.attempts)
         lines.extend(
@@ -229,6 +249,23 @@ def _details(result: CheckResult, *, verbose: bool) -> list[Text]:
             for number, step in enumerate(result.agent_trace, start=1)
         )
     return lines
+
+
+def _claim(claim: ClaimCheck) -> list[Text]:
+    """A claim on two lines: the label, where it is and the citing sentence, then what the
+    abstract says (the quote) and the reason."""
+    label = CLAIM_LABELS[claim.label]
+    head = Text(f"{label.symbol} {label.text}", style=label.style)
+    where = claim_location_text(claim)
+    if where:
+        head.append(f" · {printable(where)}", style="dim")
+    head.append(": ")
+    head.append(f"“{printable(truncate(collapse_ws(claim.sentence), _SENTENCE_LIMIT))}”")
+    detail = Text("  ")
+    if claim.quote:
+        detail.append(f"Abstract: “{printable(collapse_ws(claim.quote))}” — ", style="italic")
+    detail.append(printable(collapse_ws(claim.reason)), style="dim")
+    return [head, detail]
 
 
 def _link_target(url: str) -> str | None:

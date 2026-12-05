@@ -146,6 +146,33 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("CITEVET_MAX_LLM_CALLS", "max_llm_calls"),
         description="Most language-model requests one run may send (cached answers are free).",
     )
+    claims: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("CITEVET_CLAIMS", "claims"),
+        description=(
+            "Check whether the abstract of each cited paper supports the sentences that cite "
+            "it (LaTeX sources and PDFs). Off by default: when on, the citing sentences and "
+            "the cited abstracts are sent to Groq."
+        ),
+    )
+    max_claim_calls: int = Field(
+        default=30,
+        ge=0,
+        validation_alias=AliasChoices("CITEVET_MAX_CLAIM_CALLS", "max_claim_calls"),
+        description=(
+            "Most language-model requests the claim check may send in one run (cached answers "
+            "are free). Counted apart from max_llm_calls."
+        ),
+    )
+    max_claim_sentences: int = Field(
+        default=120,
+        ge=0,
+        validation_alias=AliasChoices("CITEVET_MAX_CLAIM_SENTENCES", "max_claim_sentences"),
+        description=(
+            "Most citing sentences checked in one document; a sentence that cites several "
+            "works counts once for each."
+        ),
+    )
 
     @field_validator("sources", mode="before")
     @classmethod

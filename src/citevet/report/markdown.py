@@ -3,23 +3,33 @@
 Entries that need attention come first in one table; verified entries follow, folded into a
 ``<details>`` block. The second column gives each entry's line, or its page for a PDF. A
 result a language model helped with says so, and the recovery agent's steps are listed with
-it. Text that comes from the input or from scholarly records (keys, titles, summaries quoting
-them, warnings) is escaped so it can neither break the table nor turn into markup, links,
-HTML, mentions of GitHub users or references to issues. Links are made only for http(s) URLs,
-with characters that could end the link destination percent-encoded.
+it. With the claim check on, a "Claims" section follows, one folded block per reference with
+each citing sentence, its label, the quote from the abstract and the reason; the blocks of
+references whose abstract does not support a sentence come first and start open.
+
+Text that comes from the input or from scholarly records (keys, titles, summaries quoting
+them, citing sentences, quotes, warnings) is escaped so it can neither break the table nor turn
+into markup, links, HTML, mentions of GitHub users or references to issues. Links are made only
+for http(s) URLs, with characters that could end the link destination percent-encoded.
 """
 
 from __future__ import annotations
 
+import html
 import re
 from collections.abc import Sequence
 from urllib.parse import quote, urlsplit
 
 from citevet import PROJECT_URL
-from citevet.models import CheckResult, Flag, Report, Severity
+from citevet.models import CheckResult, ClaimLabel, Flag, Report, Severity
 from citevet.report.labels import (
+    CLAIM_LABELS,
     VERDICT_LABELS,
     agent_step_text,
+    claim_counts_text,
+    claim_location_text,
+    claim_summary,
+    claims_in_order,
     doi_url,
     duration_text,
     evidence_url,
@@ -61,6 +71,7 @@ _REFERENCE_RE = re.compile("([@#])")
 _URL_SAFE = ":/?#@!$&'*+,;=%~-._"
 _LINK_TEXT_LIMIT = 60
 _TITLE_LIMIT = 80
+_SENTENCE_LIMIT = 300
 
 
 def escape(text: str, *, line_start: bool = False) -> str:
@@ -97,6 +108,13 @@ def to_markdown(report: Report, *, show_verified: bool = True) -> str:
         parts.append(_verified_block(verified, pages=pages))
     elif verified:
         parts.append(f"{plural(len(verified), 'verified entry', 'verified entries')} not shown.")
+    # References with a sentence their abstract does not support come first.
+    claimed = sorted(
+        (result for result in results if result.claims),
+        key=lambda result: not any(c.label is ClaimLabel.NOT_SUPPORTED for c in result.claims),
+    )
+    if claimed:
+        parts.append("### Claims\n\n" + "\n\n".join(map(_claims_block, claimed)))
     if report.warnings:
         items = "\n".join(f"- {escape(warning, line_start=True)}" for warning in report.warnings)
         parts.append(f"### Warnings\n\n{items}")
@@ -124,6 +142,9 @@ def _totals(report: Report) -> str:
     stats = report.stats
     if stats.llm_calls or stats.llm_cache_hits or stats.llm_unavailable:
         lines.append(f"Language model: {escape(llm_note(stats))}")
+    claims = claim_summary(report)
+    if claims:
+        lines.append(escape(claims))
     # A backslash at the end of a line is a hard line break in CommonMark.
     return "\\\n".join(lines)
 
@@ -201,6 +222,40 @@ def _details(result: CheckResult) -> str:
         for number, step in enumerate(result.agent_trace, start=1)
     )
     return "<br>".join(lines)
+
+
+def _claims_block(result: CheckResult) -> str:
+    """The claims of one reference: a folded block, open when the abstract does not support
+    one of them, holding a table of the citing sentences."""
+    claims = claims_in_order(result.claims)
+    rows = [
+        "| Where | Label | Citing sentence | What the abstract says |",
+        "| --- | --- | --- | --- |",
+    ]
+    for claim in claims:
+        said = escape(claim.reason)
+        if claim.quote:
+            said = f"“{escape(claim.quote)}”<br>{said}"
+        sentence = escape(truncate(collapse_ws(claim.sentence), _SENTENCE_LIMIT))
+        where = escape(claim_location_text(claim) or "")
+        rows.append(f"| {where} | {CLAIM_LABELS[claim.label]} | {sentence} | {said} |")
+    opened = any(claim.label is ClaimLabel.NOT_SUPPORTED for claim in claims)
+    summary = f"<strong>{_html(result.reference.id)}</strong>: {_html(claim_counts_text(claims))}"
+    # GitHub renders Markdown inside <details> only after a blank line.
+    return (
+        f"<details{' open' if opened else ''}>\n<summary>{summary}</summary>\n\n"
+        + "\n".join(rows)
+        + "\n\n</details>"
+    )
+
+
+def _html(text: str) -> str:
+    """``text`` for raw HTML such as a ``<summary>``, where Markdown escapes would show:
+    entities escaped, on one line, mentions and issue references kept inert."""
+    # Quotes stay as they are: escaped, they would be entities with a "#" for the word joiner
+    # to split, and element content does not need them escaped.
+    escaped = html.escape(printable(collapse_ws(text)), quote=False)
+    return _REFERENCE_RE.sub(rf"\1{_WORD_JOINER}", escaped)
 
 
 def _link(text: str, url: str) -> str:

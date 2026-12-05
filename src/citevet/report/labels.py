@@ -2,7 +2,7 @@
 
 Reports lead with what needs fixing, so this module also defines which results need attention
 and the order they are listed in. Wording stays factual: a reference is "not found", never
-called invented.
+called invented, and a citing sentence whose cited abstract says otherwise is "not supported".
 """
 
 from __future__ import annotations
@@ -17,6 +17,8 @@ from citevet.models import (
     Attempt,
     AttemptStatus,
     CheckResult,
+    ClaimCheck,
+    ClaimLabel,
     Flag,
     Issue,
     Reference,
@@ -29,11 +31,17 @@ from citevet.models import (
 from citevet.text import collapse_ws, truncate
 
 __all__ = [
+    "CLAIM_LABELS",
     "VERDICT_LABELS",
     "FlagLabel",
     "VerdictLabel",
     "agent_step_text",
     "attempt_text",
+    "claim_counts_text",
+    "claim_location_text",
+    "claim_summary",
+    "claims_in_order",
+    "claims_note",
     "doi_url",
     "duration_text",
     "evidence_url",
@@ -77,6 +85,19 @@ VERDICT_LABELS: dict[Verdict, VerdictLabel] = {
     Verdict.NOT_FOUND: VerdictLabel("✗", "Not found", "bold red"),
     Verdict.CANT_CHECK: VerdictLabel("–", "Can't check", "magenta"),
     Verdict.INCOMPLETE: VerdictLabel("⏸", "Incomplete", "cyan"),
+}
+
+CLAIM_LABELS: dict[ClaimLabel, VerdictLabel] = {
+    ClaimLabel.SUPPORTED: VerdictLabel("✓", "Supported", "green"),
+    ClaimLabel.NOT_SUPPORTED: VerdictLabel("✗", "Not supported", "bold red"),
+    ClaimLabel.CANT_TELL: VerdictLabel("?", "Can't tell", "dim"),
+}
+"""How each claim label is shown: ``✗ Not supported`` in red."""
+_CLAIM_RANK = {ClaimLabel.NOT_SUPPORTED: 0, ClaimLabel.SUPPORTED: 1, ClaimLabel.CANT_TELL: 2}
+_CLAIM_COUNT_WORDS: dict[ClaimLabel, str] = {
+    ClaimLabel.SUPPORTED: "supported",
+    ClaimLabel.NOT_SUPPORTED: "not supported",
+    ClaimLabel.CANT_TELL: "can't tell",
 }
 
 # Problems first, in the order people usually fix them: wrong details, then entries no
@@ -180,10 +201,13 @@ def duration_text(seconds: float) -> str:
 
 
 def needs_attention(result: CheckResult) -> bool:
-    """Whether a person should look at this entry: any verdict but verified, or a verified
-    entry that is retracted or repeats another entry."""
-    return result.verdict is not Verdict.VERIFIED or any(
-        flag in _ATTENTION_FLAGS for flag in result.flags
+    """Whether a person should look at this entry: any verdict but verified, a verified entry
+    that is retracted or repeats another entry, or one whose abstract does not support a
+    sentence citing it."""
+    return (
+        result.verdict is not Verdict.VERIFIED
+        or any(flag in _ATTENTION_FLAGS for flag in result.flags)
+        or any(claim.label is ClaimLabel.NOT_SUPPORTED for claim in result.claims)
     )
 
 
@@ -370,6 +394,73 @@ def llm_note(stats: RunStats) -> str:
         text += f"; {plural(stats.llm_cache_hits, 'answer')} taken from the cache"
     if stats.llm_unavailable:
         text += f"; language-model help stopped: {collapse_ws(stats.llm_unavailable)}"
+    return text
+
+
+def claims_in_order(claims: Sequence[ClaimCheck]) -> list[ClaimCheck]:
+    """Claims not supported first, then supported, then those the abstract cannot tell;
+    document order within each."""
+    return sorted(claims, key=lambda claim: _CLAIM_RANK.get(claim.label, len(_CLAIM_RANK)))
+
+
+def claim_counts_text(claims: Sequence[ClaimCheck]) -> str:
+    """``3 claims: 1 not supported, 2 supported``: the labels present, most serious first."""
+    counts = dict.fromkeys(_CLAIM_RANK, 0)
+    for claim in claims:
+        counts[claim.label] = counts.get(claim.label, 0) + 1
+    parts = [
+        f"{counts[label]} {_CLAIM_COUNT_WORDS[label]}" for label in _CLAIM_RANK if counts[label]
+    ]
+    text = plural(len(claims), "claim")
+    return f"{text}: {', '.join(parts)}" if parts else text
+
+
+def claim_summary(report: Report) -> str | None:
+    """``12 claims: 9 supported, 1 not supported, 2 can't tell (1 not judged)``, or ``None``
+    when the report holds no claims. Claims no model judged (no abstract, a limit reached)
+    count as can't tell, and how many of them there are is added."""
+    counts = report.claim_counts()
+    total = sum(counts.values())
+    if not total:
+        return None
+    unjudged = sum(1 for result in report.results for claim in result.claims if not claim.model)
+    parts = [f"{counts[label]} {_CLAIM_COUNT_WORDS[label]}" for label in _CLAIM_COUNT_WORDS]
+    if unjudged:
+        parts[-1] += f" ({unjudged} not judged)"
+    return f"{plural(total, 'claim')}: {', '.join(parts)}"
+
+
+def claim_location_text(claim: ClaimCheck) -> str | None:
+    """Where the citing sentence is: ``intro.tex:42`` in a LaTeX source, ``page 3`` in a PDF."""
+    location = claim.location
+    if location is None:
+        return None
+    if location.page is not None:
+        return f"page {location.page}"
+    if location.file and location.line is not None:
+        return f"{location.file}:{location.line}"
+    if location.line is not None:
+        return f"line {location.line}"
+    return location.file
+
+
+def claims_note(stats: RunStats) -> str:
+    """How the claim check went: ``12 claims, 10 judged in 4 LLM calls (5,321 tokens)``, with
+    answers taken from the cache, sentences left out by the limit and why judging stopped,
+    when any of these happened."""
+    text = f"{plural(stats.claims, 'claim')}, {stats.claims_judged} judged in "
+    text += plural(stats.claim_llm_calls, "LLM call")
+    if stats.claim_llm_calls:
+        text += f" ({stats.claim_llm_tokens:,} tokens)"
+    if stats.claim_llm_cache_hits:
+        text += f"; {plural(stats.claim_llm_cache_hits, 'answer')} taken from the cache"
+    if stats.claims_left_out:
+        text += (
+            f"; {plural(stats.claims_left_out, 'citing sentence')} left out by the "
+            "per-document limit"
+        )
+    if stats.claims_unavailable:
+        text += f"; judging stopped: {collapse_ws(stats.claims_unavailable)}"
     return text
 
 
