@@ -457,3 +457,25 @@ async def test_concurrent_requests_reserve_their_tokens_so_the_window_is_not_ove
     # third waits for the window to reopen, 10 s after the first answer.
     assert sent[1] == pytest.approx(time.start + 2)
     assert sent[2] >= time.start + 10
+
+
+async def test_the_requested_model_is_waited_for_briefly_rather_than_alternating(
+    on: Settings,
+) -> None:
+    time = FakeTime()
+    async with make_client(on, FakeGroq([]), clock=time) as client:
+        order = [FALLBACK_MODEL, DEFAULT_MODEL]
+        # Paced (its next send is 10 s away): the requested model is waited for.
+        client._state(FALLBACK_MODEL).next_send = time() + 10
+        assert client._choose(order, 0, prefer_model=True) == (FALLBACK_MODEL, time() + 10)
+        # Without the preference, the idle model answers at once.
+        assert (client._choose(order, 0) or ("", 0.0))[0] == DEFAULT_MODEL
+        # Paced for longer than the grace period: the fallback answers now.
+        client._state(FALLBACK_MODEL).next_send = time() + 45
+        model, ready = client._choose(order, 0, prefer_model=True) or ("", 0.0)
+        assert model == DEFAULT_MODEL
+        assert ready <= time()
+        # Paused after a failure: hand over at once, however short the pause.
+        client._state(FALLBACK_MODEL).next_send = 0.0
+        client._state(FALLBACK_MODEL).paused_until = time() + 2
+        assert (client._choose(order, 0, prefer_model=True) or ("", 0.0))[0] == DEFAULT_MODEL

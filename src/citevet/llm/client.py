@@ -64,6 +64,8 @@ DEFAULT_MODEL = "openai/gpt-oss-20b"
 FALLBACK_MODEL = "openai/gpt-oss-120b"
 MODELS: tuple[str, ...] = (DEFAULT_MODEL, FALLBACK_MODEL)
 """Groq's production models on the free tier, each the other's fallback."""
+PREFERRED_WAIT = 20.0
+"""Seconds worth waiting for the requested model before its fallback is asked instead."""
 
 _MIN_INTERVAL = 60 / 30
 """Seconds between two requests to one model: Groq's free tier allows 30 a minute."""
@@ -269,8 +271,13 @@ class GroqClient:
         max_tokens: int,
         reasoning_effort: str = "low",
         schema_name: str = "answer",
+        prefer_model: bool = False,
     ) -> dict[str, Any]:
         """Ask ``model`` (falling back to the other model) and return its JSON answer.
+
+        By default the request goes to whichever model can take it soonest, which spreads load
+        over both free quotas. With ``prefer_model`` it waits briefly for ``model`` instead (see
+        :meth:`_choose`), for callers that need answers from one model, such as a judge.
 
         The answer follows ``schema`` (strict structured output). ``max_tokens`` caps the answer,
         reasoning included. A cached answer from either model is returned without a request.
@@ -308,7 +315,7 @@ class GroqClient:
         )
         problem = "no model could take the request"
         for attempt in range(_MAX_ATTEMPTS):
-            target = await self._next_model(order, reserved)
+            target = await self._next_model(order, reserved, prefer_model)
             try:
                 outcome = await self._send(target, request, max_tokens, attempt)
             finally:
@@ -338,7 +345,9 @@ class GroqClient:
                 "such as a typographic quote or a space; copy it again from the Groq console"
             )
 
-    async def _next_model(self, order: Sequence[str], reserved: int) -> str:
+    async def _next_model(
+        self, order: Sequence[str], reserved: int, prefer_model: bool = False
+    ) -> str:
         """The model to ask next, once its rate limits allow, with the request counted and its
         ``reserved`` tokens held against the model's window until :meth:`complete_json` releases
         them."""
@@ -347,7 +356,7 @@ class GroqClient:
                 refusal = self._budget.run_refusal()
                 if refusal is not None:
                     raise self._disable(refusal)
-                choice = self._choose(order, reserved)
+                choice = self._choose(order, reserved, prefer_model=prefer_model)
                 if choice is None:
                     raise LLMUnavailable(self._why_no_model(order))
                 model, ready = choice
@@ -371,18 +380,33 @@ class GroqClient:
                 state.reserved += reserved
                 return model
 
-    def _choose(self, order: Sequence[str], reserved: int) -> tuple[str, float] | None:
-        """The usable model that can be asked soonest (the earlier in ``order`` on a tie)."""
+    def _choose(
+        self, order: Sequence[str], reserved: int, *, prefer_model: bool = False
+    ) -> tuple[str, float] | None:
+        """The model to ask and when: by default the usable model that can be asked soonest
+        (the earlier in ``order`` on a tie).
+
+        With ``prefer_model``, the first usable model in ``order`` (the one asked for) is kept
+        while only its pacing delays it, by at most :data:`PREFERRED_WAIT` seconds more than a
+        fallback would take. A model paused after a failure always hands over.
+        """
         now = self._clock()
-        best: tuple[str, float] | None = None
+        usable: list[tuple[str, float]] = []
         for model in order:
             state = self._state(model)
             if state.out is not None or self._budget.model_refusal(model) is not None:
                 continue
-            ready = state.ready_at(now, reserved)
-            if best is None or ready < best[1]:
-                best = (model, ready)
-        return best
+            usable.append((model, state.ready_at(now, reserved)))
+        if not usable:
+            return None
+        preferred = usable[0]
+        soonest = min(usable, key=lambda choice: choice[1])
+        if not prefer_model or self._state(preferred[0]).paused_until > now:
+            # Paused after a failure (rate limit, overload, timeout): hand over at once.
+            return soonest
+        # Compare waits from now: an idle model's ready time lies in the past.
+        extra_wait = max(0.0, preferred[1] - now) - max(0.0, soonest[1] - now)
+        return preferred if extra_wait <= PREFERRED_WAIT else soonest
 
     def _why_no_model(self, order: Sequence[str]) -> str:
         reasons = [
