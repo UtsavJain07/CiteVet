@@ -1,0 +1,319 @@
+"""The words, symbols and colours every report format uses for verdicts, flags and sources.
+
+Reports lead with what needs fixing, so this module also defines which results need attention
+and the order they are listed in. Wording stays factual: a reference is "not found", never
+called invented.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from citevet.config import SOURCE_LABELS
+from citevet.models import (
+    Attempt,
+    AttemptStatus,
+    CheckResult,
+    Flag,
+    Issue,
+    Reference,
+    Report,
+    Severity,
+    Verdict,
+    Work,
+)
+from citevet.text import collapse_ws, truncate
+
+__all__ = [
+    "VERDICT_LABELS",
+    "FlagLabel",
+    "VerdictLabel",
+    "attempt_text",
+    "doi_url",
+    "duration_text",
+    "evidence_url",
+    "flag_counts",
+    "flag_labels",
+    "issue_text",
+    "issues_in_order",
+    "line_number",
+    "needs_attention",
+    "new_information",
+    "ordered",
+    "plural",
+    "printable",
+    "source_label",
+    "title_text",
+    "verdict_counts",
+    "work_url",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class VerdictLabel:
+    """How one verdict is shown: ``✓ Verified`` in green."""
+
+    symbol: str
+    text: str
+    style: str
+    """A rich style for terminals."""
+
+    def __str__(self) -> str:
+        return f"{self.symbol} {self.text}"
+
+
+VERDICT_LABELS: dict[Verdict, VerdictLabel] = {
+    Verdict.VERIFIED: VerdictLabel("✓", "Verified", "green"),
+    Verdict.MISMATCH: VerdictLabel("⚠", "Mismatch", "bold yellow"),
+    Verdict.NOT_FOUND: VerdictLabel("✗", "Not found", "bold red"),
+    Verdict.CANT_CHECK: VerdictLabel("–", "Can't check", "magenta"),
+    Verdict.INCOMPLETE: VerdictLabel("⏸", "Incomplete", "cyan"),
+}
+
+# Problems first, in the order people usually fix them: wrong details, then entries no
+# database knows, then entries to re-check later or by hand. Verified entries that are
+# retracted or listed twice come right after the entries no database knows.
+_RANK = {
+    Verdict.MISMATCH: 0,
+    Verdict.NOT_FOUND: 1,
+    Verdict.INCOMPLETE: 3,
+    Verdict.CANT_CHECK: 4,
+    Verdict.VERIFIED: 5,
+}
+_FLAGGED_VERIFIED_RANK = 2
+_ATTENTION_FLAGS = frozenset({Flag.RETRACTED, Flag.DUPLICATE})
+_FLAG_ORDER = (Flag.RETRACTED, Flag.DUPLICATE, Flag.PUBLISHED_VERSION, Flag.DOI_SUGGESTED)
+
+_COUNT_WORDS: dict[Verdict, tuple[str, str]] = {
+    Verdict.MISMATCH: ("mismatch", "mismatches"),
+    Verdict.NOT_FOUND: ("not found", "not found"),
+    Verdict.INCOMPLETE: ("incomplete", "incomplete"),
+    Verdict.CANT_CHECK: ("can't check", "can't check"),
+    Verdict.VERIFIED: ("verified", "verified"),
+}
+_FLAG_COUNT_WORDS: dict[Flag, tuple[str, str]] = {
+    Flag.RETRACTED: ("retracted", "retracted"),
+    Flag.DUPLICATE: ("duplicate", "duplicates"),
+    Flag.PUBLISHED_VERSION: ("published version available", "published versions available"),
+    Flag.DOI_SUGGESTED: ("DOI to add", "DOIs to add"),
+}
+_FLAG_STYLES = {
+    Flag.RETRACTED: "bold red",
+    Flag.DUPLICATE: "yellow",
+    Flag.PUBLISHED_VERSION: "cyan",
+    Flag.DOI_SUGGESTED: "cyan",
+}
+_METHODS = {
+    "doi": "DOI lookup",
+    "arxiv_id": "id lookup",
+    "isbn": "ISBN lookup",
+    "search": "search",
+    "title": "title search",
+}
+_STATUSES = {
+    AttemptStatus.MATCH: "match",
+    AttemptStatus.NO_MATCH: "no match",
+    AttemptStatus.ERROR: "failed",
+    AttemptStatus.UNAVAILABLE: "unavailable",
+}
+_FOUND_LIMIT = 80
+# C0 controls except tab and newline, DEL, and the C1 range (which includes a one-byte CSI).
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+@dataclass(frozen=True, slots=True)
+class FlagLabel:
+    """A flag as shown to people, e.g. ``DOI available: 10.1109/cvpr.2016.90``.
+
+    ``target`` is the DOI or entry id the flag points to, when known; ``target_is_doi`` tells
+    renderers that can make links to link it.
+    """
+
+    flag: Flag
+    text: str
+    style: str
+    target: str | None = None
+    target_is_doi: bool = False
+
+    def __str__(self) -> str:
+        return f"{self.text} {self.target}" if self.target else self.text
+
+
+def printable(text: str) -> str:
+    """``text`` without control characters other than tab and newline.
+
+    Titles and keys come from other people's files and from remote records; an escape
+    sequence among them could clear or retitle the terminal the report is shown in.
+    """
+    return _CONTROL_RE.sub("", text)
+
+
+def source_label(name: str) -> str:
+    """How reports name a source: ``semanticscholar`` → ``Semantic Scholar``."""
+    return SOURCE_LABELS.get(name, name)
+
+
+def plural(count: int, singular: str, plural_form: str | None = None) -> str:
+    """``1 reference``, ``2 references``."""
+    word = singular if count == 1 else (plural_form or f"{singular}s")
+    return f"{count} {word}"
+
+
+def duration_text(seconds: float) -> str:
+    """How long a run took: ``under 0.1 s``, ``12.3 s``, ``15 min 12 s``."""
+    if seconds < 0.1:
+        return "under 0.1 s"
+    if seconds < 60:
+        return f"{seconds:.1f} s"
+    minutes, rest = divmod(round(seconds), 60)
+    return f"{minutes} min {rest} s"
+
+
+def needs_attention(result: CheckResult) -> bool:
+    """Whether a person should look at this entry: any verdict but verified, or a verified
+    entry that is retracted or repeats another entry."""
+    return result.verdict is not Verdict.VERIFIED or any(
+        flag in _ATTENTION_FLAGS for flag in result.flags
+    )
+
+
+def _rank(result: CheckResult) -> int:
+    if result.verdict is Verdict.VERIFIED and needs_attention(result):
+        return _FLAGGED_VERIFIED_RANK
+    return _RANK.get(result.verdict, len(_RANK))
+
+
+def ordered(results: Iterable[CheckResult]) -> list[CheckResult]:
+    """Results with problems first (mismatch, not found, flagged, incomplete, can't check),
+    then verified ones; input order is kept within each group."""
+    return sorted(results, key=_rank)
+
+
+def verdict_counts(report: Report) -> list[tuple[Verdict, str]]:
+    """``(verdict, "2 mismatches")`` for every verdict present, problems first."""
+    counts = report.counts()
+    return [
+        (verdict, plural(counts[verdict], *_COUNT_WORDS[verdict]))
+        for verdict in sorted(_COUNT_WORDS, key=_RANK.__getitem__)
+        if counts.get(verdict)
+    ]
+
+
+def flag_counts(report: Report) -> list[tuple[Flag, str]]:
+    """``(flag, "3 DOIs to add")`` for every flag present in the report."""
+    found: list[tuple[Flag, str]] = []
+    for flag in _FLAG_ORDER:
+        count = sum(1 for result in report.results if flag in result.flags)
+        if count:
+            found.append((flag, plural(count, *_FLAG_COUNT_WORDS[flag])))
+    return found
+
+
+def flag_labels(result: CheckResult) -> list[FlagLabel]:
+    """The result's flags, most serious first, each once."""
+    present = set(result.flags)
+    return [_flag_label(flag, result) for flag in _FLAG_ORDER if flag in present]
+
+
+def _flag_label(flag: Flag, result: CheckResult) -> FlagLabel:
+    style = _FLAG_STYLES[flag]
+    if flag is Flag.DUPLICATE:
+        if result.duplicate_of:
+            return FlagLabel(flag, "Duplicate of", style, result.duplicate_of)
+        return FlagLabel(flag, "Duplicate", style)
+    if flag is Flag.PUBLISHED_VERSION:
+        if result.published_version:
+            return FlagLabel(flag, "Published version:", style, result.published_version, True)
+        return FlagLabel(flag, "Published version available", style)
+    if flag is Flag.DOI_SUGGESTED:
+        if result.suggested_doi:
+            return FlagLabel(flag, "DOI available:", style, result.suggested_doi, True)
+        return FlagLabel(flag, "DOI available", style)
+    return FlagLabel(flag, "Retracted", style)
+
+
+def issues_in_order(issues: Sequence[Issue]) -> list[Issue]:
+    """Major issues first; otherwise the order the comparison produced."""
+    return sorted(issues, key=lambda issue: issue.severity is not Severity.MAJOR)
+
+
+def issue_text(issue: Issue) -> str:
+    """The issue's message, plus what the record holds when the message does not say it.
+
+    "Title does not match the record" is only useful with the record's title next to it,
+    while "Year differs: cited 2015, record 2016" already carries both values.
+    """
+    message = collapse_ws(issue.message)
+    found = collapse_ws(issue.found) if issue.found else ""
+    if found and found.casefold() not in message.casefold():
+        return f"{message} (record: {truncate(found, _FOUND_LIMIT)})"
+    return message
+
+
+def new_information(issue: Issue, summary: str) -> bool:
+    """False when the summary already states this issue, as mismatch summaries do for the
+    first major issue."""
+    return collapse_ws(issue.message).casefold() not in collapse_ws(summary).casefold()
+
+
+def evidence_url(result: CheckResult) -> str | None:
+    """A link to the record the entry was matched to, for people to check the verdict."""
+    if result.match is None:
+        return None
+    return work_url(result.match.work)
+
+
+def work_url(work: Work) -> str | None:
+    """The record's own link, else its DOI or arXiv page."""
+    if work.url:
+        return work.url
+    if work.doi:
+        return doi_url(work.doi)
+    if work.arxiv_id:
+        return f"https://arxiv.org/abs/{work.arxiv_id}"
+    return None
+
+
+def doi_url(doi: str) -> str:
+    """The resolver link for a DOI."""
+    return f"https://doi.org/{doi}"
+
+
+def line_number(reference: Reference) -> int | None:
+    """The 1-based line the entry starts on, when known."""
+    return reference.location.line if reference.location is not None else None
+
+
+def title_text(reference: Reference, limit: int = 90) -> str | None:
+    """The cited title, shortened for display.
+
+    References typed as plain text have no separate title, so their whole string stands in;
+    a BibTeX entry without a title shows nothing rather than its source code.
+    """
+    if reference.title:
+        text = collapse_ws(reference.title)
+    elif reference.key is None and reference.raw:
+        text = collapse_ws(reference.raw)
+    else:
+        return None
+    return truncate(text, limit) if text else None
+
+
+def attempt_text(attempt: Attempt) -> str:
+    """One line per source request, e.g. ``OpenAlex search: unavailable (daily budget used up)``."""
+    method = _METHODS.get(attempt.method, attempt.method)
+    text = (
+        f"{source_label(attempt.source)} {method}: {_STATUSES.get(attempt.status, attempt.status)}"
+    )
+    if attempt.detail:
+        text += f" ({collapse_ws(attempt.detail)})"
+    extras: list[str] = []
+    if attempt.candidates:
+        extras.append(plural(attempt.candidates, "candidate"))
+    if attempt.cached:
+        extras.append("cached")
+    elif attempt.elapsed_ms:
+        extras.append(f"{attempt.elapsed_ms} ms")
+    return f"{text}, {', '.join(extras)}" if extras else text

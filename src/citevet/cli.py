@@ -1,0 +1,639 @@
+"""The ``citevet`` command line.
+
+``citevet check refs.bib`` checks every entry and prints a report; ``citevet cache`` inspects or
+clears the HTTP cache. Results go to standard output (or ``--output``), while the progress bar,
+log messages and errors go to standard error, so the report can be piped or redirected.
+
+Exit status: 0 when no entry matches ``--fail-on``, 1 when some do, 2 when the check could not
+run (bad options, unreadable input, no scholarly source reachable, or an internal error).
+"""
+
+from __future__ import annotations
+
+import codecs
+import difflib
+import io
+import logging
+import os
+import re
+import sys
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated, Any, NoReturn
+
+import typer
+from pydantic import ValidationError
+from rich.console import Console
+from rich.logging import RichHandler
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    SpinnerColumn,
+    TextColumn,
+    TimeElapsedColumn,
+)
+from rich.text import Text
+
+from citevet import PROJECT_URL, __version__
+from citevet.config import ALL_SOURCES, Settings
+from citevet.errors import CiteVetError
+from citevet.models import CheckResult, Flag, Report, Verdict
+from citevet.net.cache import NotACacheError, SqliteCache, read_info
+from citevet.report import table
+from citevet.report.json import to_json
+from citevet.report.labels import needs_attention, plural, printable
+from citevet.report.markdown import to_markdown
+
+__all__ = ["EXIT_ERROR", "EXIT_FINDINGS", "EXIT_OK", "OutputFormat", "app", "main"]
+
+logger = logging.getLogger(__name__)
+
+EXIT_OK = 0
+EXIT_FINDINGS = 1
+EXIT_ERROR = 2
+
+DEFAULT_FAIL_ON = "not_found,mismatch"
+FAIL_ON_VALUES: tuple[str, ...] = (*(v.value for v in Verdict), *(f.value for f in Flag))
+STDIN_NAME = "<stdin>"
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# Settings fields that come from command-line flags, for naming the flag in error messages.
+_FLAGS = {
+    "sources": "--sources",
+    "contact_email": "--email",
+    "cache_path": "--cache-path",
+    "concurrency": "--concurrency",
+}
+
+OnResult = Callable[[CheckResult, int, int], None]
+
+
+class OutputFormat(StrEnum):
+    """Report formats for ``citevet check``."""
+
+    TABLE = "table"
+    JSON = "json"
+    MARKDOWN = "markdown"
+
+
+_SUFFIX_FORMATS = {
+    ".json": OutputFormat.JSON,
+    ".md": OutputFormat.MARKDOWN,
+    ".markdown": OutputFormat.MARKDOWN,
+}
+
+app = typer.Typer(
+    name="citevet",
+    no_args_is_help=True,
+    add_completion=False,
+    # Plain help and one-line "Error: ..." messages, which also read well when piped.
+    rich_markup_mode=None,
+    # Locals could include settings, and so credentials.
+    pretty_exceptions_show_locals=False,
+    context_settings={"help_option_names": ["-h", "--help"]},
+)
+cache_app = typer.Typer(
+    name="cache", help="Inspect or clear the HTTP response cache.", no_args_is_help=True
+)
+app.add_typer(cache_app)
+
+
+# --- errors and settings --------------------------------------------------------------------
+
+
+def _fail(message: str) -> NoReturn:
+    """Print a one-line error to standard error and stop with exit status 2.
+
+    Control characters are removed first: the message can quote entry keys, file names or a
+    server's reply, and an escape sequence among them could retitle or clear the terminal.
+    """
+    line = Text("Error: ", style="bold red")
+    line.append(" ".join(printable(message).split()))
+    Console(stderr=True).print(line, soft_wrap=True)
+    raise typer.Exit(EXIT_ERROR)
+
+
+def _settings(**overrides: Any) -> Settings:
+    """Settings from the environment and ``.env``, with the flags that were given on top."""
+    values = {name: value for name, value in overrides.items() if value is not None}
+    try:
+        return Settings(**values)
+    except ValidationError as exc:
+        _fail(_settings_problem(exc))
+
+
+def _settings_problem(exc: ValidationError) -> str:
+    # Inputs are left out of the message: an environment value may be a credential.
+    error = exc.errors(include_input=False, include_url=False)[0]
+    where = ".".join(str(part) for part in error["loc"])
+    message = str(error["msg"]).removeprefix("Value error, ")
+    if where in _FLAGS:
+        return f"{_FLAGS[where]}: {message}"
+    return f"invalid setting {where}: {message}"
+
+
+def _suggestion(value: str, choices: tuple[str, ...]) -> str:
+    close = difflib.get_close_matches(value, choices, n=1)
+    return f" (did you mean {close[0]}?)" if close else ""
+
+
+def _parse_fail_on(value: str) -> frozenset[str]:
+    """The verdicts and flags named in a ``--fail-on`` list; ``none`` gives an empty set.
+
+    Spelling is forgiving (``Not-Found``, ``can't check``); unknown names stop with an error
+    that lists the valid ones.
+    """
+    names = [_normalise_choice(part) for part in value.split(",")]
+    names = [name for name in names if name]
+    choices = f"choose from {', '.join(FAIL_ON_VALUES)}, or none"
+    if not names:
+        _fail(f"--fail-on needs at least one value; {choices}")
+    if "none" in names:
+        if len(names) > 1:
+            _fail("--fail-on: none cannot be combined with other values")
+        return frozenset()
+    for name in names:
+        if name not in FAIL_ON_VALUES:
+            _fail(f"--fail-on: unknown value {name}{_suggestion(name, FAIL_ON_VALUES)}; {choices}")
+    return frozenset(names)
+
+
+def _parse_sources(value: str) -> tuple[str, ...]:
+    """Source names from a ``--sources`` list, accepting labels such as ``Semantic Scholar``."""
+    names = [re.sub(r"[^a-z0-9]", "", part.lower()) for part in value.split(",")]
+    names = [name for name in names if name]
+    choices = f"choose from {', '.join(ALL_SOURCES)}"
+    if not names:
+        _fail(f"--sources needs at least one source; {choices}")
+    for name in names:
+        if name not in ALL_SOURCES:
+            _fail(f"--sources: unknown source {name}{_suggestion(name, ALL_SOURCES)}; {choices}")
+    return tuple(dict.fromkeys(names))
+
+
+def _normalise_choice(value: str) -> str:
+    return re.sub(r"[\s-]+", "_", value.strip().lower().replace("'", ""))
+
+
+def _format_for(output: Path | None) -> OutputFormat:
+    """The format a file name asks for: ``.json`` and ``.md`` files get JSON and Markdown."""
+    if output is None:
+        return OutputFormat.TABLE
+    return _SUFFIX_FORMATS.get(output.suffix.lower(), OutputFormat.TABLE)
+
+
+# --- logging and progress -------------------------------------------------------------------
+
+
+class _PrintableFormatter(logging.Formatter):
+    """The default log format, without control characters other than tab and newline.
+
+    Log messages quote entry keys, titles and server replies, and an escape sequence among them
+    could retitle or clear the terminal; tracebacks are cleaned the same way.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        return printable(super().format(record))
+
+
+@contextmanager
+def _logging_to(console: Console, *, verbose: bool, quiet: bool) -> Iterator[None]:
+    """Show CiteVet's log messages on ``console`` while a command runs.
+
+    Only the ``citevet`` logger gets a handler: libraries such as httpx log full request URLs,
+    which may carry API keys.
+    """
+    level = logging.DEBUG if verbose else logging.ERROR if quiet else logging.WARNING
+    package = logging.getLogger("citevet")
+    handler = RichHandler(
+        console=console, level=level, show_time=False, show_path=False, markup=False
+    )
+    handler.setFormatter(_PrintableFormatter())
+    previous = package.level
+    package.addHandler(handler)
+    package.setLevel(level)
+    try:
+        yield
+    finally:
+        package.removeHandler(handler)
+        package.setLevel(previous)
+
+
+@contextmanager
+def _progress(console: Console, label: str, *, enabled: bool) -> Iterator[OnResult | None]:
+    """A progress bar on ``console`` and the callback that advances it (None when disabled)."""
+    if not enabled:
+        yield None
+        return
+    columns = (
+        SpinnerColumn(),
+        TextColumn("{task.description}"),
+        BarColumn(),
+        MofNCompleteColumn(),
+        TimeElapsedColumn(),
+    )
+    with Progress(*columns, console=console, transient=True) as progress:
+        description = f"Checking {label}"
+        # The total is unknown until the input has been read; the bar pulses until then.
+        task = progress.add_task(description, total=None)
+        flagged = 0
+
+        def on_result(result: CheckResult, done: int, total: int) -> None:
+            nonlocal flagged
+            if needs_attention(result):
+                flagged += 1
+            note = f" ({flagged} to look at)" if flagged else ""
+            progress.update(task, completed=done, total=total, description=description + note)
+
+        yield on_result
+
+
+# --- check ----------------------------------------------------------------------------------
+
+
+def _show_version(value: bool) -> None:
+    if value:
+        typer.echo(f"citevet {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def _root(
+    version: Annotated[
+        bool | None,
+        typer.Option(
+            "--version",
+            callback=_show_version,
+            is_eager=True,
+            help="Show the version and exit.",
+        ),
+    ] = None,
+) -> None:
+    """Check every reference in a .bib file against scholarly databases.
+
+    Each entry gets a verdict (verified, mismatch, not found, can't check or incomplete) with
+    the differences found and a link to the matching record.
+    """
+
+
+@app.command(
+    epilog=(
+        "Exit status: 0 nothing matched --fail-on, 1 something did, 2 error (including no "
+        "scholarly source reachable)."
+    )
+)
+def check(
+    path: Annotated[
+        str,
+        typer.Argument(
+            metavar="PATH",
+            help="The .bib file to check, or - to read BibTeX from standard input.",
+            show_default=False,
+        ),
+    ],
+    output_format: Annotated[
+        OutputFormat | None,
+        typer.Option(
+            "--format",
+            "-f",
+            case_sensitive=False,
+            metavar="FORMAT",
+            help=(
+                "table, json or markdown. Default: table, or what the --output file name "
+                "ends with (.json, .md)."
+            ),
+            show_default=False,
+        ),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-o",
+            metavar="FILE",
+            help="Write the report to FILE instead of standard output (- for standard output).",
+            show_default=False,
+        ),
+    ] = None,
+    fail_on: Annotated[
+        str,
+        typer.Option(
+            "--fail-on",
+            metavar="LIST",
+            help=(
+                "Comma-separated verdicts and flags that make the exit status 1: "
+                f"{', '.join(FAIL_ON_VALUES)}; or none."
+            ),
+        ),
+    ] = DEFAULT_FAIL_ON,
+    sources: Annotated[
+        str | None,
+        typer.Option(
+            "--sources",
+            metavar="LIST",
+            help=f"Comma-separated sources to consult. Default: all ({', '.join(ALL_SOURCES)}).",
+            show_default=False,
+        ),
+    ] = None,
+    offline: Annotated[
+        bool, typer.Option("--offline", help="Answer only from the cache; no network requests.")
+    ] = False,
+    no_cache: Annotated[
+        bool, typer.Option("--no-cache", help="Neither read nor write the HTTP cache.")
+    ] = False,
+    cache_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--cache-path", metavar="FILE", help="The HTTP cache file.", show_default=False
+        ),
+    ] = None,
+    concurrency: Annotated[
+        int | None,
+        typer.Option(
+            "--concurrency",
+            metavar="N",
+            help="References checked at the same time (1-16, default 4).",
+            show_default=False,
+        ),
+    ] = None,
+    email: Annotated[
+        str | None,
+        typer.Option(
+            "--email",
+            metavar="ADDRESS",
+            help="Contact address sent to Crossref; unlocks its faster pool.",
+            show_default=False,
+        ),
+    ] = None,
+    only_problems: Annotated[
+        bool,
+        typer.Option("--only-problems", help="Leave out verified entries with nothing to fix."),
+    ] = False,
+    quiet: Annotated[
+        bool, typer.Option("--quiet", "-q", help="Only the report: no progress bar or notes.")
+    ] = False,
+    verbose: Annotated[
+        bool,
+        typer.Option(
+            "--verbose",
+            "-v",
+            help="Show minor notes and every source request; log debug messages to stderr.",
+        ),
+    ] = False,
+) -> None:
+    """Check every entry of a .bib file and report what needs fixing."""
+    if quiet and verbose:
+        _fail("--quiet and --verbose cannot be used together")
+    if output is not None and str(output) == "-":
+        output = None
+    fail_values = _parse_fail_on(fail_on)
+    chosen = _parse_sources(sources) if sources is not None else None
+    if email is not None and not _EMAIL_RE.match(email.strip()):
+        _fail("--email needs an address such as name@example.org")
+    source = None if path == "-" else _input_file(path)
+    if source is not None and output is not None and _same_file(source, output):
+        _fail(f"--output {output} would overwrite the input file")
+    settings = _settings(
+        sources=chosen,
+        offline=True if offline else None,
+        use_cache=False if no_cache else None,
+        cache_path=cache_path,
+        concurrency=concurrency,
+        contact_email=email.strip() if email else None,
+    )
+    if settings.offline and not settings.use_cache:
+        first = "--offline" if offline else "CITEVET_OFFLINE"
+        second = "--no-cache" if no_cache else "CITEVET_CACHE=0"
+        _fail(
+            f"{first} and {second} cannot be used together: an offline run answers only "
+            "from the cache"
+        )
+    errors = Console(stderr=True)
+    with _logging_to(errors, verbose=verbose, quiet=quiet):
+        logger.debug(
+            "sources %s; cache %s; offline %s; concurrency %d",
+            ", ".join(settings.sources),
+            settings.cache_path if settings.use_cache else "off",
+            settings.offline,
+            settings.concurrency,
+        )
+        report = _run(source, settings, errors, progress=not quiet and errors.is_terminal)
+        report_format = output_format or _format_for(output)
+        _emit(report, report_format, output, only_problems=only_problems, verbose=verbose)
+    if output is not None and not quiet:
+        errors.print(Text(f"Wrote the {report_format} report to {output}"), soft_wrap=True)
+    if _nothing_checked(report):
+        _fail(_unreachable_message(settings))
+    failing = report.failing(fail_values)
+    if failing:
+        if not quiet:
+            listed = ",".join(sorted(fail_values))
+            errors.print(
+                Text(f"{plural(len(failing), 'entry', 'entries')} matched --fail-on {listed}"),
+                soft_wrap=True,
+            )
+        raise typer.Exit(EXIT_FINDINGS)
+
+
+def _nothing_checked(report: Report) -> bool:
+    """Whether some entry could have been checked but every such entry is incomplete.
+
+    That happens when no scholarly source could be reached (no network, or ``--offline`` with
+    nothing cached), and the report then says nothing about the references.
+    """
+    checkable = [result for result in report.results if result.verdict is not Verdict.CANT_CHECK]
+    return bool(checkable) and all(result.verdict is Verdict.INCOMPLETE for result in checkable)
+
+
+def _unreachable_message(settings: Settings) -> str:
+    if settings.offline:
+        hint = (
+            "--offline answers only from the cache, and it lacks the answers these entries "
+            "need; run once without --offline to fill it"
+        )
+    else:
+        hint = "check the network connection and run again (--verbose shows each request)"
+    return f"couldn't reach the scholarly sources; nothing was checked — {hint}"
+
+
+def _input_file(path: str) -> Path:
+    source = Path(path)
+    if not source.exists():
+        _fail(f"{path}: no such file")
+    if source.is_dir():
+        _fail(f"{path} is a directory; give the path of a .bib file")
+    return source
+
+
+def _same_file(first: Path, second: Path) -> bool:
+    try:
+        return first.resolve() == second.resolve()
+    except OSError:
+        return False
+
+
+def _run(source: Path | None, settings: Settings, console: Console, *, progress: bool) -> Report:
+    """Check the input file, or BibTeX from standard input when ``source`` is None."""
+    # Loaded only when a check runs, so --help, --version and the cache commands start quickly.
+    from citevet import api
+
+    try:
+        if source is None:
+            text = _read_stdin(console)
+            with _progress(console, "standard input", enabled=progress) as on_result:
+                return api.check_bib_text(
+                    text, settings=settings, input_name=STDIN_NAME, on_result=on_result
+                )
+        with _progress(console, source.name, enabled=progress) as on_result:
+            return api.check_path(source, settings=settings, on_result=on_result)
+    except CiteVetError as exc:
+        _fail(str(exc))
+
+
+def _read_stdin(console: Console) -> str:
+    stream = sys.stdin
+    if stream is None:
+        _fail("there is no standard input to read BibTeX from")
+    if stream.isatty():
+        end = "Ctrl-Z then Enter" if os.name == "nt" else "Ctrl-D"
+        console.print(Text(f"Reading BibTeX from standard input; end with {end}.", style="dim"))
+    try:
+        return stream.read()
+    except UnicodeDecodeError:
+        _fail("standard input is not UTF-8 text; save it as a .bib file and pass its path")
+
+
+def _emit(
+    report: Report,
+    report_format: OutputFormat,
+    output: Path | None,
+    *,
+    only_problems: bool,
+    verbose: bool,
+) -> None:
+    """Write the report to standard output or to ``output``."""
+    if report_format is OutputFormat.TABLE:
+        if output is None:
+            table.render(report, Console(), show_verified=not only_problems, verbose=verbose)
+            return
+        try:
+            with output.open("w", encoding="utf-8") as handle:
+                console = Console(file=handle, width=table.TABLE_MIN_WIDTH, color_system=None)
+                table.render(report, console, show_verified=not only_problems, verbose=verbose)
+        except OSError as exc:
+            _fail(f"cannot write {output}: {exc.strerror or exc}")
+        return
+    if report_format is OutputFormat.JSON:
+        if only_problems:
+            kept = [result for result in report.results if needs_attention(result)]
+            report = report.model_copy(update={"results": kept})
+        text = to_json(report) + "\n"
+    else:
+        text = to_markdown(report, show_verified=not only_problems)
+    if output is None:
+        typer.echo(text, nl=False)
+        return
+    try:
+        output.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        _fail(f"cannot write {output}: {exc.strerror or exc}")
+
+
+# --- cache ----------------------------------------------------------------------------------
+
+CachePathOption = Annotated[
+    Path | None,
+    typer.Option("--cache-path", metavar="FILE", help="The HTTP cache file.", show_default=False),
+]
+
+
+@cache_app.command("info")
+def cache_info(cache_path: CachePathOption = None) -> None:
+    """Show where the HTTP cache is and how much it holds.
+
+    The file is only read: a file that is not a CiteVet cache is reported, never changed.
+    """
+    path = _settings(cache_path=cache_path).cache_path
+    console = Console()
+    if not path.exists():
+        console.print(Text(f"No HTTP cache at {path} yet."), soft_wrap=True)
+        return
+    try:
+        info = read_info(path)
+    except CiteVetError as exc:
+        _fail(str(exc))
+    console.print(Text(f"Path:     {info['path']}"), soft_wrap=True)
+    entries = plural(info["entries"], "response")
+    if info["expired"]:
+        entries += f" ({info['expired']} expired)"
+    console.print(Text(f"Entries:  {entries}"))
+    console.print(Text(f"Size:     {_size(info['size_bytes'])}"))
+
+
+@cache_app.command("clear")
+def cache_clear(cache_path: CachePathOption = None) -> None:
+    """Delete every cached response.
+
+    A file that is not a CiteVet cache is refused and left as it is.
+    """
+    path = _settings(cache_path=cache_path).cache_path
+    console = Console()
+    if not path.exists():
+        console.print(Text(f"No HTTP cache at {path}; nothing to clear."), soft_wrap=True)
+        return
+    try:
+        cache = SqliteCache(path)
+    except NotACacheError as exc:
+        _fail(f"{exc}; it was left as it is")
+    except CiteVetError as exc:
+        _fail(str(exc))
+    try:
+        removed = cache.clear()
+    except CiteVetError as exc:
+        _fail(str(exc))
+    finally:
+        cache.close()
+    console.print(
+        Text(f"Removed {plural(removed, 'cached response')} from {path}."), soft_wrap=True
+    )
+
+
+def _size(size: int) -> str:
+    if size < 1024:
+        return plural(size, "byte")
+    if size < 1024 * 1024:
+        return f"{size / 1024:.1f} KB"
+    return f"{size / (1024 * 1024):.1f} MB"
+
+
+# --- entry point ----------------------------------------------------------------------------
+
+
+def _utf8_output() -> None:
+    """Write UTF-8 even where the locale asks for another encoding (Windows pipes).
+
+    Reports contain symbols and accented names that legacy code pages cannot encode.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper) and codecs.lookup(stream.encoding).name != "utf-8":
+            stream.reconfigure(encoding="utf-8")
+
+
+def main() -> None:
+    """Run the ``citevet`` command line."""
+    _utf8_output()
+    try:
+        app()
+    except Exception:
+        # A bug: show the traceback, but keep exit status 1 meaning "findings" for scripts.
+        errors = Console(stderr=True)
+        errors.print_exception(show_locals=False)
+        errors.print(
+            Text(
+                f"Internal error in CiteVet {__version__}; please report it at {PROJECT_URL}/issues"
+            ),
+            soft_wrap=True,
+        )
+        sys.exit(EXIT_ERROR)
