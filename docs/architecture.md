@@ -56,6 +56,19 @@ pasted text ──────────────────────�
   record is accepted only by the same verification as every other candidate, so text inside a title
   can't make a reference pass. Every step is recorded in the report.
 
+## The web demo
+
+`citevet.web` (FastAPI, optional `web` extra) wraps the same `check` functions. A submitted file is read
+in memory (a PDF only touches a private temporary folder while its text is extracted), queued, and
+checked by one background worker at a time, the right size for a 0.1-CPU free instance. Progress
+reaches the browser as server-sent events; the finished report is kept in memory for an hour and
+offered as HTML, JSON or Markdown. Per-IP limits (counted from the proxy's `X-Forwarded-For` hop), a
+daily cap, a bounded queue and a separate cap on language-model jobs protect the instance and the
+APIs. Every response carries a strict Content-Security-Policy and related headers; the page's script
+is a static file, and user text is only ever inserted as text. The Docker image (non-root, `/healthz`
+health check) is built and pushed to GHCR when a version is tagged, with build provenance, and a
+deploy hook redeploys it on Render.
+
 ## Modules
 
 | Package | What it does |
@@ -69,6 +82,7 @@ pasted text ──────────────────────�
 | `pipeline/` | Parsing printed references, query building, the per-reference cascade, duplicate detection and the async runner. |
 | `report/` | Terminal table, JSON and Markdown renderers. |
 | `api.py`, `cli.py` | The public Python API and the `citevet` command. |
+| `web/` | The web demo: app, job queue, limits, security headers, templates and static files. |
 
 ## Lookup order
 

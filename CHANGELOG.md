@@ -4,6 +4,32 @@ All notable changes to CiteVet are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-04
+
+A web demo and a container image.
+
+### Added
+
+- `citevet[web]`: a web app to check a `.bib` file, a PDF or a pasted list in the browser, with live
+  progress and HTML, JSON and Markdown downloads. Uploads are read in memory and never stored, and
+  results are deleted after an hour.
+- Hardening for a small public instance: files are read in a child process with memory, CPU and time
+  limits; entry counts are checked before parsing; concurrent and slow uploads are capped; one check
+  at a time per visitor, per-IP and daily limits and a bounded queue; cached lookups are purged after
+  an hour; reports don't reveal which lookups came from the cache; client addresses come only from the
+  trusted proxy hop; strict Content-Security-Policy, HSTS and related headers on every response.
+- `--format html` (or `-o report.html`): a self-contained HTML report that reads well without
+  JavaScript, in light and dark mode.
+- A Docker image (non-root, health check), built and pushed to GHCR with build provenance when a
+  version is tagged, and a workflow that redeploys it on Render through a deploy hook
+  ([docs/deploy.md](docs/deploy.md)).
+
+### Changed
+
+- CI installs the `web` extra, so the web app is type-checked and tested.
+- BibTeX entries with repeated keys are numbered in linear time (a file of many identical keys used to
+  take seconds to read).
+
 ## [0.3.0] - 2026-12-04
 
 PDFs, pasted reference lists, and optional help from a language model.
@@ -91,6 +117,7 @@ First release: check a BibTeX file from the command line or from Python.
 - A Python API: `check_path`, `check_bib_text` and their async forms.
 - Continuous integration: ruff, mypy in strict mode and the offline test suite on Python 3.12 and 3.13.
 
+[0.4.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.4.0
 [0.3.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.3.0
 [0.2.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.2.0
 [0.1.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.1.0

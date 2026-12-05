@@ -106,6 +106,7 @@ citevet check paper.pdf                         # the reference list of a PDF
 citevet check references.txt                    # a pasted list, one reference per paragraph
 citevet check refs.bib -o report.md             # Markdown (format follows the file name)
 citevet check refs.bib --format json -o report.json
+citevet check refs.bib -o report.html             # a self-contained HTML page
 pbpaste | citevet check -                       # standard input: BibTeX or a pasted list
 citevet check refs.bib --only-problems          # hide entries with nothing to fix
 citevet check refs.bib --fail-on not_found      # exit 1 only for references that weren't found
@@ -158,6 +159,21 @@ and *DOI available* (the entry has no DOI, and the matched record has one).
 
 `--fail-on` accepts any verdicts and flags, for example `--fail-on not_found,mismatch,retracted`, or
 `none`.
+
+## Web demo
+
+A small web app lets people check a `.bib` file, a PDF or a pasted list in the browser, with live
+progress and HTML, JSON and Markdown downloads. Run it locally:
+
+```bash
+docker run --rm -p 8000:8000 ghcr.io/utsavjain07/citevet:latest
+# or, from a clone:
+uv sync --extra web && uv run uvicorn citevet.web.app:app --port 8000
+```
+
+Uploads are read in memory and never saved, results are deleted after an hour, and per-visitor and
+daily limits keep a free instance within the APIs' limits. [docs/deploy.md](docs/deploy.md) shows how to
+deploy the same image on Render's free tier.
 
 ## How it works
 
@@ -236,7 +252,6 @@ the cache, the logs or the reports.
 
 ## Roadmap
 
-- A web demo.
 - A GitHub Action that annotates `.bib` lines, and a `fix` command that writes corrected entries.
 - Checking whether the cited paper supports the citing sentence (opt-in).
 
