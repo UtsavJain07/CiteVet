@@ -21,9 +21,12 @@ Definitions, for each dataset, split and config (flagged = verdict ``not_found``
   the positive class, raw and adjudicated;
 - can't-check and incomplete rates: the share of all items with that verdict;
 - seconds: per item, the time spent waiting for sources (mean and median);
+- for printed references: how many the rules parser and the language model read, and for the
+  recovery agent, how many items it took steps for and how many matches it found;
 - cost, per dataset and config, from ``run_meta.json``: wall-clock seconds, network requests
   and cache hits per check. Requests drop when the cache already holds the answers; requests
-  plus cache hits ("calls") do not.
+  plus cache hits ("calls") do not. Language-model requests, calls and tokens likewise, for the
+  configs that use it.
 
 Rates come with 95% Wilson score intervals. The Badalova & Mayr comparison puts each tool's
 published output (``meta["tools"]`` of the dataset's items) next to CiteVet's verdicts on the
@@ -104,6 +107,10 @@ DATASET_ORDER = (
 )
 """How datasets are listed; others follow in alphabetical order."""
 UNSPECIFIED_FAULT = "unspecified"
+PARSERS = ("rules", "llm", "none")
+"""What can read a printed reference's fields, as :attr:`GroupMetrics.parsed` counts them."""
+AGENT_METHOD = "agent"
+"""The match method of records the recovery agent found."""
 TOOL_NAMES = {
     "bibcheck": "bibCheck",
     "checkifexist": "CheckIfExist",
@@ -140,6 +147,12 @@ DEFINITIONS: dict[str, str] = {
     "seconds": "per item: time spent waiting for sources",
     "cost": "per check, from run_meta.json: wall-clock seconds, network requests (retries "
     "included), and calls (requests plus cache hits)",
+    "llm_cost": "per check, from run_meta.json, for configs that use the language model: "
+    "requests sent to Groq, calls (requests plus answers taken from its cache, what an empty "
+    "cache would have cost) and tokens (prompt and answer, reasoning included)",
+    "parsed": "items by what read a printed reference's fields before the lookups: the rules "
+    "parser, the language model, or nothing (BibTeX entries and strings searched as printed)",
+    "agent": "items the recovery agent took at least one step for, and items it found the match of",
     "interval": "95% Wilson score interval",
 }
 
@@ -239,6 +252,12 @@ class GroupMetrics(BaseModel):
     incomplete: Rate
     seconds_mean: float | None = None
     seconds_median: float | None = None
+    parsed: dict[str, int] = Field(default_factory=dict)
+    """Items by what read their fields: ``rules``, ``llm`` or ``none``."""
+    agent_used: int = 0
+    """Items the recovery agent took at least one step for."""
+    agent_matches: int = 0
+    """Items whose match the recovery agent found."""
 
 
 class Cost(BaseModel):
@@ -252,6 +271,13 @@ class Cost(BaseModel):
     calls_per_check: float = 0.0
     requests_by_source: dict[str, float] = Field(default_factory=dict)
     calls_by_source: dict[str, float] = Field(default_factory=dict)
+    llm_requests: int | None = None
+    """Language-model requests over every session; ``None`` for configs that do not use it."""
+    llm_tokens: int | None = None
+    llm_requests_per_check: float | None = None
+    llm_calls_per_check: float | None = None
+    """Requests plus answers taken from the cache, per check."""
+    llm_tokens_per_check: float | None = None
 
 
 class ToolRow(BaseModel):
@@ -392,6 +418,7 @@ def group_metrics(
     problems = [record for record in records if record.label == "problem"]
     real = [record for record in records if record.label == "real"]
     seconds = [record.seconds for record in records]
+    parsed: Counter[str] = Counter(record.parsed_by or "none" for record in records)
     return GroupMetrics(
         n=n,
         verdicts={verdict.value: counts[verdict] for verdict in Verdict},
@@ -407,7 +434,14 @@ def group_metrics(
         incomplete=Rate.of(counts[Verdict.INCOMPLETE], n),
         seconds_mean=round(statistics.fmean(seconds), 3) if seconds else None,
         seconds_median=round(statistics.median(seconds), 3) if seconds else None,
+        parsed={name: parsed[name] for name in PARSERS if parsed[name]},
+        agent_used=sum(1 for record in records if record.agent_steps),
+        agent_matches=sum(1 for record in records if _agent_match(record)),
     )
+
+
+def _agent_match(record: ResultLine) -> bool:
+    return record.matched is not None and record.matched.method == AGENT_METHOD
 
 
 def _adjudicated(records: Sequence[ResultLine], decisions: Mapping[str, str]) -> Adjudicated:
@@ -434,6 +468,7 @@ def cost_metrics(meta: RunMeta | None) -> dict[str, dict[str, Cost]]:
             name: (total.requests + total.cache_hits) / checks
             for name, total in run.sources.items()
         }
+        llm = run.llm
         costs.setdefault(run.dataset, {})[run.config] = Cost(
             checks=checks,
             seconds_per_check=round(run.seconds / checks, 3),
@@ -441,6 +476,11 @@ def cost_metrics(meta: RunMeta | None) -> dict[str, dict[str, Cost]]:
             calls_per_check=round(sum(calls.values()), 3),
             requests_by_source={name: round(value, 3) for name, value in requests.items()},
             calls_by_source={name: round(value, 3) for name, value in calls.items()},
+            llm_requests=llm.requests if llm else None,
+            llm_tokens=llm.tokens if llm else None,
+            llm_requests_per_check=round(llm.requests / checks, 3) if llm else None,
+            llm_calls_per_check=round(llm.calls / checks, 3) if llm else None,
+            llm_tokens_per_check=round(llm.tokens / checks, 1) if llm else None,
         )
     return {
         dataset: dict(sorted(costs[dataset].items(), key=lambda pair: _config_key(pair[0])))
@@ -687,7 +727,18 @@ _DETECTION_HEADER = (
     "False alarms (adjudicated)",
     "F1",
 )
-_COST_HEADER = ("Dataset", "Config", "Checks", "Seconds", "Requests", "Calls", "Requests by source")
+_COST_HEADER = (
+    "Dataset",
+    "Config",
+    "Checks",
+    "Seconds",
+    "Requests",
+    "Calls",
+    "LLM requests",
+    "LLM calls",
+    "LLM tokens",
+    "Requests by source",
+)
 EXPECTED_NOTE = (
     "Expected outcome: the share of seeded faults with the verdict they should get, "
     "`not_found` for invented and chimera entries and `mismatch` with a major issue on the "
@@ -696,7 +747,9 @@ EXPECTED_NOTE = (
 COST_NOTE = (
     "Per check, over every session in `run_meta.json`: wall-clock seconds, network requests "
     "(retries included) and calls (requests plus cache hits). A warm cache lowers requests and "
-    "seconds but not calls."
+    "seconds but not calls. The LLM columns count requests to Groq, calls (requests plus "
+    "cached answers) and tokens (prompt and answer, reasoning included), for the configs that "
+    "use the language model."
 )
 
 
@@ -774,6 +827,9 @@ def _cost_rows(metrics: Metrics) -> list[list[str]]:
                     format_number(cost.seconds_per_check),
                     format_number(cost.requests_per_check),
                     format_number(cost.calls_per_check),
+                    format_number(cost.llm_requests_per_check),
+                    format_number(cost.llm_calls_per_check),
+                    format_number(cost.llm_tokens_per_check, 0),
                     by_source or DASH,
                 ]
             )

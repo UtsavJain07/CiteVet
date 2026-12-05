@@ -1,11 +1,14 @@
-.PHONY: install lint format typecheck test test-live check bench bench-run bench-data
+.PHONY: install lint format typecheck test test-live check bench bench-run bench-raw bench-pdf bench-data
 
 BENCH_VERSION ?=
 BENCH_DATASETS ?= real seeded iclr2026 citeresolve badalova_mayr check_hallucinations
 BENCH_CONFIGS ?= full crossref ids
+BENCH_RAW_DATASETS ?= citeresolve badalova_mayr
+BENCH_RAW_CONFIGS ?= raw full llm agent
 BENCH_RUN_FLAGS ?=
 BENCH_VERSION_ARG = $(if $(BENCH_VERSION),--version $(BENCH_VERSION))
 BENCH_TAG_ARG = $(if $(BENCH_VERSION),--version-tag $(BENCH_VERSION))
+BENCH_ENV_FILE = $(if $(wildcard .env),--env-file .env)
 
 install:
 	uv sync
@@ -41,6 +44,19 @@ bench-run:
 		done; \
 	done
 	$(MAKE) bench
+
+bench-raw:
+	@set -e; for config in $(BENCH_RAW_CONFIGS); do \
+		case $$config in llm|agent) env_file="$(BENCH_ENV_FILE)";; *) env_file="";; esac; \
+		for dataset in $(BENCH_RAW_DATASETS); do \
+			echo "== $$dataset ($$config)"; \
+			uv run $$env_file python -m bench.run --dataset $$dataset --config $$config $(BENCH_TAG_ARG) $(BENCH_RUN_FLAGS); \
+		done; \
+	done
+	$(MAKE) bench
+
+bench-pdf:
+	uv run python -m bench.build_pdf $(BENCH_VERSION_ARG)
 
 bench-data:
 	uv run python -m bench.build_real

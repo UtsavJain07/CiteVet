@@ -96,7 +96,7 @@ genuine citation errors, which the adjudication file records.
   moved into the item format.
 - **How the items were made.** 423 real-world hallucinated citations: 252 `Recoverable` (with
   the gold source and a corrected citation) and 171 `Unrecoverable`. A sample stratified by
-  label (seed 0): dev 30 recoverable + 20 unrecoverable, test 60 + 40.
+  label (seed 0): dev 12 recoverable + 8 unrecoverable, test 30 + 20.
 - **Item fields:** `kind = "raw"` (the citation string), `label = "problem"`,
   `fault = "recoverable"` or `"unrecoverable"`, `origin` = the row id,
   `id = citeresolve:<split>:<row id>`; `meta` keeps the gold `source` and the

@@ -1,0 +1,960 @@
+{
+  "version": "0.3.0",
+  "threshold": 90.0,
+  "definitions": {
+    "expected": "the paper's cited entries (bench/data/real/<id>.jsonl), in the order its compiled bibliography prints them (the .bbl key order in manifest.json)",
+    "titled": "expected entries with a title (read by citevet.extract.bib.parse_bib)",
+    "extracted": "entries citevet.extract.pdf.references_from_pdf returns",
+    "found": "titled entries whose normalised title has partial_ratio >= 90 with the normalised text of some extracted entry; an entry shorter than the title must match it whole (ratio)",
+    "title_recall": "found / titled, with a 95% Wilson interval",
+    "printed": "titled entries whose title is in the text of the PDF's pages from the first page of the reference list on, by the same test; the others are either left out by the bibliography style (physics and astronomy styles print no article titles) or unreadable in the PDF's text",
+    "printed_recall": "found / printed: recall over the titles the PDF's text shows",
+    "located": "expected entries held by some extracted entry: by the title when the title is printed, otherwise by the first author's family name and the year (both as whole words), or the entry's link",
+    "pairing": "a largest one-to-one pairing of located references with extracted entries holding them, independent of order; a located reference left over is put with the entry holding it best (highest score, then the longest entry)",
+    "merged": "extracted entries holding two or more expected entries after the pairing: one entry for several references",
+    "unmatched": "extracted entries holding no expected entry: part of an entry split in two, text that follows the list, an entry that cannot be located, or a reference the bibliography does not list",
+    "warnings": "the warnings references_from_pdf returned"
+  },
+  "requests": 0,
+  "overall": {
+    "papers": 12,
+    "failed": 0,
+    "expected": 489,
+    "titled": 488,
+    "printed": 459,
+    "extracted": 395,
+    "found": 451,
+    "title_recall": {
+      "k": 451,
+      "n": 488,
+      "rate": 0.9241803278688525,
+      "low": 0.8972398832025514,
+      "high": 0.9444947704654469
+    },
+    "printed_recall": {
+      "k": 451,
+      "n": 459,
+      "rate": 0.9825708061002179,
+      "low": 0.9659887150902479,
+      "high": 0.9911424829851158
+    },
+    "located": 481,
+    "merged": 14,
+    "merged_references": 100,
+    "unmatched": 0,
+    "warnings": 6
+  },
+  "by_style": {
+    "author_year": {
+      "papers": 5,
+      "failed": 0,
+      "expected": 189,
+      "titled": 189,
+      "printed": 160,
+      "extracted": 162,
+      "found": 160,
+      "title_recall": {
+        "k": 160,
+        "n": 189,
+        "rate": 0.8465608465608465,
+        "low": 0.788322878359742,
+        "high": 0.8909916259025654
+      },
+      "printed_recall": {
+        "k": 160,
+        "n": 160,
+        "rate": 1.0,
+        "low": 0.9765538048284949,
+        "high": 1.0
+      },
+      "located": 189,
+      "merged": 7,
+      "merged_references": 34,
+      "unmatched": 0,
+      "warnings": 0
+    },
+    "numbered": {
+      "papers": 7,
+      "failed": 0,
+      "expected": 300,
+      "titled": 299,
+      "printed": 299,
+      "extracted": 233,
+      "found": 291,
+      "title_recall": {
+        "k": 291,
+        "n": 299,
+        "rate": 0.9732441471571907,
+        "low": 0.9481010257624443,
+        "high": 0.9863813304580036
+      },
+      "printed_recall": {
+        "k": 291,
+        "n": 299,
+        "rate": 0.9732441471571907,
+        "low": 0.9481010257624443,
+        "high": 0.9863813304580036
+      },
+      "located": 292,
+      "merged": 7,
+      "merged_references": 66,
+      "unmatched": 0,
+      "warnings": 6
+    }
+  },
+  "papers": [
+    {
+      "id": "2106.01890",
+      "version": 1,
+      "category": "cs.CL",
+      "split": "dev",
+      "pdf_sha256": "4410fe53f4f628c62a4f53e5af85e8f510518e05fd2fe8e7bd093984e19fc575",
+      "pages": 8,
+      "list_page": 5,
+      "style": "author_year",
+      "expected": 37,
+      "titled": 37,
+      "printed": 37,
+      "extracted": 37,
+      "found": 37,
+      "title_recall": {
+        "k": 37,
+        "n": 37,
+        "rate": 1.0,
+        "low": 0.9059421741627975,
+        "high": 1.0
+      },
+      "printed_recall": {
+        "k": 37,
+        "n": 37,
+        "rate": 1.0,
+        "low": 0.9059421741627975,
+        "high": 1.0
+      },
+      "located": 37,
+      "merged": 0,
+      "merged_references": 0,
+      "unmatched": 0,
+      "warnings": [],
+      "seconds": 0.134,
+      "error": null,
+      "missing": [],
+      "merged_entries": [],
+      "unmatched_entries": []
+    },
+    {
+      "id": "2310.03149",
+      "version": 4,
+      "category": "cs.LG",
+      "split": "test",
+      "pdf_sha256": "1fc9fdc22c3232979345e281621f469ce1fc4e580309aed75b1ad2630534a984",
+      "pages": 11,
+      "list_page": 7,
+      "style": "author_year",
+      "expected": 20,
+      "titled": 20,
+      "printed": 20,
+      "extracted": 20,
+      "found": 20,
+      "title_recall": {
+        "k": 20,
+        "n": 20,
+        "rate": 1.0,
+        "low": 0.8388748419471806,
+        "high": 1.0
+      },
+      "printed_recall": {
+        "k": 20,
+        "n": 20,
+        "rate": 1.0,
+        "low": 0.8388748419471806,
+        "high": 1.0
+      },
+      "located": 20,
+      "merged": 0,
+      "merged_references": 0,
+      "unmatched": 0,
+      "warnings": [],
+      "seconds": 0.158,
+      "error": null,
+      "missing": [],
+      "merged_entries": [],
+      "unmatched_entries": []
+    },
+    {
+      "id": "2210.08391",
+      "version": 2,
+      "category": "cs.CV",
+      "split": "test",
+      "pdf_sha256": "373df250cdb207cd213ecb8c87d5910b9d189e0977fd801b89a1ce4dc6840667",
+      "pages": 17,
+      "list_page": 15,
+      "style": "numbered",
+      "expected": 45,
+      "titled": 45,
+      "printed": 45,
+      "extracted": 45,
+      "found": 45,
+      "title_recall": {
+        "k": 45,
+        "n": 45,
+        "rate": 1.0,
+        "low": 0.9213484012671117,
+        "high": 1.0
+      },
+      "printed_recall": {
+        "k": 45,
+        "n": 45,
+        "rate": 1.0,
+        "low": 0.9213484012671117,
+        "high": 1.0
+      },
+      "located": 45,
+      "merged": 0,
+      "merged_references": 0,
+      "unmatched": 0,
+      "warnings": [],
+      "seconds": 0.125,
+      "error": null,
+      "missing": [],
+      "merged_entries": [],
+      "unmatched_entries": []
+    },
+    {
+      "id": "2206.05216",
+      "version": 3,
+      "category": "stat.ME",
+      "split": "dev",
+      "pdf_sha256": "f02ed391e1dcc66fb6b0f862c640c7838047863a3eb99eadff7f86b2c93666c3",
+      "pages": 31,
+      "list_page": 28,
+      "style": "numbered",
+      "expected": 46,
+      "titled": 46,
+      "printed": 46,
+      "extracted": 46,
+      "found": 46,
+      "title_recall": {
+        "k": 46,
+        "n": 46,
+        "rate": 1.0,
+        "low": 0.9229264369144198,
+        "high": 1.0
+      },
+      "printed_recall": {
+        "k": 46,
+        "n": 46,
+        "rate": 1.0,
+        "low": 0.9229264369144198,
+        "high": 1.0
+      },
+      "located": 46,
+      "merged": 0,
+      "merged_references": 0,
+      "unmatched": 0,
+      "warnings": [],
+      "seconds": 0.18,
+      "error": null,
+      "missing": [],
+      "merged_entries": [],
+      "unmatched_entries": []
+    },
+    {
+      "id": "2410.20896",
+      "version": 1,
+      "category": "q-bio.NC",
+      "split": "dev",
+      "pdf_sha256": "6b40f91618a8dd3da8f09bc9c717bc4ca8b0514dd8d1a46a256005f3389b2c11",
+      "pages": 18,
+      "list_page": 15,
+      "style": "numbered",
+      "expected": 34,
+      "titled": 34,
+      "printed": 34,
+      "extracted": 34,
+      "found": 34,
+      "title_recall": {
+        "k": 34,
+        "n": 34,
+        "rate": 1.0,
+        "low": 0.8984854458466761,
+        "high": 0.9999999999999999
+      },
+      "printed_recall": {
+        "k": 34,
+        "n": 34,
+        "rate": 1.0,
+        "low": 0.8984854458466761,
+        "high": 0.9999999999999999
+      },
+      "located": 34,
+      "merged": 0,
+      "merged_references": 0,
+      "unmatched": 0,
+      "warnings": [],
+      "seconds": 0.141,
+      "error": null,
+      "missing": [],
+      "merged_entries": [],
+      "unmatched_entries": []
+    },
+    {
+      "id": "1912.10189",
+      "version": 2,
+      "category": "q-bio.NC",
+      "split": "test",
+      "pdf_sha256": "eb61831cc27d92ab3c35d2091a7084e846cff7f7506502f63a201932e17ec66d",
+      "pages": 17,
+      "list_page": 10,
+      "style": "author_year",
+      "expected": 69,
+      "titled": 69,
+      "printed": 69,
+      "extracted": 68,
+      "found": 69,
+      "title_recall": {
+        "k": 69,
+        "n": 69,
+        "rate": 1.0,
+        "low": 0.9472627418109483,
+        "high": 1.0
+      },
+      "printed_recall": {
+        "k": 69,
+        "n": 69,
+        "rate": 1.0,
+        "low": 0.9472627418109483,
+        "high": 1.0
+      },
+      "located": 69,
+      "merged": 1,
+      "merged_references": 2,
+      "unmatched": 0,
+      "warnings": [],
+      "seconds": 0.172,
+      "error": null,
+      "missing": [],
+      "merged_entries": [
+        {
+          "entry": 38,
+          "page": 12,
+          "keys": [
+            "Olshausen1996",
+            "Orhan2019"
+          ]
+        }
+      ],
+      "unmatched_entries": []
+    },
+    {
+      "id": "2304.02917",
+      "version": 1,
+      "category": "astro-ph.EP",
+      "split": "dev",
+      "pdf_sha256": "319009e993df038562dd4d28dd2fcc63896ee9d4872e10647163f26ff94b7d2c",
+      "pages": 5,
+      "list_page": 5,
+      "style": "author_year",
+      "expected": 30,
+      "titled": 30,
+      "printed": 1,
+      "extracted": 5,
+      "found": 1,
+      "title_recall": {
+        "k": 1,
+        "n": 30,
+        "rate": 0.03333333333333333,
+        "low": 0.005908590381612455,
+        "high": 0.16670390991409173
+      },
+      "printed_recall": {
+        "k": 1,
+        "n": 1,
+        "rate": 1.0,
+        "low": 0.20654931437723745,
+        "high": 1.0
+      },
+      "located": 30,
+      "merged": 5,
+      "merged_references": 30,
+      "unmatched": 0,
+      "warnings": [],
+      "seconds": 0.132,
+      "error": null,
+      "missing": [
+        {
+          "key": "Akitaya+2014",
+          "title": "HONIR: an optical and near-infrared simultaneous imager, spectrograph, and polarimeter for the 1.5-m Kanata telescope",
+          "printed": false
+        },
+        {
+          "key": "Belskaya+2000",
+          "title": "Opposition Effect of Asteroids",
+          "printed": false
+        },
+        {
+          "key": "Belskaya+2017",
+          "title": "Refining the asteroid taxonomy by polarimetric observations",
+          "printed": false
+        },
+        {
+          "key": "Binzel+2004",
+          "title": "Dynamical and compositional assessment of near-Earth object mission targets",
+          "printed": false
+        },
+        {
+          "key": "Binzel+2019",
+          "title": "Compositional distributions and evolutionary processes for the near-Earth object population: Results from the MIT-Hawaii Near-Earth Object Spectroscopic Survey (MITHNEOS)",
+          "printed": false
+        },
+        {
+          "key": "Cellino+2005",
+          "title": "A polarimetric study of Asteroid 25143 Itokawa",
+          "printed": false
+        },
+        {
+          "key": "Cellino+2015",
+          "title": "On the calibration of the relation between geometric albedo and polarimetric properties for the asteroids",
+          "printed": false
+        },
+        {
+          "key": "DeMeo+2013",
+          "title": "The taxonomic distribution of asteroids from multi-filter all-sky photometric surveys",
+          "printed": false
+        },
+        {
+          "key": "DeMeo+2009",
+          "title": "An extension of the Bus asteroid taxonomy into the near-infrared",
+          "printed": false
+        },
+        {
+          "key": "Geake+1986",
+          "title": "Planetary surface texture and albedo from parameter plots of optical polarization data",
+          "printed": false
+        },
+        {
+          "key": "Geem+2022",
+          "title": "(3200) Phaethon polarimetry in the negative branch: new evidence for the anhydrous nature of the DESTINY^+ target asteroid",
+          "printed": false
+        },
+        {
+          "key": "Hirabayashi+2021",
+          "title": "Hayabusa2 extended mission: New voyage to rendezvous with a small asteroid rotating with a short period",
+          "printed": false
+        },
+        {
+          "key": "Ishiguro+1997",
+          "title": "Maximum Visible Polarization of 4179 Toutatis in the Apparition of 1996",
+          "printed": false
+        },
+        {
+          "key": "Ishiguro+2017",
+          "title": "Polarimetric Study of Near-Earth Asteroid (1566) Icarus",
+          "printed": false
+        },
+        {
+          "key": "Ishiguro+2022",
+          "title": "Polarimetric properties of the near-Sun asteroid (155140) 2005 UD in comparison with other asteroids and meteoritic samples",
+          "printed": false
+        },
+        {
+          "key": "Kuroda+2021",
+          "title": "(85989) 1999 JD_6 : a first Barbarian asteroid detected by polarimetry in the NEA population",
+          "printed": false
+        },
+        {
+          "key": "Lazzarin+2005",
+          "title": "Spectroscopic investigation of near-Earth objects at Telescopio Nazionale Galileo",
+          "printed": false
+        },
+        {
+          "key": "Lee2018",
+          "title": "Opposition effect on S-type asteroid (25143) Itokawa",
+          "printed": false
+        },
+        {
+          "key": "Lumme+1993",
+          "title": "A Two-Parameter System for Linear Polarization of Some Solar System Objects",
+          "printed": false
+        },
+        {
+          "key": "Lupishko+2018",
+          "title": "Generalized Calibration of the Polarimetric Albedo Scale of Asteroids",
+          "printed": false
+        },
+        {
+          "key": "Lupishko+2022",
+          "title": "Asteroid Polametric Database (APD) Bundle V2.0",
+          "printed": false
+        },
+        {
+          "key": "Marsset+2020",
+          "title": "Twenty Years of SpeX: Accuracy Limits of Spectral Slope Measurements in Asteroid Spectroscopy",
+          "printed": false
+        },
+        {
+          "key": "Schmidt+1992",
+          "title": "The Hubble Space Telescope Northern-Hemisphere Grid of Stellar Polarimetric Standards",
+          "printed": false
+        },
+        {
+          "key": "Shkuratov+1992",
+          "title": "Polarimetric and photometric properties of the moon: Telescope observation and laboratory simulation 2. The positive polarization",
+          "printed": false
+        },
+        {
+          "key": "Tatsumi2018",
+          "title": "Vis-NIR disk-integrated photometry of asteroid 25143 Itokawa around opposition by AMICA/Hayabusa",
+          "printed": false
+        },
+        {
+          "key": "Turnshek+1990",
+          "title": "An Atlas of Hubble Space Telescope Photometric, Spectrophotometric, and Polarimetric Calibration Objects",
+          "printed": false
+        },
+        {
+          "key": "Watanabe+2012",
+          "title": "MSI: a visible multispectral imager for 1.6-m telescope of Hokkaido University",
+          "printed": false
+        },
+        {
+          "key": "Whittet+1992",
+          "title": "Systematic Variations in the Wavelength Dependence of Interstellar Linear Polarization",
+          "printed": false
+        },
+        {
+          "key": "Wolff+1996",
+          "title": "A Medium-Resolution Search for Polarmetric Structure: Moderate Y Reddening Sightlines",
+          "printed": false
+        }
+      ],
+      "merged_entries": [
+        {
+          "entry": 1,
+          "page": 5,
+          "keys": [
+            "Akitaya+2014",
+            "Belskaya+2000",
+            "Belskaya+2017",
+            "Binzel+2004",
+            "Binzel+2019",
+            "Cellino+2005",
+            "Cellino+2015",
+            "DeMeo+2013",
+            "DeMeo+2009",
+            "Geake+1986",
+            "Geem+2022",
+            "Hirabayashi+2021",
+            "Ishiguro+2017"
+          ]
+        },
+        {
+          "entry": 2,
+          "page": 5,
+          "keys": [
+            "Ishiguro+1997",
+            "Kuroda+2021",
+            "Lazzarin+2005"
+          ]
+        },
+        {
+          "entry": 3,
+          "page": 5,
+          "keys": [
+            "Ishiguro+2022",
+            "Lee2018",
+            "Lumme+1993",
+            "Lupishko+2018",
+            "Lupishko+2022",
+            "Marsset+2020",
+            "Salvatier+2016",
+            "Schmidt+1992"
+          ]
+        },
+        {
+          "entry": 4,
+          "page": 5,
+          "keys": [
+            "Shkuratov+1992",
+            "Tatsumi2018",
+            "Turnshek+1990",
+            "Watanabe+2012"
+          ]
+        },
+        {
+          "entry": 5,
+          "page": 5,
+          "keys": [
+            "Whittet+1992",
+            "Wolff+1996"
+          ]
+        }
+      ],
+      "unmatched_entries": []
+    },
+    {
+      "id": "1911.01872",
+      "version": 1,
+      "category": "hep-ph",
+      "split": "test",
+      "pdf_sha256": "92cc85d05c443fb9df9428b5315b4926e774eed2e7001fb8dd6a284ba71bce77",
+      "pages": 8,
+      "list_page": 6,
+      "style": "numbered",
+      "expected": 27,
+      "titled": 26,
+      "printed": 26,
+      "extracted": 27,
+      "found": 26,
+      "title_recall": {
+        "k": 26,
+        "n": 26,
+        "rate": 1.0,
+        "low": 0.8712710781407846,
+        "high": 1.0
+      },
+      "printed_recall": {
+        "k": 26,
+        "n": 26,
+        "rate": 1.0,
+        "low": 0.8712710781407846,
+        "high": 1.0
+      },
+      "located": 27,
+      "merged": 0,
+      "merged_references": 0,
+      "unmatched": 0,
+      "warnings": [],
+      "seconds": 0.118,
+      "error": null,
+      "missing": [],
+      "merged_entries": [],
+      "unmatched_entries": []
+    },
+    {
+      "id": "2007.08361",
+      "version": 1,
+      "category": "cond-mat.mtrl-sci",
+      "split": "test",
+      "pdf_sha256": "9da3930fcf1ce906817914f4d73c6068c50a570db00c1dd8b050629967d0a992",
+      "pages": 19,
+      "list_page": 16,
+      "style": "numbered",
+      "expected": 42,
+      "titled": 42,
+      "printed": 42,
+      "extracted": 24,
+      "found": 40,
+      "title_recall": {
+        "k": 40,
+        "n": 42,
+        "rate": 0.9523809523809523,
+        "low": 0.8421014760304114,
+        "high": 0.9868424750910944
+      },
+      "printed_recall": {
+        "k": 40,
+        "n": 42,
+        "rate": 0.9523809523809523,
+        "low": 0.8421014760304114,
+        "high": 0.9868424750910944
+      },
+      "located": 40,
+      "merged": 2,
+      "merged_references": 18,
+      "unmatched": 0,
+      "warnings": [
+        "2007.08361v1.pdf has 2 reference lists (starting on pages 16, 18); all of them are checked, and an entry repeated in a later list only once.",
+        "ref-23 is 2,688 characters long; the reference list may run into the text that follows it.",
+        "ref-24 is 1,631 characters long; the reference list may run into the text that follows it."
+      ],
+      "seconds": 0.13,
+      "error": null,
+      "missing": [
+        {
+          "key": "Maaten2008",
+          "title": "Visualizing Data using t-SNE",
+          "printed": true
+        },
+        {
+          "key": "Cheng2016",
+          "title": "Learning Rotation-Invariant Convolutional Neural Networks for Object Detection in VHR Optical Remote Sensing Images",
+          "printed": true
+        }
+      ],
+      "merged_entries": [
+        {
+          "entry": 23,
+          "page": 18,
+          "keys": [
+            "Gao2020zz",
+            "Liu2017zz",
+            "Luo2019zz",
+            "Ren2018zz",
+            "Tao2018zz",
+            "Zhou2017zz",
+            "Xiao2017zz",
+            "VanderWalt2014",
+            "Chollet2015",
+            "Pedregosa2011",
+            "Pizer",
+            "Jollife2016"
+          ]
+        },
+        {
+          "entry": 24,
+          "page": 18,
+          "keys": [
+            "Lloyd1982",
+            "Bock2007",
+            "Jain2010",
+            "Arthur",
+            "Charrad2014",
+            "Pelleg2000"
+          ]
+        }
+      ],
+      "unmatched_entries": []
+    },
+    {
+      "id": "2107.14350",
+      "version": 2,
+      "category": "econ.GN",
+      "split": "test",
+      "pdf_sha256": "37f4f07883a707165d4a314fb92c343f9587111665694d6edd6cc328ffa29fbc",
+      "pages": 25,
+      "list_page": 20,
+      "style": "author_year",
+      "expected": 33,
+      "titled": 33,
+      "printed": 33,
+      "extracted": 32,
+      "found": 33,
+      "title_recall": {
+        "k": 33,
+        "n": 33,
+        "rate": 1.0,
+        "low": 0.895730002457548,
+        "high": 1.0
+      },
+      "printed_recall": {
+        "k": 33,
+        "n": 33,
+        "rate": 1.0,
+        "low": 0.895730002457548,
+        "high": 1.0
+      },
+      "located": 33,
+      "merged": 1,
+      "merged_references": 2,
+      "unmatched": 0,
+      "warnings": [],
+      "seconds": 0.317,
+      "error": null,
+      "missing": [],
+      "merged_entries": [
+        {
+          "entry": 3,
+          "page": 20,
+          "keys": [
+            "alon2020impact",
+            "tertilt2020time"
+          ]
+        }
+      ],
+      "unmatched_entries": []
+    },
+    {
+      "id": "2212.02652",
+      "version": 1,
+      "category": "physics.soc-ph",
+      "split": "test",
+      "pdf_sha256": "f1353e1605ad5cb9bb93002844aba3c5b427da3a8108373df7a7773e7d0da794",
+      "pages": 17,
+      "list_page": 15,
+      "style": "numbered",
+      "expected": 77,
+      "titled": 77,
+      "printed": 77,
+      "extracted": 28,
+      "found": 71,
+      "title_recall": {
+        "k": 71,
+        "n": 77,
+        "rate": 0.922077922077922,
+        "low": 0.8402438428027608,
+        "high": 0.9637990449458338
+      },
+      "printed_recall": {
+        "k": 71,
+        "n": 77,
+        "rate": 0.922077922077922,
+        "low": 0.8402438428027608,
+        "high": 0.9637990449458338
+      },
+      "located": 71,
+      "merged": 5,
+      "merged_references": 48,
+      "unmatched": 0,
+      "warnings": [
+        "ref-2 is 1,948 characters long; the reference list may run into the text that follows it.",
+        "ref-13 is 2,223 characters long; the reference list may run into the text that follows it.",
+        "ref-28 is 2,135 characters long; the reference list may run into the text that follows it."
+      ],
+      "seconds": 0.218,
+      "error": null,
+      "missing": [
+        {
+          "key": "wienerTheoryPrediction1956",
+          "title": "The Theory of Prediction. Modern Mathematics for Engineers.",
+          "printed": true
+        },
+        {
+          "key": "grangerInvestigatingCausal1969",
+          "title": "Investigating Causal Relations by Econometric Models and Cross-spectral Methods",
+          "printed": true
+        },
+        {
+          "key": "vicenteTransferEntropy2011",
+          "title": "Transfer Entropy—a Model-Free Measure of Effective Connectivity for the Neurosciences",
+          "printed": true
+        },
+        {
+          "key": "wibralTransferEntropy2011",
+          "title": "Transfer Entropy in Magnetoencephalographic Data: Quantifying Information Flow in Cortical and Cerebellar Networks",
+          "printed": true
+        },
+        {
+          "key": "marschinskiAnalysingInformation2002",
+          "title": "Analysing the Information Flow between Financial Time Series: An Improved Estimator for Transfer Entropy",
+          "printed": true
+        },
+        {
+          "key": "shannonMathematicalTheory1964",
+          "title": "The Mathematical Theory of Communication",
+          "printed": true
+        }
+      ],
+      "merged_entries": [
+        {
+          "entry": 1,
+          "page": 15,
+          "keys": [
+            "palmer2013history",
+            "raleighPoliticalMarginalization2010",
+            "perousedemontclosBokoHaram2014"
+          ]
+        },
+        {
+          "entry": 2,
+          "page": 16,
+          "keys": [
+            "laforeLongFuse1997",
+            "ekahAnglophoneCrisis2019",
+            "kimMiddleEast2020",
+            "menkhausSomaliaHorn2011",
+            "bassilPostcolonialState2015",
+            "guimaraesOriginsAngolan2016",
+            "hemezCoreeSud2017",
+            "kushwahaConflictAvalanche2022",
+            "sahelandwestafricaclubAfricapolis2022",
+            "cedermanModelingSize2003",
+            "omitolaTriangleTerror2021",
+            "belloFarmersHerdsmen2021",
+            "andersonKenyaWar2015"
+          ]
+        },
+        {
+          "entry": 13,
+          "page": 16,
+          "keys": [
+            "sethnaCracklingNoise2001",
+            "sesaySierraLeone2010",
+            "themnerLeapFaith2013",
+            "CourtHears2021",
+            "turchinLinkingMicro2017",
+            "fergusonDoomPolitics2021",
+            "johnsonSimpleMathematical2013",
+            "spagatFundamentalPatterns2018",
+            "picoliUniversalBursty2015",
+            "clausetTrendsFluctuations2018",
+            "balcellsViolenceCiviliansArmed2021",
+            "zammit-mangionPointProcess2012",
+            "staniekSymbolicTransfer2008",
+            "marshallConflictTrends2006",
+            "oloughlinModelingData2014"
+          ]
+        },
+        {
+          "entry": 25,
+          "page": 16,
+          "keys": [
+            "schreiberMeasuringInformation2000",
+            "schreiberMeasuringInformationTransfer2000"
+          ]
+        },
+        {
+          "entry": 28,
+          "page": 16,
+          "keys": [
+            "wehreyPerilousDesert2013",
+            "scheffranClimateChange2012",
+            "coulibalyIdentifyingImpact2022",
+            "schleussnerArmedconflictRisks2016",
+            "abrahamsUnderstandingConnections2017",
+            "muellerMonitoringWar2021",
+            "cedermanPredictingArmed2017",
+            "hochProjectingArmed2021",
+            "geModellingArmed2022",
+            "raleighSimilaritiesDifferences2019",
+            "daviesPoissonDiscSampling",
+            "kushwahaVisualizationACLED2022",
+            "kushwahaVisualizationACLED2022a",
+            "clausetPowerLawDistributionsEmpirical2009",
+            "oecdAfricaUrbanisation2020"
+          ]
+        }
+      ],
+      "unmatched_entries": []
+    },
+    {
+      "id": "2505.08758",
+      "version": 1,
+      "category": "quant-ph",
+      "split": "test",
+      "pdf_sha256": "e574088968ec99c866e0f40f42bb5a3164325b88d9c73bad2e916449af5e4b89",
+      "pages": 7,
+      "list_page": 6,
+      "style": "numbered",
+      "expected": 29,
+      "titled": 29,
+      "printed": 29,
+      "extracted": 29,
+      "found": 29,
+      "title_recall": {
+        "k": 29,
+        "n": 29,
+        "rate": 1.0,
+        "low": 0.8830302015002593,
+        "high": 1.0
+      },
+      "printed_recall": {
+        "k": 29,
+        "n": 29,
+        "rate": 1.0,
+        "low": 0.8830302015002593,
+        "high": 1.0
+      },
+      "located": 29,
+      "merged": 0,
+      "merged_references": 0,
+      "unmatched": 0,
+      "warnings": [],
+      "seconds": 0.124,
+      "error": null,
+      "missing": [],
+      "merged_entries": [],
+      "unmatched_entries": []
+    }
+  ]
+}

@@ -2,8 +2,9 @@
 
 Usage::
 
-    uv run python -m bench.run --dataset real [--split dev|test|all] [--config full|crossref|ids]
-        [--offline] [--limit N] [--retry-incomplete | --fresh] [--version-tag V]
+    uv run python -m bench.run --dataset real [--split dev|test|all]
+        [--config full|raw|llm|agent|crossref|ids] [--offline] [--limit N]
+        [--retry-incomplete | --fresh] [--max-llm-calls N] [--version-tag V]
 
 Items are read from ``bench/data/<dataset>/*.jsonl``, or from
 ``bench/data/external/<dataset>.jsonl`` for imported datasets; the seeded faults are
@@ -15,6 +16,13 @@ the stored results of the selected split first. ``--limit N`` checks at most N i
 keeps a run within a source's daily budget. ``run_meta.json`` beside the results records what
 produced them.
 
+A raw item (a reference as printed) becomes a reference the way a pasted list's entries do,
+with the identifiers found in its text. The configs differ in what reads its fields before the
+lookups (see :data:`CONFIGS`): nothing (``raw``), the rules parser (``full``, the default
+behaviour), the rules then a language model on Groq (``llm``), and the same with the recovery
+agent searching again for references left without a match (``agent``). BibTeX items need no
+parsing, so for them only the agent changes anything.
+
 Test-split items are frozen: they run only while their file still has the sha256 recorded in
 ``bench/data/hashes.json``.
 
@@ -22,7 +30,12 @@ Settings come from the options and the process environment, never from a ``.env`
 run cannot pick up local configuration unnoticed. ``CITEVET_USER_AGENT`` replaces the
 ``citevet-bench`` User-Agent; a contact address (``CITEVET_CONTACT_EMAIL``) and API keys are
 used only when set in the environment, and ``run_meta.json`` records whether they were, never
-their values. Run one dataset at a time: rate limits are kept per process.
+their values. The ``llm`` and ``agent`` configs need ``GROQ_API_KEY`` in the environment (for
+instance ``uv run --env-file .env python -m bench.run ...``). One Groq client serves a whole
+session, so ``--max-llm-calls`` (default 40, at most :data:`MAX_LLM_CALLS`) caps the requests
+of the session, and ``run_meta.json`` records the requests and tokens each session used. Answers
+are cached next to the HTTP cache, so a repeated question costs nothing. Run one dataset at a
+time: rate limits are kept per process.
 """
 
 from __future__ import annotations
@@ -37,7 +50,7 @@ import os
 import re
 import time
 from collections import Counter
-from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -59,7 +72,8 @@ from bench.common import (
 from citevet import __version__
 from citevet.config import ALL_SOURCES, Settings
 from citevet.extract.bib import parse_bib
-from citevet.ids import find_arxiv_id, find_doi, find_isbn
+from citevet.extract.split import RawEntry, make_reference
+from citevet.llm.client import GroqClient, LLMStats
 from citevet.match.score import DEFAULT as THRESHOLDS
 from citevet.models import (
     Attempt,
@@ -82,9 +96,12 @@ from citevet.pipeline.runner import run as check_references
 __all__ = [
     "CONFIGS",
     "FLAGGED",
+    "MAX_LLM_CALLS",
     "BenchError",
+    "CheckReferences",
     "Config",
     "Dataset",
+    "LLMUsage",
     "MatchedRecord",
     "ResultLine",
     "ResultsFile",
@@ -92,8 +109,10 @@ __all__ = [
     "RunOptions",
     "RunSummary",
     "bench_settings",
+    "check_with_pipeline",
     "load_dataset",
     "main",
+    "open_groq",
     "read_meta",
     "read_results",
     "result_files",
@@ -116,6 +135,10 @@ FLAGGED = frozenset({Verdict.NOT_FOUND, Verdict.MISMATCH})
 """Verdicts that tell the user a reference is wrong."""
 AUTHORS_KEPT = 3
 """Family names of a matched record kept in a result line."""
+DEFAULT_LLM_CALLS: int = Settings.model_fields["max_llm_calls"].default
+MAX_LLM_CALLS = 120
+"""The most language-model requests a session may be allowed. Groq's free tier gives each model
+1,000 requests and 200,000 tokens a day; a few sessions of this size stay well within that."""
 
 SplitChoice = Literal["dev", "test", "all"]
 Mode = Literal["resume", "retry", "fresh"]
@@ -138,17 +161,43 @@ class Config:
     description: str
     sources: tuple[str, ...] = ALL_SOURCES
     lookup: Literal["full", "identifiers"] = "full"
+    rules: bool = True
+    """Whether the rules parser reads printed references before the lookups."""
+    llm: bool = False
+    """Whether a language model parses the printed references the rules could not read."""
+    agent: bool = False
+    """Whether the recovery agent searches again for references left without a match (it
+    needs ``llm``)."""
 
     def describe(self) -> dict[str, Any]:
         return {
             "description": self.description,
             "sources": list(self.sources),
             "lookup": self.lookup,
+            "rules": self.rules,
+            "llm": self.llm,
+            "agent": self.agent,
         }
 
 
 CONFIGS: dict[str, Config] = {
-    "full": Config("Every source: identifier lookups, then searches."),
+    "raw": Config(
+        "Every source; printed references are searched as printed, without the rules parser.",
+        rules=False,
+    ),
+    "full": Config(
+        "Every source: identifier lookups, then searches; printed references are read by the "
+        "rules parser first."
+    ),
+    "llm": Config(
+        "As full, and a language model on Groq parses the printed references the rules cannot.",
+        llm=True,
+    ),
+    "agent": Config(
+        "As llm, and the recovery agent searches again for references left without a match.",
+        llm=True,
+        agent=True,
+    ),
     "crossref": Config(
         "Crossref, DataCite and doi.org only.", sources=("crossref", "datacite", "doiorg")
     ),
@@ -156,18 +205,26 @@ CONFIGS: dict[str, Config] = {
         "DOI, arXiv id and ISBN lookups only; nothing is searched.", lookup="identifiers"
     ),
 }
+"""Listed in the order tables show them."""
 
 
 def bench_settings(
-    config: str, *, offline: bool = False, cache_path: Path = HTTP_CACHE
+    config: str,
+    *,
+    offline: bool = False,
+    cache_path: Path = HTTP_CACHE,
+    max_llm_calls: int = DEFAULT_LLM_CALLS,
 ) -> Settings:
     """Settings for one configuration, with the benchmark's cache and User-Agent.
 
-    A ``.env`` file is ignored; everything not set here (contact address, API keys, timeouts,
-    concurrency) comes from the process environment or the defaults.
+    A ``.env`` file is ignored; everything not set here (contact address, API keys, the Groq
+    key, timeouts, concurrency) comes from the process environment or the defaults. Language-
+    model help and its request cap follow the config and ``max_llm_calls`` only.
     """
     if config not in CONFIGS:
         raise BenchError(f"unknown config {config!r}; choose from {', '.join(CONFIGS)}")
+    if not 0 <= max_llm_calls <= MAX_LLM_CALLS:
+        raise BenchError(f"max_llm_calls must be between 0 and {MAX_LLM_CALLS}")
     spec = CONFIGS[config]
     return Settings(
         _env_file=None,
@@ -177,12 +234,14 @@ def bench_settings(
         user_agent=os.environ.get("CITEVET_USER_AGENT") or USER_AGENT,
         sources=spec.sources,
         lookup=spec.lookup,
+        llm=spec.llm,
+        max_llm_calls=max_llm_calls,
     )
 
 
 def describe_settings(settings: Settings) -> dict[str, Any]:
     """What a run used, for ``run_meta.json``: credentials only as present or absent."""
-    return {
+    described: dict[str, Any] = {
         "sources": list(settings.sources),
         "lookup": settings.lookup,
         "offline": settings.offline,
@@ -195,6 +254,11 @@ def describe_settings(settings: Settings) -> dict[str, Any]:
         "openalex_api_key": settings.openalex_api_key is not None,
         "semantic_scholar_api_key": settings.semantic_scholar_api_key is not None,
     }
+    if settings.llm:
+        described["llm"] = True
+        described["groq_api_key"] = settings.groq_api_key is not None
+        described["max_llm_calls"] = settings.max_llm_calls
+    return described
 
 
 # --- datasets ---------------------------------------------------------------------------------
@@ -308,7 +372,12 @@ def check_frozen(dataset: Dataset, items: Iterable[Item], hashes: Mapping[str, s
 
 
 def to_reference(item: Item, index: int = 0) -> Reference:
-    """The reference CiteVet checks for ``item``; its id is the item's id."""
+    """The reference CiteVet checks for ``item``; its id is the item's id.
+
+    A raw item becomes what an entry of a pasted list becomes: its text, with the DOI, arXiv id
+    and ISBN found in it as the list reader finds them. Its other fields are left to the
+    pipeline's parsers.
+    """
     if item.kind == "bibtex":
         if not item.bibtex:
             raise BenchError(f"item {item.id} has no BibTeX entry")
@@ -321,14 +390,8 @@ def to_reference(item: Item, index: int = 0) -> Reference:
     raw = item.raw
     if not raw or not raw.strip():
         raise BenchError(f"item {item.id} has no reference text")
-    return Reference(
-        id=item.id,
-        index=index,
-        raw=raw,
-        doi=find_doi(raw),
-        arxiv_id=find_arxiv_id(raw),
-        isbn=find_isbn(raw),
-    )
+    reference = make_reference(RawEntry(raw, None), index)
+    return reference.model_copy(update={"id": item.id, "location": None})
 
 
 # --- result lines -------------------------------------------------------------------------------
@@ -350,6 +413,8 @@ class MatchedRecord(BaseModel):
     """Family names of the first three authors."""
     url: str | None = None
     """Where a person can see the record."""
+    method: str | None = None
+    """How it was found: ``doi``, ``arxiv_id``, ``isbn``, ``search``, ``title`` or ``agent``."""
 
 
 class ResultLine(BaseModel):
@@ -374,6 +439,10 @@ class ResultLine(BaseModel):
     """The status of the last attempt made to each source consulted."""
     seconds: float = 0.0
     """Time spent waiting for sources on this item (rate-limit waits included)."""
+    parsed_by: Literal["rules", "llm"] | None = None
+    """For a printed reference: what read its fields before the lookups, if anything did."""
+    agent_steps: int = 0
+    """Actions the recovery agent took for this item."""
 
     @property
     def flagged(self) -> bool:
@@ -397,13 +466,15 @@ def result_line(item: Item, config: str, result: CheckResult) -> ResultLine:
         major=_issue_fields(result.issues, Severity.MAJOR),
         minor=_issue_fields(result.issues, Severity.MINOR),
         summary=result.summary,
-        matched=matched_record(result.match.work) if result.match else None,
+        matched=matched_record(result.match.work, result.match.method) if result.match else None,
         sources=final_statuses(result.attempts),
         seconds=round(sum(attempt.elapsed_ms for attempt in result.attempts) / 1000, 3),
+        parsed_by=result.reference.parsed_by,
+        agent_steps=len(result.agent_trace),
     )
 
 
-def matched_record(work: Work) -> MatchedRecord:
+def matched_record(work: Work, method: str | None = None) -> MatchedRecord:
     return MatchedRecord(
         source=work.source,
         id=work.id,
@@ -414,6 +485,7 @@ def matched_record(work: Work) -> MatchedRecord:
         venue=work.venue,
         authors=[author.family for author in work.authors[:AUTHORS_KEPT]],
         url=work.url,
+        method=method,
     )
 
 
@@ -555,6 +627,54 @@ class SourceTotals(BaseModel):
     errors: int = 0
 
 
+class LLMUsage(BaseModel):
+    """What the language model was asked in a session, or in all sessions of a run."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    requests: int = 0
+    """Requests sent to Groq, whatever their outcome."""
+    answered: int = 0
+    cache_hits: int = 0
+    """Answers taken from the cache instead of being asked for again."""
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    """The model's reasoning included."""
+    reasoning_tokens: int = 0
+    unavailable: str | None = None
+    """Why language-model help stopped during the session, if it did (the last reason seen)."""
+
+    @property
+    def tokens(self) -> int:
+        return self.prompt_tokens + self.completion_tokens
+
+    @property
+    def calls(self) -> int:
+        """Requests and cache hits: what the session would have sent with an empty cache."""
+        return self.requests + self.cache_hits
+
+    @classmethod
+    def of(cls, stats: LLMStats) -> LLMUsage:
+        return cls(
+            requests=stats.requests,
+            answered=stats.answered,
+            cache_hits=stats.cache_hits,
+            prompt_tokens=stats.prompt_tokens,
+            completion_tokens=stats.completion_tokens,
+            reasoning_tokens=stats.reasoning_tokens,
+            unavailable=stats.unavailable,
+        )
+
+    def add(self, other: LLMUsage) -> None:
+        self.requests += other.requests
+        self.answered += other.answered
+        self.cache_hits += other.cache_hits
+        self.prompt_tokens += other.prompt_tokens
+        self.completion_tokens += other.completion_tokens
+        self.reasoning_tokens += other.reasoning_tokens
+        self.unavailable = other.unavailable or self.unavailable
+
+
 class Session(BaseModel):
     """One invocation of the runner for a dataset and config."""
 
@@ -575,6 +695,8 @@ class Session(BaseModel):
     settings: dict[str, Any] = Field(default_factory=dict)
     sources: dict[str, SourceStats] = Field(default_factory=dict)
     """The HTTP client's counters at the end of the session."""
+    llm: LLMUsage | None = None
+    """The Groq client's counters at the end of the session, for configs that use it."""
 
 
 class RunTotals(BaseModel):
@@ -587,6 +709,8 @@ class RunTotals(BaseModel):
     checks: int = 0
     seconds: float = 0.0
     sources: dict[str, SourceTotals] = Field(default_factory=dict)
+    llm: LLMUsage | None = None
+    """Language-model use summed over the sessions that had any."""
     sessions: list[Session] = Field(default_factory=list)
 
     def record(self, session: Session) -> None:
@@ -596,13 +720,18 @@ class RunTotals(BaseModel):
         self.checks = sum(kept.checks for kept in self.sessions)
         self.seconds = round(sum(kept.seconds for kept in self.sessions), 3)
         totals: dict[str, SourceTotals] = {}
+        llm: LLMUsage | None = None
         for kept in self.sessions:
             for name, stats in kept.sources.items():
                 total = totals.setdefault(name, SourceTotals())
                 total.requests += stats.requests
                 total.cache_hits += stats.cache_hits
                 total.errors += stats.errors
+            if kept.llm is not None:
+                llm = llm or LLMUsage()
+                llm.add(kept.llm)
         self.sources = totals
+        self.llm = llm
 
 
 class DatasetInfo(BaseModel):
@@ -667,8 +796,23 @@ def record_session(
 
 # --- running ------------------------------------------------------------------------------------
 
-CheckReferences = Callable[[Sequence[Reference], Settings, Fetcher], Awaitable[Report]]
+
+class CheckReferences(Protocol):
+    """Checks one chunk of references and returns the report, results in input order."""
+
+    async def __call__(
+        self,
+        references: Sequence[Reference],
+        settings: Settings,
+        http: Fetcher,
+        *,
+        config: Config,
+        llm: GroqClient | None,
+    ) -> Report: ...
+
+
 OpenClient = Callable[[Settings], contextlib.AbstractAsyncContextManager[Fetcher]]
+OpenModel = Callable[[Settings], contextlib.AbstractAsyncContextManager[GroqClient | None]]
 
 
 @runtime_checkable
@@ -677,10 +821,37 @@ class _ReportsStats(Protocol):
 
 
 async def check_with_pipeline(
-    references: Sequence[Reference], settings: Settings, http: Fetcher
+    references: Sequence[Reference],
+    settings: Settings,
+    http: Fetcher,
+    *,
+    config: Config = CONFIGS["full"],
+    llm: GroqClient | None = None,
 ) -> Report:
-    """Check ``references`` with CiteVet's pipeline over the shared client ``http``."""
-    return await check_references(references, settings=settings, http=http)
+    """Check ``references`` with CiteVet's pipeline over the shared clients ``http`` and
+    ``llm`` (the session's Groq client, used only when ``settings.llm`` is on)."""
+    return await check_references(
+        references,
+        settings=settings,
+        http=http,
+        llm=llm,
+        rules=config.rules,
+        agent=config.agent,
+    )
+
+
+@contextlib.asynccontextmanager
+async def open_groq(settings: Settings) -> AsyncIterator[GroqClient | None]:
+    """The session's Groq client when ``settings.llm`` is on, else ``None``.
+
+    The client keeps its answer cache and the daily request counts next to the HTTP cache,
+    and its per-run cap (``settings.max_llm_calls``) applies to the whole session.
+    """
+    if not settings.llm:
+        yield None
+        return
+    async with GroqClient.from_settings(settings) as client:
+        yield client
 
 
 @dataclass(frozen=True, slots=True)
@@ -697,6 +868,7 @@ class RunOptions:
     results_root: Path = RESULTS
     cache_path: Path = HTTP_CACHE
     chunk_size: int = CHUNK_SIZE
+    max_llm_calls: int = DEFAULT_LLM_CALLS
 
     @property
     def name(self) -> str:
@@ -721,15 +893,28 @@ async def run_dataset(
     *,
     check: CheckReferences = check_with_pipeline,
     open_client: OpenClient = HttpClient.from_settings,
+    open_model: OpenModel = open_groq,
 ) -> RunSummary:
     """Check the items ``options`` select and store their result lines.
 
     Data problems (a frozen file that changed, an entry that does not parse, stored results
-    older than the data) stop the run before the first request and before any stored result
-    is discarded.
+    older than the data) and a config that needs a Groq key the environment lacks stop the run
+    before the first request and before any stored result is discarded.
     """
     if options.config not in CONFIGS:
         raise BenchError(f"unknown config {options.config!r}; choose from {', '.join(CONFIGS)}")
+    config = CONFIGS[options.config]
+    settings = bench_settings(
+        options.config,
+        offline=options.offline,
+        cache_path=options.cache_path,
+        max_llm_calls=options.max_llm_calls,
+    )
+    if settings.llm and settings.groq_api_key is None and not settings.offline:
+        raise BenchError(
+            f"the {options.config} config asks a language model on Groq: set GROQ_API_KEY in "
+            "the environment (uv run --env-file .env ...)"
+        )
     dataset = load_dataset(options.dataset, options.data_dir)
     selected = [item for item in dataset.items if options.split in ("all", item.split)]
     folder = options.results_root / options.version
@@ -763,9 +948,6 @@ async def run_dataset(
         dropped = results.discard([*sorted(stale), *(item.id for item in selected)])
         logger.info("%s: discarded %d stored result(s)", options.name, dropped)
     results.repair()
-    settings = bench_settings(
-        options.config, offline=options.offline, cache_path=options.cache_path
-    )
     now = datetime.now(UTC)
     session = Session(
         started=now,
@@ -781,11 +963,11 @@ async def run_dataset(
     logger.info(
         "%s: checking %d item(s) of %d selected", options.name, len(to_check), len(selected)
     )
-    async with open_client(settings) as http:
+    async with open_client(settings) as http, open_model(settings) as model:
         for chunk in _chunks(to_check, options.chunk_size):
             began = time.perf_counter()
             references = [to_reference(item, index) for index, item in enumerate(chunk)]
-            report = await check(references, settings, http)
+            report = await check(references, settings, http, config=config, llm=model)
             lines = _result_lines(chunk, options.config, report)
             if options.mode == "retry":
                 results.replace(lines)
@@ -796,6 +978,7 @@ async def run_dataset(
             session.seconds = round(session.seconds + elapsed, 3)
             session.finished = datetime.now(UTC)
             session.sources = http.stats() if isinstance(http, _ReportsStats) else {}
+            session.llm = LLMUsage.of(model.stats()) if model is not None else None
             record_session(
                 meta_path,
                 version=options.version,
@@ -805,13 +988,14 @@ async def run_dataset(
             )
             tally.update(line.verdict.value for line in lines)
             logger.info(
-                "%s: %d/%d stored (+%d in %.1f s) · %s",
+                "%s: %d/%d stored (+%d in %.1f s) · %s%s",
                 options.name,
                 _stored(selected, results),
                 len(selected),
                 len(lines),
                 elapsed,
                 _describe_tally(tally),
+                _describe_llm(session.llm),
             )
     return RunSummary(
         selected=len(selected),
@@ -878,6 +1062,16 @@ def _describe_tally(tally: Mapping[str, int]) -> str:
     return ", ".join(f"{verdict} {tally[verdict]}" for verdict in Verdict if tally.get(verdict))
 
 
+def _describe_llm(usage: LLMUsage | None) -> str:
+    if usage is None:
+        return ""
+    text = (
+        f" · language model: {usage.requests} request(s), {usage.cache_hits} cached, "
+        f"{usage.tokens:,} tokens"
+    )
+    return f"{text} (stopped: {usage.unavailable})" if usage.unavailable else text
+
+
 # --- command line -------------------------------------------------------------------------------
 
 
@@ -922,6 +1116,13 @@ def _positive(value: str) -> int:
     return number
 
 
+def _llm_calls(value: str) -> int:
+    number = _positive(value)
+    if number > MAX_LLM_CALLS:
+        raise argparse.ArgumentTypeError(f"at most {MAX_LLM_CALLS} language-model requests a run")
+    return number
+
+
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m bench.run", description="Check one benchmark dataset with CiteVet."
@@ -939,6 +1140,13 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     mode.add_argument(
         "--fresh", action="store_true", help="discard the stored results of the split first"
+    )
+    parser.add_argument(
+        "--max-llm-calls",
+        type=_llm_calls,
+        default=DEFAULT_LLM_CALLS,
+        help=f"language-model requests this run may send (default {DEFAULT_LLM_CALLS}, at most "
+        f"{MAX_LLM_CALLS}); cached answers are free",
     )
     parser.add_argument(
         "--version-tag", type=version_tag, default=__version__, help="results folder name"
@@ -960,6 +1168,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         mode=mode,
         version=args.version_tag,
         git_commit=git_commit(),
+        max_llm_calls=args.max_llm_calls,
     )
     try:
         summary = asyncio.run(run_dataset(options))
