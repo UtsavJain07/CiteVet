@@ -14,10 +14,13 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import quote
 
+from rapidfuzz import fuzz
+
+from citevet.config import Settings
 from citevet.errors import SourceError, SourceUnavailable
 from citevet.ids import arxiv_id_from_doi, find_arxiv_id, normalize_arxiv_id, normalize_doi
 from citevet.models import Author, Work, WorkType
-from citevet.net.types import HttpResponse, ParamValue, RequestKind
+from citevet.net.types import Fetcher, HttpResponse, ParamValue, RequestKind
 from citevet.sources.base import SearchQuery, Source
 from citevet.text import collapse_ws, split_display_name, strip_markup
 
@@ -110,6 +113,42 @@ def search_params(query: SearchQuery, limit: int) -> dict[str, ParamValue] | Non
         return None
     params["search"] = raw
     return params
+
+
+AUTOCOMPLETE_FETCH = 3
+"""Suggestions fetched as full records per search."""
+METERED_RESERVE = 300.0
+"""Daily-budget credits the metered title search leaves alone. Below this, a title that
+autocomplete can't place counts as not found instead of spending the rest of the budget."""
+AUTOCOMPLETE_SIMILARITY = 70.0
+"""Least title similarity (0-100) for a suggestion to be fetched."""
+_AUTOCOMPLETE_LIMIT = 200
+_WORK_ID_RE = re.compile(r"(?:https://openalex\.org/)?(W\d+)$")
+
+
+def autocomplete_text(title: str) -> str:
+    """``title`` prepared for autocomplete: lower case, single spaces, at most 200 characters.
+
+    Punctuation stays: autocomplete tokenises it itself, and dropping an apostrophe ("can t")
+    loses matches.
+    """
+    return _clip(collapse_ws(title).lower(), _AUTOCOMPLETE_LIMIT)
+
+
+def similar_suggestions(payload: Any, title: str) -> list[str]:
+    """Work ids (``W123``) of autocomplete suggestions whose titles resemble ``title``, most
+    similar first."""
+    cited = search_text(title)
+    scored: list[tuple[float, int, str]] = []
+    for position, entry in enumerate(_entries(_mapping(payload).get("results"))):
+        match = _WORK_ID_RE.search(str(entry.get("id") or ""))
+        name = entry.get("display_name")
+        if match is None or not isinstance(name, str):
+            continue
+        score = fuzz.token_sort_ratio(cited, search_text(strip_markup(name)))
+        if score >= AUTOCOMPLETE_SIMILARITY:
+            scored.append((-score, position, match.group(1)))
+    return [work_id for _, _, work_id in sorted(scored)]
 
 
 def budget_exhausted(response: HttpResponse) -> bool:
@@ -315,6 +354,11 @@ class OpenAlexSource(Source):
     supports_doi = True
     supports_search = True
 
+    def __init__(self, http: Fetcher, settings: Settings) -> None:
+        super().__init__(http, settings)
+        self.remaining_budget: float | None = None
+        """Credits left today, from the last fresh response's ``X-RateLimit-Remaining``."""
+
     async def by_doi(self, doi: str) -> Work | None:
         normalized = normalize_doi(doi)
         if normalized is None:
@@ -328,6 +372,24 @@ class OpenAlexSource(Source):
         return parse_lookup(_decode(response))
 
     async def search(self, query: SearchQuery, *, limit: int = 5) -> list[Work]:
+        """Candidates for ``query``, best first.
+
+        A title is first looked up through autocomplete, whose candidates are then fetched as
+        full records: neither request counts against the daily budget. Only when autocomplete
+        offers nothing resembling the title does the metered title search run.
+        """
+        if limit < 1:
+            return []
+        if query.title:
+            found = await self._autocomplete_matches(query.title, limit)
+            if found:
+                return found
+            if self.remaining_budget is not None and self.remaining_budget < METERED_RESERVE:
+                logger.debug(
+                    "OpenAlex budget low (%s credits); skipping the title search",
+                    self.remaining_budget,
+                )
+                return []
         params = search_params(query, limit)
         if params is None:
             return []
@@ -335,6 +397,29 @@ class OpenAlexSource(Source):
         if response.status == 404:
             return []
         return parse_search(_decode(response))[:limit]
+
+    async def _autocomplete_matches(self, title: str, limit: int) -> list[Work]:
+        """Full records of the autocomplete suggestions whose titles resemble ``title``."""
+        text = autocomplete_text(title)
+        if not text:
+            return []
+        response = await self._get(
+            "openalex.autocomplete", f"{BASE_URL}/autocomplete/works", {"q": text}, kind="search"
+        )
+        if response.status == 404:
+            return []
+        ids = similar_suggestions(_decode(response), title)[: min(limit, AUTOCOMPLETE_FETCH)]
+        works: list[Work] = []
+        for work_id in ids:
+            reply = await self._get(
+                "openalex.lookup", f"{BASE_URL}/works/{work_id}", {"select": SELECT}
+            )
+            if reply.status == 404:
+                continue
+            work = parse_lookup(_decode(reply))
+            if work is not None:
+                works.append(work)
+        return works
 
     async def _get(
         self,
@@ -349,6 +434,7 @@ class OpenAlexSource(Source):
         response = await self.http.get(
             bucket, url, params=full_params, accept=(200, 404, 429), kind=kind
         )
+        self._note_budget(response)
         if response.status != 429:
             return response
         if budget_exhausted(response):
@@ -358,6 +444,15 @@ class OpenAlexSource(Source):
         # applies its usual Retry-After handling and backoff.
         logger.debug("OpenAlex rate limit hit; retrying through the HTTP layer")
         return await self.http.get(bucket, url, params=full_params, accept=(200, 404), kind=kind)
+
+    def _note_budget(self, response: HttpResponse) -> None:
+        value = response.headers.get("x-ratelimit-remaining")
+        if value is None or response.from_cache:
+            return
+        try:
+            self.remaining_budget = float(value)
+        except ValueError:
+            return
 
     def _credentials(self) -> dict[str, ParamValue]:
         """The API key when configured. OpenAlex ignores ``mailto``, so no address is sent."""

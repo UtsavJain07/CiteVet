@@ -29,6 +29,8 @@ from citevet.sources.openalex import (
 
 WORKS = "https://api.openalex.org/works"
 LOOKUP = WORKS + "/doi:"
+AUTOCOMPLETE = "https://api.openalex.org/autocomplete/works"
+NO_SUGGESTIONS: dict[str, Any] = {"meta": {"count": 0}, "results": []}
 BERT = "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding"
 
 # 429 bodies follow the error format OpenAlex documents; spending a real budget to record one
@@ -411,6 +413,7 @@ async def test_api_key_is_sent_and_mailto_is_not(settings: Settings, load: Loade
     )
     fetcher = FakeFetcher()
     fetcher.add_json(LOOKUP + "10.1038/nature14539", load("work_journal_article"))
+    fetcher.add_json(AUTOCOMPLETE, NO_SUGGESTIONS)
     fetcher.add_json(WORKS, load("search_title"))
     source = OpenAlexSource(fetcher, keyed)
 
@@ -422,8 +425,11 @@ async def test_api_key_is_sent_and_mailto_is_not(settings: Settings, load: Loade
         assert "mailto" not in call.params
 
 
-async def test_search_by_title(settings: Settings, load: Loader) -> None:
+async def test_title_search_runs_when_autocomplete_suggests_nothing(
+    settings: Settings, load: Loader
+) -> None:
     fetcher = FakeFetcher()
+    fetcher.add_json(AUTOCOMPLETE, NO_SUGGESTIONS)
     fetcher.add_json(WORKS, load("search_title"))
 
     works = await OpenAlexSource(fetcher, settings).search(
@@ -431,7 +437,9 @@ async def test_search_by_title(settings: Settings, load: Loader) -> None:
     )
 
     assert [work.id for work in works] == ["W2896457183", "W2963341956"]
-    [call] = fetcher.calls
+    suggest, call = fetcher.calls
+    assert suggest.bucket == "openalex.autocomplete"
+    assert suggest.params["q"].startswith("bert: pre-training")
     assert call.bucket == "openalex.search"
     assert call.kind == "search"
     assert call.accept == (200, 404, 429)
@@ -449,6 +457,7 @@ async def test_search_with_nothing_to_send(settings: Settings) -> None:
 
 async def test_spent_budget_makes_openalex_unavailable(settings: Settings) -> None:
     fetcher = FakeFetcher()
+    fetcher.add_json(AUTOCOMPLETE, NO_SUGGESTIONS)
     fetcher.add(WORKS, json_response(DAILY_BUDGET_BODY, status=429, url=WORKS))
     source = OpenAlexSource(fetcher, settings)
 
@@ -469,13 +478,14 @@ async def test_budget_header_alone_is_enough(settings: Settings) -> None:
 
 async def test_per_second_limit_is_left_to_the_http_layer(settings: Settings, load: Loader) -> None:
     fetcher = FakeFetcher()
+    fetcher.add_json(AUTOCOMPLETE, NO_SUGGESTIONS)
     fetcher.add(WORKS, json_response(PER_SECOND_BODY, status=429, url=WORKS), times=1)
     fetcher.add_json(WORKS, load("search_title"))
 
     works = await OpenAlexSource(fetcher, settings).search(SearchQuery(raw=BERT, title=BERT))
 
     assert len(works) == 3
-    first, second = fetcher.calls
+    _, first, second = fetcher.calls
     assert first.accept == (200, 404, 429)
     assert second.accept == (200, 404)
     assert second.params == first.params
@@ -509,3 +519,88 @@ def test_capabilities() -> None:
     assert OpenAlexSource.core is True
     assert OpenAlexSource.supports_doi is True
     assert OpenAlexSource.supports_search is True
+
+
+# --- free title lookups through autocomplete ------------------------------------------------------
+
+ATTENTION = "Attention Is All You Need"
+SUGGESTIONS: dict[str, Any] = {
+    "results": [
+        {
+            "id": "https://openalex.org/W2626778328",
+            "display_name": "Attention Is All You Need",
+            "hint": "Ashish Vaswani, Noam Shazeer, Niki Parmar, et al.",
+            "external_id": "https://doi.org/10.48550/arxiv.1706.03762",
+        },
+        {
+            "id": "https://openalex.org/W9000000001",
+            "display_name": "A survey of attention mechanisms in vision",
+            "hint": "Someone Else",
+        },
+        {"id": "https://openalex.org/W9000000002", "display_name": "Attention is all you need"},
+    ]
+}
+
+
+def _record(work_id: str, title: str, year: int) -> dict[str, Any]:
+    return _item(id=f"https://openalex.org/{work_id}", display_name=title, publication_year=year)
+
+
+async def test_autocomplete_suggestions_are_fetched_as_full_records(settings: Settings) -> None:
+    fetcher = FakeFetcher()
+    fetcher.add_json(AUTOCOMPLETE, SUGGESTIONS)
+    fetcher.add_json(WORKS + "/W2626778328", _record("W2626778328", ATTENTION, 2017))
+    fetcher.add_json(WORKS + "/W9000000002", _record("W9000000002", ATTENTION, 2025))
+
+    query = SearchQuery(raw=ATTENTION, title=ATTENTION)
+    works = await OpenAlexSource(fetcher, settings).search(query)
+
+    assert [work.id for work in works] == ["W2626778328", "W9000000002"]
+    assert [work.year for work in works] == [2017, 2025]
+    # The dissimilar suggestion is never fetched, and the metered search never runs.
+    assert [call.url for call in fetcher.calls] == [
+        AUTOCOMPLETE,
+        WORKS + "/W2626778328",
+        WORKS + "/W9000000002",
+    ]
+    assert fetcher.calls[0].params["q"] == "attention is all you need"
+
+
+async def test_dissimilar_suggestions_fall_back_to_the_title_search(
+    settings: Settings, load: Loader
+) -> None:
+    fetcher = FakeFetcher()
+    fetcher.add_json(AUTOCOMPLETE, {"results": [SUGGESTIONS["results"][1]]})
+    fetcher.add_json(WORKS, load("search_title"))
+
+    works = await OpenAlexSource(fetcher, settings).search(SearchQuery(raw=BERT, title=BERT))
+
+    assert works
+    assert [call.url for call in fetcher.calls] == [AUTOCOMPLETE, WORKS]
+
+
+def test_autocomplete_keeps_apostrophes() -> None:
+    from citevet.sources.openalex import autocomplete_text
+
+    title = "Why Johnny Can't Encrypt: A Usability Evaluation of PGP 5.0"
+    assert autocomplete_text(title) == "why johnny can't encrypt: a usability evaluation of pgp 5.0"
+
+
+async def test_low_budget_skips_the_metered_title_search(settings: Settings) -> None:
+    from citevet.net.types import HttpResponse as Response
+
+    fetcher = FakeFetcher()
+    empty = Response(
+        status=200,
+        url=AUTOCOMPLETE,
+        text='{"results": []}',
+        headers={"content-type": "application/json", "x-ratelimit-remaining": "120"},
+    )
+    fetcher.add(AUTOCOMPLETE, empty)
+    source = OpenAlexSource(fetcher, settings)
+
+    works = await source.search(SearchQuery(raw=BERT, title=BERT))
+
+    assert works == []
+    assert source.remaining_budget == 120
+    assert [call.url for call in fetcher.calls] == [AUTOCOMPLETE]
