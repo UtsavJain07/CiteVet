@@ -1,0 +1,88 @@
+{
+  "status": "ok",
+  "message-type": "work",
+  "message-version": "1.0.0",
+  "message": {
+    "DOI": "10.1007/978-3-319-24574-4_28",
+    "type": "book-chapter",
+    "title": [
+      "U-Net: Convolutional Networks for Biomedical Image Segmentation"
+    ],
+    "subtitle": [],
+    "author": [
+      {
+        "given": "Olaf",
+        "family": "Ronneberger",
+        "sequence": "first"
+      },
+      {
+        "given": "Philipp",
+        "family": "Fischer",
+        "sequence": "additional"
+      },
+      {
+        "given": "Thomas",
+        "family": "Brox",
+        "sequence": "additional"
+      }
+    ],
+    "container-title": [
+      "Lecture Notes in Computer Science",
+      "Medical Image Computing and Computer-Assisted Intervention – MICCAI 2015"
+    ],
+    "short-container-title": [],
+    "publisher": "Springer International Publishing",
+    "page": "234-241",
+    "ISBN": [
+      "9783319245737",
+      "9783319245744"
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    },
+    "published": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    },
+    "published-print": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    },
+    "published-online": {
+      "date-parts": [
+        [
+          2015,
+          11,
+          18
+        ]
+      ]
+    },
+    "relation": {
+      "is-referenced-by": [
+        {
+          "id-type": "doi",
+          "id": "10.1007/s12530-026-09825-x",
+          "asserted-by": "object"
+        }
+      ],
+      "is-part-of": [
+        {
+          "id-type": "doi",
+          "id": "https://doi.org/10.1007/978-3-319-24574-4",
+          "asserted-by": "object"
+        }
+      ]
+    },
+    "is-referenced-by-count": 66187
+  }
+}

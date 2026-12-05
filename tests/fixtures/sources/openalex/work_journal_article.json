@@ -1,0 +1,115 @@
+{
+  "id": "https://openalex.org/W2919115771",
+  "doi": "https://doi.org/10.1038/nature14539",
+  "display_name": "Deep learning",
+  "publication_year": 2015,
+  "publication_date": "2015-05-27",
+  "ids": {
+    "openalex": "https://openalex.org/W2919115771",
+    "doi": "https://doi.org/10.1038/nature14539",
+    "mag": "2919115771",
+    "pmid": "https://pubmed.ncbi.nlm.nih.gov/26017442"
+  },
+  "type": "review",
+  "authorships": [
+    {
+      "author_position": "first",
+      "author": {
+        "id": "https://openalex.org/A5001226970",
+        "display_name": "Yann LeCun"
+      },
+      "raw_author_name": "Yann LeCun"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5086198262",
+        "display_name": "Yoshua Bengio"
+      },
+      "raw_author_name": "Yoshua Bengio"
+    },
+    {
+      "author_position": "last",
+      "author": {
+        "id": "https://openalex.org/A5108093963",
+        "display_name": "Geoffrey E. Hinton"
+      },
+      "raw_author_name": "Geoffrey Hinton"
+    }
+  ],
+  "primary_location": {
+    "doi": "https://doi.org/10.1038/nature14539",
+    "landing_page_url": "https://doi.org/10.1038/nature14539",
+    "pdf_url": null,
+    "version": "publishedVersion",
+    "raw_source_name": "Nature",
+    "source": {
+      "id": "https://openalex.org/S137773608",
+      "display_name": "Nature",
+      "type": "journal",
+      "host_organization_name": "Nature Portfolio"
+    }
+  },
+  "locations": [
+    {
+      "doi": "https://doi.org/10.1038/nature14539",
+      "landing_page_url": "https://doi.org/10.1038/nature14539",
+      "pdf_url": null,
+      "version": "publishedVersion",
+      "raw_source_name": "Nature",
+      "source": {
+        "id": "https://openalex.org/S137773608",
+        "display_name": "Nature",
+        "type": "journal",
+        "host_organization_name": "Nature Portfolio"
+      }
+    },
+    {
+      "doi": null,
+      "landing_page_url": "https://pubmed.ncbi.nlm.nih.gov/26017442",
+      "pdf_url": null,
+      "version": "publishedVersion",
+      "raw_source_name": "Nature",
+      "source": {
+        "id": "https://openalex.org/S4306525036",
+        "display_name": "PubMed",
+        "type": "repository",
+        "host_organization_name": "National Institutes of Health"
+      }
+    },
+    {
+      "doi": null,
+      "landing_page_url": "https://hal.science/hal-04206682",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "raw_source_name": "Nature, 2015, 521 (7553), pp.436-444. &#x27E8;10.1038/nature14539&#x27E9;",
+      "source": {
+        "id": "https://openalex.org/S4306402512",
+        "display_name": "HAL",
+        "type": "repository",
+        "host_organization_name": "Centre pour la Communication Scientifique Directe"
+      }
+    },
+    {
+      "doi": null,
+      "landing_page_url": "https://www.nature.com/articles/nature14539",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "raw_source_name": null,
+      "source": {
+        "id": "https://openalex.org/S4306401271",
+        "display_name": "RePEc: Research Papers in Economics",
+        "type": "repository",
+        "host_organization_name": "Federal Reserve Bank of St. Louis"
+      }
+    }
+  ],
+  "biblio": {
+    "volume": "521",
+    "issue": "7553",
+    "first_page": "436",
+    "last_page": "444"
+  },
+  "is_retracted": false,
+  "cited_by_count": 112905
+}

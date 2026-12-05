@@ -1,0 +1,96 @@
+{
+  "id": "https://openalex.org/W2194775991",
+  "doi": "https://doi.org/10.1109/cvpr.2016.90",
+  "display_name": "Deep Residual Learning for Image Recognition",
+  "publication_year": 2016,
+  "publication_date": "2016-06-01",
+  "ids": {
+    "openalex": "https://openalex.org/W2194775991",
+    "doi": "https://doi.org/10.1109/cvpr.2016.90",
+    "mag": "2194775991"
+  },
+  "type": "conference-paper",
+  "authorships": [
+    {
+      "author_position": "first",
+      "author": {
+        "id": "https://openalex.org/A5100700361",
+        "display_name": "Kaiming He"
+      },
+      "raw_author_name": "Kaiming He"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5100362465",
+        "display_name": "Xiangyu Zhang"
+      },
+      "raw_author_name": "Xiangyu Zhang"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5100824251",
+        "display_name": "Shaoqing Ren"
+      },
+      "raw_author_name": "Shaoqing Ren"
+    },
+    {
+      "author_position": "last",
+      "author": {
+        "id": "https://openalex.org/A5100785015",
+        "display_name": "Jian Sun"
+      },
+      "raw_author_name": "Jian Sun"
+    }
+  ],
+  "primary_location": {
+    "doi": "https://doi.org/10.1109/cvpr.2016.90",
+    "landing_page_url": "https://doi.org/10.1109/cvpr.2016.90",
+    "pdf_url": null,
+    "version": "publishedVersion",
+    "raw_source_name": "2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)",
+    "source": {
+      "id": "https://openalex.org/S4210176548",
+      "display_name": "IEEE Computer Society Conference on Computer Vision and Pattern Recognition/Proceedings - IEEE Computer Society Conference on Computer Vision and Pattern Recognition/Proceedings",
+      "type": "conference",
+      "host_organization_name": "Institute of Electrical and Electronics Engineers"
+    }
+  },
+  "locations": [
+    {
+      "doi": "https://doi.org/10.1109/cvpr.2016.90",
+      "landing_page_url": "https://doi.org/10.1109/cvpr.2016.90",
+      "pdf_url": null,
+      "version": "publishedVersion",
+      "raw_source_name": "2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)",
+      "source": {
+        "id": "https://openalex.org/S4210176548",
+        "display_name": "IEEE Computer Society Conference on Computer Vision and Pattern Recognition/Proceedings - IEEE Computer Society Conference on Computer Vision and Pattern Recognition/Proceedings",
+        "type": "conference",
+        "host_organization_name": "Institute of Electrical and Electronics Engineers"
+      }
+    },
+    {
+      "doi": null,
+      "landing_page_url": "https://jglobal.jst.go.jp/detail?JGLOBAL_ID=201602272663814210",
+      "pdf_url": null,
+      "version": null,
+      "raw_source_name": "IEEE Conference Proceedings",
+      "source": {
+        "id": "https://openalex.org/S4306512817",
+        "display_name": "IEEE Conference Proceedings",
+        "type": "conference",
+        "host_organization_name": null
+      }
+    }
+  ],
+  "biblio": {
+    "volume": "2016",
+    "issue": null,
+    "first_page": "770",
+    "last_page": "778"
+  },
+  "is_retracted": false,
+  "cited_by_count": 292602
+}

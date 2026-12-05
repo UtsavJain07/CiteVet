@@ -1,0 +1,242 @@
+{
+  "status": "ok",
+  "message-type": "work-list",
+  "message-version": "1.0.0",
+  "message": {
+    "facets": {},
+    "total-results": 501976,
+    "items": [
+      {
+        "DOI": "10.1038/nature14539",
+        "type": "journal-article",
+        "title": [
+          "Deep learning"
+        ],
+        "author": [
+          {
+            "given": "Yann",
+            "family": "LeCun",
+            "sequence": "first"
+          },
+          {
+            "given": "Yoshua",
+            "family": "Bengio",
+            "sequence": "additional"
+          },
+          {
+            "given": "Geoffrey",
+            "family": "Hinton",
+            "sequence": "additional"
+          }
+        ],
+        "container-title": [
+          "Nature"
+        ],
+        "short-container-title": [
+          "Nature"
+        ],
+        "publisher": "Springer Science and Business Media LLC",
+        "volume": "521",
+        "issue": "7553",
+        "page": "436-444",
+        "issued": {
+          "date-parts": [
+            [
+              2015,
+              5,
+              27
+            ]
+          ]
+        },
+        "published": {
+          "date-parts": [
+            [
+              2015,
+              5,
+              27
+            ]
+          ]
+        },
+        "published-print": {
+          "date-parts": [
+            [
+              2015,
+              5,
+              28
+            ]
+          ]
+        },
+        "published-online": {
+          "date-parts": [
+            [
+              2015,
+              5,
+              27
+            ]
+          ]
+        },
+        "relation": {
+          "has-review": [
+            {
+              "id-type": "doi",
+              "id": "10.3410/f.725516248.793534414",
+              "asserted-by": "object"
+            }
+          ]
+        },
+        "is-referenced-by-count": 80104
+      },
+      {
+        "DOI": "10.1145/1553374.1553543",
+        "type": "proceedings-article",
+        "title": [
+          "Workshop summary: Workshop on learning feature hierarchies"
+        ],
+        "author": [
+          {
+            "given": "Kay",
+            "family": "Yu",
+            "sequence": "first"
+          },
+          {
+            "given": "Ruslan",
+            "family": "Salakhutdinov",
+            "sequence": "additional"
+          },
+          {
+            "given": "Yann",
+            "family": "LeCun",
+            "sequence": "additional"
+          },
+          {
+            "given": "Geoff",
+            "family": "Hinton",
+            "sequence": "additional"
+          },
+          {
+            "given": "Yoshua",
+            "family": "Bengio",
+            "sequence": "additional"
+          }
+        ],
+        "container-title": [
+          "Proceedings of the 26th Annual International Conference on Machine Learning"
+        ],
+        "publisher": "ACM",
+        "page": "1-1",
+        "issued": {
+          "date-parts": [
+            [
+              2009,
+              6,
+              14
+            ]
+          ]
+        },
+        "published": {
+          "date-parts": [
+            [
+              2009,
+              6,
+              14
+            ]
+          ]
+        },
+        "published-print": {
+          "date-parts": [
+            [
+              2009,
+              6,
+              14
+            ]
+          ]
+        },
+        "published-online": {
+          "date-parts": [
+            [
+              2009,
+              6,
+              14
+            ]
+          ]
+        },
+        "is-referenced-by-count": 2
+      },
+      {
+        "DOI": "10.1007/s11263-015-0813-1",
+        "type": "journal-article",
+        "title": [
+          "Guest Editorial: Deep Learning"
+        ],
+        "author": [
+          {
+            "given": "Marc’Aurelio",
+            "family": "Ranzato",
+            "sequence": "first"
+          },
+          {
+            "given": "Geoffrey",
+            "family": "Hinton",
+            "sequence": "additional"
+          },
+          {
+            "given": "Yann",
+            "family": "LeCun",
+            "sequence": "additional"
+          }
+        ],
+        "container-title": [
+          "International Journal of Computer Vision"
+        ],
+        "short-container-title": [
+          "Int J Comput Vis"
+        ],
+        "publisher": "Springer Science and Business Media LLC",
+        "volume": "113",
+        "issue": "1",
+        "page": "1-2",
+        "issued": {
+          "date-parts": [
+            [
+              2015,
+              4,
+              24
+            ]
+          ]
+        },
+        "published": {
+          "date-parts": [
+            [
+              2015,
+              4,
+              24
+            ]
+          ]
+        },
+        "published-print": {
+          "date-parts": [
+            [
+              2015,
+              5
+            ]
+          ]
+        },
+        "published-online": {
+          "date-parts": [
+            [
+              2015,
+              4,
+              24
+            ]
+          ]
+        },
+        "is-referenced-by-count": 29
+      }
+    ],
+    "items-per-page": 5,
+    "query": {
+      "start-index": 0,
+      "search-terms": null
+    }
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "data": {
+    "id": "10.48550/arxiv.hep-th/9711200",
+    "type": "dois",
+    "attributes": {
+      "doi": "10.48550/arxiv.hep-th/9711200",
+      "identifiers": [
+        {
+          "identifier": "hep-th/9711200",
+          "identifierType": "arXiv"
+        }
+      ],
+      "creators": [
+        {
+          "name": "Maldacena, Juan M.",
+          "nameType": "Personal",
+          "givenName": "Juan M.",
+          "familyName": "Maldacena"
+        }
+      ],
+      "titles": [
+        {
+          "title": "The Large N Limit of Superconformal Field Theories and Supergravity"
+        }
+      ],
+      "publisher": "arXiv",
+      "container": {},
+      "publicationYear": 1997,
+      "dates": [
+        {
+          "date": "1997-11-27T23:53:13Z",
+          "dateType": "Submitted",
+          "dateInformation": "v1"
+        },
+        {
+          "date": "2009-11-30T23:46:14Z",
+          "dateType": "Updated",
+          "dateInformation": "v1"
+        },
+        {
+          "date": "1997-12-08T18:59:11Z",
+          "dateType": "Submitted",
+          "dateInformation": "v2"
+        },
+        {
+          "date": "2009-11-30T23:46:14Z",
+          "dateType": "Updated",
+          "dateInformation": "v2"
+        },
+        {
+          "date": "1998-01-22T15:42:41Z",
+          "dateType": "Submitted",
+          "dateInformation": "v3"
+        },
+        {
+          "date": "2014-11-17T22:19:27Z",
+          "dateType": "Updated",
+          "dateInformation": "v3"
+        },
+        {
+          "date": "1997-11",
+          "dateType": "Available",
+          "dateInformation": "v1"
+        },
+        {
+          "date": "1997",
+          "dateType": "Issued"
+        }
+      ],
+      "types": {
+        "ris": "RPRT",
+        "bibtex": "article",
+        "citeproc": "article-journal",
+        "schemaOrg": "ScholarlyArticle",
+        "resourceType": "Article",
+        "resourceTypeGeneral": "Text"
+      },
+      "relatedIdentifiers": [
+        {
+          "relationType": "IsVersionOf",
+          "relatedIdentifier": "10.1023/a:1026654312961",
+          "relatedIdentifierType": "DOI"
+        }
+      ],
+      "url": "https://arxiv.org/abs/hep-th/9711200",
+      "version": "3"
+    }
+  }
+}

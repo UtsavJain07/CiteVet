@@ -1,0 +1,40 @@
+{
+  "paperId": "9b1f2e3d4c5a69788796a5b4c3d2e1f0a9b8c703",
+  "externalIds": {
+    "ArXiv": "1607.06450",
+    "CorpusId": 1000003
+  },
+  "publicationVenue": {
+    "id": "5d6e7f80-9a1b-4c2d-8e3f-4a5b6c7d8e33",
+    "name": "arXiv.org",
+    "alternate_names": [
+      "ArXiv"
+    ],
+    "issn": "2331-8422",
+    "url": "https://arxiv.org"
+  },
+  "title": "Layer Normalization",
+  "venue": "arXiv.org",
+  "year": 2016,
+  "citationCount": 900,
+  "publicationTypes": null,
+  "publicationDate": "2016-07-21",
+  "journal": {
+    "name": "ArXiv",
+    "volume": "abs/1607.06450"
+  },
+  "authors": [
+    {
+      "authorId": "3001",
+      "name": "Jimmy Lei Ba"
+    },
+    {
+      "authorId": "3002",
+      "name": "Jamie Ryan Kiros"
+    },
+    {
+      "authorId": "3003",
+      "name": "Geoffrey E. Hinton"
+    }
+  ]
+}

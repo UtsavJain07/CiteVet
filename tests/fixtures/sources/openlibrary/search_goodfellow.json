@@ -1,0 +1,53 @@
+{
+  "numFound": 2,
+  "start": 0,
+  "docs": [
+    {
+      "author_name": [
+        "Ian Goodfellow",
+        "Yoshua Bengio",
+        "Aaron Courville",
+        "Francis Bach"
+      ],
+      "edition_count": 5,
+      "first_publish_year": 2016,
+      "isbn": [
+        "9780262337373",
+        "9780262035613",
+        "0262337436",
+        "0262337371",
+        "0262035618",
+        "9780262337434"
+      ],
+      "key": "/works/OL17801809W",
+      "publish_year": [
+        2016,
+        2017
+      ],
+      "publisher": [
+        "MIT Press",
+        "deeplearningbook.org"
+      ],
+      "title": "Deep Learning"
+    },
+    {
+      "author_name": [
+        "Goodfellow, Ian, Bengio, Yoshua, Courville, Aaron"
+      ],
+      "edition_count": 1,
+      "first_publish_year": 2018,
+      "isbn": [
+        "3958457002",
+        "9783958457003"
+      ],
+      "key": "/works/OL31374070W",
+      "publish_year": [
+        2018
+      ],
+      "publisher": [
+        "MITP Verlags GmbH"
+      ],
+      "title": "Deep Learning. Das umfassende Handbuch"
+    }
+  ]
+}

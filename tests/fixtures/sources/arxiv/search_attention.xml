@@ -1,0 +1,141 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/iU8MG1YxvSoZPtE1QyTtxfNGE2w</id>
+  <title>arXiv Query: search_query=ti:Attention AND ti:All AND ti:Need&amp;id_list=&amp;start=0&amp;max_results=5</title>
+  <updated>2026-12-03T20:29:44Z</updated>
+  <opensearch:itemsPerPage>5</opensearch:itemsPerPage>
+  <opensearch:totalResults>85</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2104.04692v3</id>
+    <title>Not All Attention Is All You Need</title>
+    <updated>2021-06-01T03:09:39Z</updated>
+    <published>2021-04-10T06:24:52Z</published>
+    <author>
+      <name>Hongqiu Wu</name>
+    </author>
+    <author>
+      <name>Hai Zhao</name>
+    </author>
+    <author>
+      <name>Min Zhang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1706.03762v7</id>
+    <title>Attention Is All You Need</title>
+    <updated>2023-08-02T00:41:18Z</updated>
+    <published>2017-06-12T17:57:34Z</published>
+    <author>
+      <name>Ashish Vaswani</name>
+    </author>
+    <author>
+      <name>Noam Shazeer</name>
+    </author>
+    <author>
+      <name>Niki Parmar</name>
+    </author>
+    <author>
+      <name>Jakob Uszkoreit</name>
+    </author>
+    <author>
+      <name>Llion Jones</name>
+    </author>
+    <author>
+      <name>Aidan N. Gomez</name>
+    </author>
+    <author>
+      <name>Lukasz Kaiser</name>
+    </author>
+    <author>
+      <name>Illia Polosukhin</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.12128v1</id>
+    <title>Metaphor Is Not All Attention Needs</title>
+    <updated>2026-05-12T13:50:26Z</updated>
+    <published>2026-05-12T13:50:26Z</published>
+    <author>
+      <name>Olga Sorokoletova</name>
+    </author>
+    <author>
+      <name>Francesco Giarrusso</name>
+    </author>
+    <author>
+      <name>Giacomo De Luca</name>
+    </author>
+    <author>
+      <name>Piercosma Bisconti</name>
+    </author>
+    <author>
+      <name>Matteo Prandi</name>
+    </author>
+    <author>
+      <name>Federico Pierucci</name>
+    </author>
+    <author>
+      <name>Marcello Galisai</name>
+    </author>
+    <author>
+      <name>Vincenzo Suriani</name>
+    </author>
+    <author>
+      <name>Daniele Nardi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2207.13298v3</id>
+    <title>Is Attention All That NeRF Needs?</title>
+    <updated>2023-03-02T04:54:00Z</updated>
+    <published>2022-07-27T05:09:54Z</published>
+    <author>
+      <name>Mukund Varma T</name>
+    </author>
+    <author>
+      <name>Peihao Wang</name>
+    </author>
+    <author>
+      <name>Xuxi Chen</name>
+    </author>
+    <author>
+      <name>Tianlong Chen</name>
+    </author>
+    <author>
+      <name>Subhashini Venugopalan</name>
+    </author>
+    <author>
+      <name>Zhangyang Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2604.23811v1</id>
+    <title>Attention Is Not All You Need for Diffraction</title>
+    <updated>2026-04-26T17:22:27Z</updated>
+    <published>2026-04-26T17:22:27Z</published>
+    <author>
+      <name>Elizabeth J. Baggett</name>
+    </author>
+    <author>
+      <name>Edward G. Friedman</name>
+    </author>
+    <author>
+      <name>Abhishek Shetty</name>
+    </author>
+    <author>
+      <name>Derrick Chan-Sew</name>
+    </author>
+    <author>
+      <name>Vanellsa Acha</name>
+    </author>
+    <author>
+      <name>Harshita Dwarcherla</name>
+    </author>
+    <author>
+      <name>Paul Kienzle</name>
+    </author>
+    <author>
+      <name>William Ratcliff</name>
+    </author>
+  </entry>
+</feed>

@@ -1,0 +1,107 @@
+{
+  "numFound": 3,
+  "start": 0,
+  "docs": [
+    {
+      "author_name": [
+        "Thomas S. Kuhn",
+        "Dennis Holland"
+      ],
+      "edition_count": 47,
+      "first_publish_year": 1955,
+      "isbn": [
+        "9789735020309",
+        "3518276255",
+        "9788475093123",
+        "6071614228",
+        "9780226458083",
+        "9780226458106",
+        "0226458105",
+        "1511376724",
+        "2081214857",
+        "9782080811158",
+        "9781511376723",
+        "0226458040",
+        "1548546305",
+        "9789681675998",
+        "9781983988127",
+        "9780226458045",
+        "2080811150",
+        "8437507782",
+        "198398812X",
+        "0226458083"
+      ],
+      "key": "/works/OL3259254W",
+      "publish_year": [
+        1955,
+        1962,
+        1964,
+        1965,
+        1967,
+        1970,
+        1971,
+        1973,
+        1976,
+        1982,
+        1983,
+        1989,
+        1992,
+        1993,
+        1995,
+        1996,
+        2000,
+        2002,
+        2004,
+        2005,
+        2007,
+        2008,
+        2009,
+        2012,
+        2013,
+        2016,
+        2017,
+        2018,
+        2020
+      ],
+      "publisher": [
+        "Fondo de Cultura Económica de España",
+        "Dukagjini",
+        "Fondo de Cultura Economica",
+        "Yediʻot aḥaronot",
+        "Phoenix Books, University of Chicago Press"
+      ],
+      "title": "The Structure of Scientific Revolutions"
+    },
+    {
+      "author_name": [
+        "Thomas Kuhn"
+      ],
+      "edition_count": 1,
+      "first_publish_year": 1962,
+      "isbn": [
+        "9781443255448",
+        "1443255440"
+      ],
+      "key": "/works/OL45904278W",
+      "publish_year": [
+        1962
+      ],
+      "title": "The Structure of Scientific Revolutions"
+    },
+    {
+      "author_name": [
+        "Thomas S. Kuhn"
+      ],
+      "edition_count": 1,
+      "first_publish_year": 1986,
+      "key": "/works/OL44170357W",
+      "publish_year": [
+        1986
+      ],
+      "publisher": [
+        "New American Library"
+      ],
+      "title": "The Structure of Scientific Revolutions; The Masterpieces of Science series"
+    }
+  ]
+}

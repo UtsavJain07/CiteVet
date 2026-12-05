@@ -1,0 +1,176 @@
+{
+  "status": "ok",
+  "message-type": "work",
+  "message-version": "1.0.0",
+  "message": {
+    "DOI": "10.1016/s0140-6736(97)11096-0",
+    "type": "journal-article",
+    "title": [
+      "RETRACTED: Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children"
+    ],
+    "subtitle": [],
+    "author": [
+      {
+        "given": "AJ",
+        "family": "Wakefield",
+        "sequence": "first"
+      },
+      {
+        "given": "SH",
+        "family": "Murch",
+        "sequence": "additional"
+      },
+      {
+        "given": "A",
+        "family": "Anthony",
+        "sequence": "additional"
+      },
+      {
+        "given": "J",
+        "family": "Linnell",
+        "sequence": "additional"
+      },
+      {
+        "given": "DM",
+        "family": "Casson",
+        "sequence": "additional"
+      },
+      {
+        "given": "M",
+        "family": "Malik",
+        "sequence": "additional"
+      },
+      {
+        "given": "M",
+        "family": "Berelowitz",
+        "sequence": "additional"
+      },
+      {
+        "given": "AP",
+        "family": "Dhillon",
+        "sequence": "additional"
+      },
+      {
+        "given": "MA",
+        "family": "Thomson",
+        "sequence": "additional"
+      },
+      {
+        "given": "P",
+        "family": "Harvey",
+        "sequence": "additional"
+      },
+      {
+        "given": "A",
+        "family": "Valentine",
+        "sequence": "additional"
+      },
+      {
+        "given": "SE",
+        "family": "Davies",
+        "sequence": "additional"
+      },
+      {
+        "given": "JA",
+        "family": "Walker-Smith",
+        "sequence": "additional"
+      }
+    ],
+    "container-title": [
+      "The Lancet"
+    ],
+    "short-container-title": [
+      "The Lancet"
+    ],
+    "publisher": "Elsevier BV",
+    "volume": "351",
+    "issue": "9103",
+    "page": "637-641",
+    "issued": {
+      "date-parts": [
+        [
+          1998,
+          2
+        ]
+      ]
+    },
+    "published": {
+      "date-parts": [
+        [
+          1998,
+          2
+        ]
+      ]
+    },
+    "published-print": {
+      "date-parts": [
+        [
+          1998,
+          2
+        ]
+      ]
+    },
+    "updated-by": [
+      {
+        "DOI": "10.1016/s0140-6736(04)15715-2",
+        "type": "correction",
+        "label": "Correction",
+        "source": "retraction-watch",
+        "updated": {
+          "date-parts": [
+            [
+              2004,
+              3,
+              6
+            ]
+          ],
+          "date-time": "2004-03-06T00:00:00Z",
+          "timestamp": 1078531200000
+        },
+        "record-id": "17269"
+      },
+      {
+        "DOI": "10.1016/s0140-6736(10)60175-4",
+        "type": "retraction",
+        "label": "Retraction",
+        "source": "retraction-watch",
+        "updated": {
+          "date-parts": [
+            [
+              2010,
+              2,
+              6
+            ]
+          ],
+          "date-time": "2010-02-06T00:00:00Z",
+          "timestamp": 1265414400000
+        },
+        "record-id": "4036"
+      }
+    ],
+    "relation": {},
+    "is-referenced-by-count": 2055,
+    "created": {
+      "date-parts": [
+        [
+          2002,
+          7,
+          25
+        ]
+      ],
+      "date-time": "2002-07-25T12:19:56Z",
+      "timestamp": 1027599596000
+    },
+    "deposited": {
+      "date-parts": [
+        [
+          2019,
+          5,
+          1
+        ]
+      ],
+      "date-time": "2019-05-01T12:43:25Z",
+      "timestamp": 1556714605000
+    }
+  }
+}

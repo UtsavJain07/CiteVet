@@ -1,0 +1,30 @@
+{
+  "paperId": "c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e644",
+  "externalIds": {
+    "CorpusId": 1000004
+  },
+  "publicationVenue": null,
+  "title": "Deep Learning",
+  "venue": "",
+  "year": 2016,
+  "citationCount": 5000,
+  "publicationTypes": [
+    "Book"
+  ],
+  "publicationDate": null,
+  "journal": null,
+  "authors": [
+    {
+      "authorId": "4001",
+      "name": "Ian J. Goodfellow"
+    },
+    {
+      "authorId": "4002",
+      "name": "Yoshua Bengio"
+    },
+    {
+      "authorId": "4003",
+      "name": "Aaron C. Courville"
+    }
+  ]
+}

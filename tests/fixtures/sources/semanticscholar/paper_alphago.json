@@ -1,0 +1,45 @@
+{
+  "paperId": "0f3c1e9a7b2d4c6e8a0b1c2d3e4f5a6b7c8d9e01",
+  "externalIds": {
+    "DOI": "10.1038/nature16961",
+    "CorpusId": 1000002
+  },
+  "publicationVenue": {
+    "id": "2a8d5c1e-3f47-4b90-8e6d-5c0b7a9f1d22",
+    "name": "Nature",
+    "type": "journal",
+    "issn": "0028-0836",
+    "url": "http://www.nature.com/nature/"
+  },
+  "title": "Mastering the game of Go with deep neural networks and tree search",
+  "venue": "Nature",
+  "year": 2016,
+  "citationCount": 1500,
+  "publicationTypes": [
+    "JournalArticle"
+  ],
+  "publicationDate": "2016-01-27",
+  "journal": {
+    "name": "Nature",
+    "volume": "529",
+    "pages": "484-489"
+  },
+  "authors": [
+    {
+      "authorId": "2001",
+      "name": "David Silver"
+    },
+    {
+      "authorId": "2002",
+      "name": "Aja Huang"
+    },
+    {
+      "authorId": "2003",
+      "name": "Chris J. Maddison"
+    },
+    {
+      "authorId": "2004",
+      "name": "Demis Hassabis"
+    }
+  ]
+}

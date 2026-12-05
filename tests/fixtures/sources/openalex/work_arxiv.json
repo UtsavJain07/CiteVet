@@ -1,0 +1,193 @@
+{
+  "id": "https://openalex.org/W2626778328",
+  "doi": "https://doi.org/10.48550/arxiv.1706.03762",
+  "display_name": "Attention Is All You Need",
+  "publication_year": 2017,
+  "publication_date": "2017-06-12",
+  "ids": {
+    "openalex": "https://openalex.org/W2626778328",
+    "doi": "https://doi.org/10.48550/arxiv.1706.03762",
+    "mag": "2626778328",
+    "arxiv": "https://arxiv.org/abs/1706.03762"
+  },
+  "type": "conference-paper",
+  "authorships": [
+    {
+      "author_position": "first",
+      "author": {
+        "id": "https://openalex.org/A5103024730",
+        "display_name": "Ashish Vaswani"
+      },
+      "raw_author_name": "Ashish Vaswani"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5021878400",
+        "display_name": "Noam Shazeer"
+      },
+      "raw_author_name": "Noam Shazeer"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5005777963",
+        "display_name": "Niki Parmar"
+      },
+      "raw_author_name": "Niki Parmar"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5022416424",
+        "display_name": "Jakob Uszkoreit"
+      },
+      "raw_author_name": "Jakob Uszkoreit"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5023448834",
+        "display_name": "Llion Jones"
+      },
+      "raw_author_name": "Llion Jones"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5079288315",
+        "display_name": "Aidan N. Gomez"
+      },
+      "raw_author_name": "Aidan N.Gomez"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5031789995",
+        "display_name": "Łukasz Kaiser"
+      },
+      "raw_author_name": "Lukasz Kaiser"
+    },
+    {
+      "author_position": "last",
+      "author": {
+        "id": "https://openalex.org/A5045719436",
+        "display_name": "Illia Polosukhin"
+      },
+      "raw_author_name": "Illia Polosukhin"
+    }
+  ],
+  "primary_location": {
+    "doi": null,
+    "landing_page_url": "https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html",
+    "pdf_url": null,
+    "version": "publishedVersion",
+    "raw_source_name": "Advances in Neural Information Processing Systems 30",
+    "source": {
+      "id": "https://openalex.org/S4363606243",
+      "display_name": "neural information processing systems",
+      "type": "conference",
+      "host_organization_name": "Neural Information Processing Systems Foundation"
+    }
+  },
+  "locations": [
+    {
+      "doi": null,
+      "landing_page_url": "https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html",
+      "pdf_url": null,
+      "version": "publishedVersion",
+      "raw_source_name": "Advances in Neural Information Processing Systems 30",
+      "source": {
+        "id": "https://openalex.org/S4363606243",
+        "display_name": "neural information processing systems",
+        "type": "conference",
+        "host_organization_name": "Neural Information Processing Systems Foundation"
+      }
+    },
+    {
+      "doi": "https://doi.org/10.48550/arxiv.1706.03762",
+      "landing_page_url": "http://arxiv.org/abs/1706.03762",
+      "pdf_url": "https://arxiv.org/pdf/1706.03762",
+      "version": "submittedVersion",
+      "raw_source_name": null,
+      "source": {
+        "id": "https://openalex.org/S4306400194",
+        "display_name": "arXiv",
+        "type": "repository",
+        "host_organization_name": "arXiv"
+      }
+    },
+    {
+      "doi": "https://doi.org/10.65215/r5bs2d54",
+      "landing_page_url": "https://doi.org/10.65215/r5bs2d54",
+      "pdf_url": "https://langtaosha.org.cn/index.php/lts/preprint/download/10/108",
+      "version": "submittedVersion",
+      "raw_source_name": null,
+      "source": null
+    },
+    {
+      "doi": "https://doi.org/10.65215/2q58a426",
+      "landing_page_url": "https://doi.org/10.65215/2q58a426",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "raw_source_name": null,
+      "source": null
+    },
+    {
+      "doi": "https://doi.org/10.65215/ctdc8e75",
+      "landing_page_url": "https://doi.org/10.65215/ctdc8e75",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "raw_source_name": null,
+      "source": null
+    },
+    {
+      "doi": "https://doi.org/10.65215/mdcm8z23",
+      "landing_page_url": "https://doi.org/10.65215/mdcm8z23",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "raw_source_name": null,
+      "source": null
+    },
+    {
+      "doi": "https://doi.org/10.65215/ne77pf66",
+      "landing_page_url": "https://doi.org/10.65215/ne77pf66",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "raw_source_name": null,
+      "source": null
+    },
+    {
+      "doi": "https://doi.org/10.65215/nxvz2v36",
+      "landing_page_url": "https://doi.org/10.65215/nxvz2v36",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "raw_source_name": null,
+      "source": null
+    },
+    {
+      "doi": "https://doi.org/10.65215/pc26a033",
+      "landing_page_url": "https://doi.org/10.65215/pc26a033",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "raw_source_name": null,
+      "source": null
+    },
+    {
+      "doi": "https://doi.org/10.65215/ysbyhc05",
+      "landing_page_url": "https://doi.org/10.65215/ysbyhc05",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "raw_source_name": null,
+      "source": null
+    }
+  ],
+  "biblio": {
+    "volume": "30",
+    "issue": null,
+    "first_page": "5998",
+    "last_page": "6008"
+  },
+  "is_retracted": false,
+  "cited_by_count": 129705
+}

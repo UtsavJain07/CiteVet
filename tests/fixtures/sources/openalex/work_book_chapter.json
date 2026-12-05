@@ -1,0 +1,75 @@
+{
+  "id": "https://openalex.org/W1901129140",
+  "doi": "https://doi.org/10.1007/978-3-319-24574-4_28",
+  "display_name": "U-Net: Convolutional Networks for Biomedical Image Segmentation",
+  "publication_year": 2015,
+  "publication_date": "2015-11-18",
+  "ids": {
+    "openalex": "https://openalex.org/W1901129140",
+    "doi": "https://doi.org/10.1007/978-3-319-24574-4_28",
+    "mag": "1901129140"
+  },
+  "type": "conference-paper",
+  "authorships": [
+    {
+      "author_position": "first",
+      "author": {
+        "id": "https://openalex.org/A5045981348",
+        "display_name": "Olaf Ronneberger"
+      },
+      "raw_author_name": "Olaf Ronneberger"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": null,
+        "display_name": "Philipp Fischer"
+      },
+      "raw_author_name": "Philipp Fischer"
+    },
+    {
+      "author_position": "last",
+      "author": {
+        "id": "https://openalex.org/A5070290355",
+        "display_name": "Thomas Brox"
+      },
+      "raw_author_name": "Thomas Brox"
+    }
+  ],
+  "primary_location": {
+    "doi": "https://doi.org/10.1007/978-3-319-24574-4_28",
+    "landing_page_url": "https://doi.org/10.1007/978-3-319-24574-4_28",
+    "pdf_url": "https://link.springer.com/content/pdf/10.1007/978-3-319-24574-4_28.pdf",
+    "version": "publishedVersion",
+    "raw_source_name": "Lecture Notes in Computer Science",
+    "source": {
+      "id": "https://openalex.org/S106296714",
+      "display_name": "Lecture notes in computer science",
+      "type": "book series",
+      "host_organization_name": "Springer Science+Business Media"
+    }
+  },
+  "locations": [
+    {
+      "doi": "https://doi.org/10.1007/978-3-319-24574-4_28",
+      "landing_page_url": "https://doi.org/10.1007/978-3-319-24574-4_28",
+      "pdf_url": "https://link.springer.com/content/pdf/10.1007/978-3-319-24574-4_28.pdf",
+      "version": "publishedVersion",
+      "raw_source_name": "Lecture Notes in Computer Science",
+      "source": {
+        "id": "https://openalex.org/S106296714",
+        "display_name": "Lecture notes in computer science",
+        "type": "book series",
+        "host_organization_name": "Springer Science+Business Media"
+      }
+    }
+  ],
+  "biblio": {
+    "volume": null,
+    "issue": null,
+    "first_page": "234",
+    "last_page": "241"
+  },
+  "is_retracted": false,
+  "cited_by_count": 118627
+}

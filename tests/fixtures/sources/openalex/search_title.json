@@ -1,0 +1,238 @@
+{
+  "meta": {
+    "count": 3,
+    "db_response_time_ms": 14,
+    "page": 1,
+    "per_page": 5,
+    "groups_count": null,
+    "cost_usd": 0.001
+  },
+  "results": [
+    {
+      "id": "https://openalex.org/W2896457183",
+      "doi": "https://doi.org/10.48550/arxiv.1810.04805",
+      "display_name": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "publication_year": 2018,
+      "publication_date": "2018-10-11",
+      "ids": {
+        "openalex": "https://openalex.org/W2896457183",
+        "doi": "https://doi.org/10.48550/arxiv.1810.04805",
+        "mag": "2896457183",
+        "arxiv": "https://arxiv.org/abs/1810.04805"
+      },
+      "type": "preprint",
+      "authorships": [
+        {
+          "author_position": "first",
+          "author": {
+            "id": "https://openalex.org/A5057457287",
+            "display_name": "Jacob Devlin"
+          },
+          "raw_author_name": "Devlin, Jacob"
+        },
+        {
+          "author_position": "middle",
+          "author": {
+            "id": "https://openalex.org/A5127838054",
+            "display_name": "Ming-Wei Chang"
+          },
+          "raw_author_name": "Chang, Ming-Wei"
+        },
+        {
+          "author_position": "middle",
+          "author": {
+            "id": "https://openalex.org/A5159833220",
+            "display_name": "Kenton Lee"
+          },
+          "raw_author_name": "Lee, Kenton"
+        },
+        {
+          "author_position": "last",
+          "author": {
+            "id": "https://openalex.org/A5053947885",
+            "display_name": "Kristina Toutanova"
+          },
+          "raw_author_name": "Toutanova, Kristina"
+        }
+      ],
+      "primary_location": {
+        "doi": "https://doi.org/10.48550/arxiv.1810.04805",
+        "landing_page_url": "http://arxiv.org/abs/1810.04805",
+        "pdf_url": "https://arxiv.org/pdf/1810.04805",
+        "version": "submittedVersion",
+        "raw_source_name": null,
+        "source": {
+          "id": "https://openalex.org/S4306400194",
+          "display_name": "arXiv",
+          "type": "repository",
+          "host_organization_name": "arXiv"
+        }
+      },
+      "locations": [
+        {
+          "doi": "https://doi.org/10.48550/arxiv.1810.04805",
+          "landing_page_url": "http://arxiv.org/abs/1810.04805",
+          "pdf_url": "https://arxiv.org/pdf/1810.04805",
+          "version": "submittedVersion",
+          "raw_source_name": null,
+          "source": {
+            "id": "https://openalex.org/S4306400194",
+            "display_name": "arXiv",
+            "type": "repository",
+            "host_organization_name": "arXiv"
+          }
+        }
+      ],
+      "biblio": {
+        "volume": null,
+        "issue": null,
+        "first_page": null,
+        "last_page": null
+      },
+      "is_retracted": false,
+      "cited_by_count": 67816
+    },
+    {
+      "id": "https://openalex.org/W2963341956",
+      "doi": "https://doi.org/10.18653/v1/n19-1423",
+      "display_name": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "publication_year": 2019,
+      "publication_date": "2019-01-01",
+      "ids": {
+        "openalex": "https://openalex.org/W2963341956",
+        "doi": "https://doi.org/10.18653/v1/n19-1423",
+        "mag": "2963341956"
+      },
+      "type": "conference-paper",
+      "authorships": [
+        {
+          "author_position": "first",
+          "author": {
+            "id": "https://openalex.org/A5057457287",
+            "display_name": "Jacob Devlin"
+          },
+          "raw_author_name": "Jacob Devlin"
+        },
+        {
+          "author_position": "middle",
+          "author": {
+            "id": "https://openalex.org/A5127838054",
+            "display_name": "Ming-Wei Chang"
+          },
+          "raw_author_name": "Ming-Wei Chang"
+        },
+        {
+          "author_position": "middle",
+          "author": {
+            "id": "https://openalex.org/A5081862885",
+            "display_name": "Kenton Lee"
+          },
+          "raw_author_name": "Kenton Lee"
+        },
+        {
+          "author_position": "last",
+          "author": {
+            "id": "https://openalex.org/A5053947885",
+            "display_name": "Kristina Toutanova"
+          },
+          "raw_author_name": "Kristina Toutanova"
+        }
+      ],
+      "primary_location": {
+        "doi": "https://doi.org/10.18653/v1/n19-1423",
+        "landing_page_url": "https://doi.org/10.18653/v1/n19-1423",
+        "pdf_url": null,
+        "version": "publishedVersion",
+        "raw_source_name": "Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers)",
+        "source": {
+          "id": "https://openalex.org/S4363608774",
+          "display_name": "Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (NAACL-HLT)",
+          "type": "conference",
+          "host_organization_name": null
+        }
+      },
+      "locations": [
+        {
+          "doi": "https://doi.org/10.18653/v1/n19-1423",
+          "landing_page_url": "https://doi.org/10.18653/v1/n19-1423",
+          "pdf_url": null,
+          "version": "publishedVersion",
+          "raw_source_name": "Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers)",
+          "source": {
+            "id": "https://openalex.org/S4363608774",
+            "display_name": "Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (NAACL-HLT)",
+            "type": "conference",
+            "host_organization_name": null
+          }
+        }
+      ],
+      "biblio": {
+        "volume": null,
+        "issue": null,
+        "first_page": "4171",
+        "last_page": "4186"
+      },
+      "is_retracted": false,
+      "cited_by_count": 97590
+    },
+    {
+      "id": "https://openalex.org/W3033156098",
+      "doi": null,
+      "display_name": "5分で分かる!? 有名論文ナナメ読み：Jacob Devlin et al. : BERT : Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "publication_year": 2020,
+      "publication_date": "2020-02-15",
+      "ids": {
+        "openalex": "https://openalex.org/W3033156098",
+        "mag": "3033156098"
+      },
+      "type": "article",
+      "authorships": [
+        {
+          "author_position": "first",
+          "author": {
+            "id": "https://openalex.org/A5015821087",
+            "display_name": "知秀 柴田"
+          },
+          "raw_author_name": "柴田 知秀"
+        }
+      ],
+      "primary_location": {
+        "doi": null,
+        "landing_page_url": "https://ipsj.ixsq.nii.ac.jp/ej/index.php?active_action=repository_view_main_item_detail&page_id=13&block_id=8&item_id=203091&item_no=1",
+        "pdf_url": null,
+        "version": null,
+        "raw_source_name": "情報処理",
+        "source": {
+          "id": "https://openalex.org/S4306549036",
+          "display_name": "情報処理",
+          "type": "journal",
+          "host_organization_name": null
+        }
+      },
+      "locations": [
+        {
+          "doi": null,
+          "landing_page_url": "https://ipsj.ixsq.nii.ac.jp/ej/index.php?active_action=repository_view_main_item_detail&page_id=13&block_id=8&item_id=203091&item_no=1",
+          "pdf_url": null,
+          "version": null,
+          "raw_source_name": "情報処理",
+          "source": {
+            "id": "https://openalex.org/S4306549036",
+            "display_name": "情報処理",
+            "type": "journal",
+            "host_organization_name": null
+          }
+        }
+      ],
+      "biblio": {
+        "volume": "61",
+        "issue": "3",
+        "first_page": "294",
+        "last_page": "295"
+      },
+      "is_retracted": false,
+      "cited_by_count": 0
+    }
+  ],
+  "group_by": []
+}

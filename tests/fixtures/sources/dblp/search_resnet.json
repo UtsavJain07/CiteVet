@@ -1,0 +1,108 @@
+{
+  "result": {
+    "query": "Deep* Residual* Learning* for* Image* Recognition*",
+    "status": {
+      "@code": "200",
+      "text": "OK"
+    },
+    "time": {
+      "@unit": "msecs",
+      "text": "7.84"
+    },
+    "completions": {
+      "@total": "1",
+      "@computed": "1",
+      "@sent": "1",
+      "c": {
+        "@sc": "2",
+        "@dc": "2",
+        "@oc": "2",
+        "@id": "40017264",
+        "text": "recognition"
+      }
+    },
+    "hits": {
+      "@total": "2",
+      "@computed": "2",
+      "@sent": "2",
+      "@first": "0",
+      "hit": [
+        {
+          "@score": "9",
+          "@id": "2601131",
+          "info": {
+            "authors": {
+              "author": [
+                {
+                  "@pid": "34/7659",
+                  "text": "Kaiming He"
+                },
+                {
+                  "@pid": "95/3760-5",
+                  "text": "Xiangyu Zhang 0005"
+                },
+                {
+                  "@pid": "151/6212",
+                  "text": "Shaoqing Ren"
+                },
+                {
+                  "@pid": "48/6013-1",
+                  "text": "Jian Sun 0001"
+                }
+              ]
+            },
+            "title": "Deep Residual Learning for Image Recognition.",
+            "venue": "CVPR",
+            "pages": "770-778",
+            "year": "2016",
+            "type": "Conference and Workshop Papers",
+            "access": "closed",
+            "key": "conf/cvpr/HeZRS16",
+            "doi": "10.1109/CVPR.2016.90",
+            "ee": "https://doi.org/10.1109/CVPR.2016.90",
+            "url": "https://dblp.org/rec/conf/cvpr/HeZRS16"
+          },
+          "url": "URL#2601131"
+        },
+        {
+          "@score": "8",
+          "@id": "2601132",
+          "info": {
+            "authors": {
+              "author": [
+                {
+                  "@pid": "34/7659",
+                  "text": "Kaiming He"
+                },
+                {
+                  "@pid": "95/3760-5",
+                  "text": "Xiangyu Zhang 0005"
+                },
+                {
+                  "@pid": "151/6212",
+                  "text": "Shaoqing Ren"
+                },
+                {
+                  "@pid": "48/6013-1",
+                  "text": "Jian Sun 0001"
+                }
+              ]
+            },
+            "title": "Deep Residual Learning for Image Recognition.",
+            "venue": "CoRR",
+            "volume": "abs/1512.03385",
+            "year": "2015",
+            "type": "Informal and Other Publications",
+            "access": "open",
+            "key": "journals/corr/HeZRS15",
+            "ee": [
+              "http://arxiv.org/abs/1512.03385"
+            ],
+            "url": "https://dblp.org/rec/journals/corr/HeZRS15"
+          },
+          "url": "URL#2601132"
+        }
+      ]
+    }
+  }
+}

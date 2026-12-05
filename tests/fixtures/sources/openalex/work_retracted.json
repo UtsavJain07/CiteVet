@@ -1,0 +1,190 @@
+{
+  "id": "https://openalex.org/W2117847125",
+  "doi": "https://doi.org/10.1016/s0140-6736(97)11096-0",
+  "display_name": "RETRACTED: Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children",
+  "publication_year": 1998,
+  "publication_date": "1998-02-01",
+  "ids": {
+    "openalex": "https://openalex.org/W2117847125",
+    "doi": "https://doi.org/10.1016/s0140-6736(97)11096-0",
+    "mag": "2117847125",
+    "pmid": "https://pubmed.ncbi.nlm.nih.gov/9500320"
+  },
+  "type": "article",
+  "authorships": [
+    {
+      "author_position": "first",
+      "author": {
+        "id": "https://openalex.org/A5110236514",
+        "display_name": "Andrew J. Wakefield"
+      },
+      "raw_author_name": "AJ Wakefield"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5082281633",
+        "display_name": "Simon H Murch"
+      },
+      "raw_author_name": "SH Murch"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5103525153",
+        "display_name": "Andrew Anthony"
+      },
+      "raw_author_name": "A Anthony"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5113668959",
+        "display_name": "John C. Linnell"
+      },
+      "raw_author_name": "J Linnell"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5109158713",
+        "display_name": "David H. Casson"
+      },
+      "raw_author_name": "DM Casson"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5109169291",
+        "display_name": "Mohammad Malik"
+      },
+      "raw_author_name": "M Malik"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5037267967",
+        "display_name": "Mark Berelowitz"
+      },
+      "raw_author_name": "M Berelowitz"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5106822771",
+        "display_name": "Amar Paul Dhillon"
+      },
+      "raw_author_name": "AP Dhillon"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": null,
+        "display_name": "MA Thomson"
+      },
+      "raw_author_name": "MA Thomson"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": null,
+        "display_name": "P Harvey"
+      },
+      "raw_author_name": "P Harvey"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5110348938",
+        "display_name": "Alan R. Valentine"
+      },
+      "raw_author_name": "A Valentine"
+    },
+    {
+      "author_position": "middle",
+      "author": {
+        "id": "https://openalex.org/A5103542889",
+        "display_name": "Susan E. Davies"
+      },
+      "raw_author_name": "SE Davies"
+    },
+    {
+      "author_position": "last",
+      "author": {
+        "id": "https://openalex.org/A5113704147",
+        "display_name": "JA Walker‐Smith"
+      },
+      "raw_author_name": "JA Walker-Smith"
+    }
+  ],
+  "primary_location": {
+    "doi": "https://doi.org/10.1016/s0140-6736(97)11096-0",
+    "landing_page_url": "https://doi.org/10.1016/s0140-6736(97)11096-0",
+    "pdf_url": null,
+    "version": "publishedVersion",
+    "raw_source_name": "The Lancet",
+    "source": {
+      "id": "https://openalex.org/S49861241",
+      "display_name": "The Lancet",
+      "type": "journal",
+      "host_organization_name": "Elsevier BV"
+    }
+  },
+  "locations": [
+    {
+      "doi": "https://doi.org/10.1016/s0140-6736(97)11096-0",
+      "landing_page_url": "https://doi.org/10.1016/s0140-6736(97)11096-0",
+      "pdf_url": null,
+      "version": "publishedVersion",
+      "raw_source_name": "The Lancet",
+      "source": {
+        "id": "https://openalex.org/S49861241",
+        "display_name": "The Lancet",
+        "type": "journal",
+        "host_organization_name": "Elsevier BV"
+      }
+    },
+    {
+      "doi": null,
+      "landing_page_url": "https://pubmed.ncbi.nlm.nih.gov/9500320",
+      "pdf_url": null,
+      "version": "publishedVersion",
+      "raw_source_name": "Lancet (London, England)",
+      "source": {
+        "id": "https://openalex.org/S4306525036",
+        "display_name": "PubMed",
+        "type": "repository",
+        "host_organization_name": "National Institutes of Health"
+      }
+    },
+    {
+      "doi": null,
+      "landing_page_url": "http://discovery.ucl.ac.uk/1057925/",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "raw_source_name": "Lancet , 351 (9103) pp. 637-641. (1998)",
+      "source": {
+        "id": "https://openalex.org/S4306400024",
+        "display_name": "UCL Discovery (University College London)",
+        "type": "repository",
+        "host_organization_name": "University College London"
+      }
+    },
+    {
+      "doi": null,
+      "landing_page_url": "http://citeseerx.ist.psu.edu/viewdoc/summary?doi=10.1.1.657.1760",
+      "pdf_url": null,
+      "version": "submittedVersion",
+      "raw_source_name": "http://download.thelancet.com/pdfs/journals/lancet/PIIS0140673697110960.pdf",
+      "source": null
+    }
+  ],
+  "biblio": {
+    "volume": "351",
+    "issue": "9103",
+    "first_page": "637",
+    "last_page": "641"
+  },
+  "is_retracted": true,
+  "cited_by_count": 3549
+}

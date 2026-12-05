@@ -1,0 +1,193 @@
+{
+  "status": "ok",
+  "message-type": "work",
+  "message-version": "1.0.0",
+  "message": {
+    "DOI": "10.1101/2020.01.22.914952",
+    "type": "posted-content",
+    "subtype": "preprint",
+    "title": [
+      "Discovery of a novel coronavirus associated with the recent pneumonia outbreak in humans and its potential bat origin"
+    ],
+    "subtitle": [],
+    "author": [
+      {
+        "given": "Peng",
+        "family": "Zhou",
+        "sequence": "first"
+      },
+      {
+        "given": "Xing-Lou",
+        "family": "Yang",
+        "sequence": "additional"
+      },
+      {
+        "given": "Xian-Guang",
+        "family": "Wang",
+        "sequence": "additional"
+      },
+      {
+        "given": "Ben",
+        "family": "Hu",
+        "sequence": "additional"
+      },
+      {
+        "given": "Lei",
+        "family": "Zhang",
+        "sequence": "additional"
+      },
+      {
+        "given": "Wei",
+        "family": "Zhang",
+        "sequence": "additional"
+      },
+      {
+        "given": "Hao-Rui",
+        "family": "Si",
+        "sequence": "additional"
+      },
+      {
+        "given": "Yan",
+        "family": "Zhu",
+        "sequence": "additional"
+      },
+      {
+        "given": "Bei",
+        "family": "Li",
+        "sequence": "additional"
+      },
+      {
+        "given": "Chao-Lin",
+        "family": "Huang",
+        "sequence": "additional"
+      },
+      {
+        "given": "Hui-Dong",
+        "family": "Chen",
+        "sequence": "additional"
+      },
+      {
+        "given": "Jing",
+        "family": "Chen",
+        "sequence": "additional"
+      },
+      {
+        "given": "Yun",
+        "family": "Luo",
+        "sequence": "additional"
+      },
+      {
+        "given": "Hua",
+        "family": "Guo",
+        "sequence": "additional"
+      },
+      {
+        "given": "Ren-Di",
+        "family": "Jiang",
+        "sequence": "additional"
+      },
+      {
+        "given": "Mei-Qin",
+        "family": "Liu",
+        "sequence": "additional"
+      },
+      {
+        "given": "Ying",
+        "family": "Chen",
+        "sequence": "additional"
+      },
+      {
+        "given": "Xu-Rui",
+        "family": "Shen",
+        "sequence": "additional"
+      },
+      {
+        "given": "Xi",
+        "family": "Wang",
+        "sequence": "additional"
+      },
+      {
+        "given": "Xiao-Shuang",
+        "family": "Zheng",
+        "sequence": "additional"
+      },
+      {
+        "given": "Kai",
+        "family": "Zhao",
+        "sequence": "additional"
+      },
+      {
+        "given": "Quan-Jiao",
+        "family": "Chen",
+        "sequence": "additional"
+      },
+      {
+        "given": "Fei",
+        "family": "Deng",
+        "sequence": "additional"
+      },
+      {
+        "given": "Lin-Lin",
+        "family": "Liu",
+        "sequence": "additional"
+      },
+      {
+        "given": "Bing",
+        "family": "Yan",
+        "sequence": "additional"
+      },
+      {
+        "given": "Fa-Xian",
+        "family": "Zhan",
+        "sequence": "additional"
+      },
+      {
+        "given": "Yan-Yi",
+        "family": "Wang",
+        "sequence": "additional"
+      },
+      {
+        "given": "Gengfu",
+        "family": "Xiao",
+        "sequence": "additional"
+      },
+      {
+        "given": "Zheng-Li",
+        "family": "Shi",
+        "sequence": "additional"
+      }
+    ],
+    "container-title": [],
+    "short-container-title": [],
+    "publisher": "openRxiv",
+    "issued": {
+      "date-parts": [
+        [
+          2020,
+          1,
+          23
+        ]
+      ]
+    },
+    "published": {
+      "date-parts": [
+        [
+          2020,
+          1,
+          23
+        ]
+      ]
+    },
+    "posted": {
+      "date-parts": [
+        [
+          2020,
+          1,
+          23
+        ]
+      ]
+    },
+    "relation": {},
+    "is-referenced-by-count": 236
+  }
+}

@@ -1,0 +1,279 @@
+{
+  "status": "ok",
+  "message-type": "work-list",
+  "message-version": "1.0.0",
+  "message": {
+    "facets": {},
+    "total-results": 786232,
+    "items": [
+      {
+        "DOI": "10.1364/opticaopen.29459153.v1",
+        "type": "posted-content",
+        "title": [
+          "Optical Frequency Comb Bandwidth Enhancement of a Monolithically Integrated Gain Switched Device"
+        ],
+        "author": [
+          {
+            "given": "Diarmuid O'",
+            "family": "Sullivan",
+            "sequence": "first"
+          },
+          {
+            "given": "John",
+            "family": "McCarthy",
+            "sequence": "first"
+          },
+          {
+            "given": "Eoin",
+            "family": "Russell",
+            "sequence": "first"
+          },
+          {
+            "given": "Zhengkai",
+            "family": "Jia",
+            "sequence": "first"
+          },
+          {
+            "given": "Bryan",
+            "family": "Kelleher",
+            "sequence": "first"
+          },
+          {
+            "given": "Frank",
+            "family": "Peters",
+            "sequence": "first"
+          }
+        ],
+        "publisher": "Optica Publishing Group",
+        "issued": {
+          "date-parts": [
+            [
+              2025,
+              7,
+              3
+            ]
+          ]
+        },
+        "published": {
+          "date-parts": [
+            [
+              2025,
+              7,
+              3
+            ]
+          ]
+        },
+        "posted": {
+          "date-parts": [
+            [
+              2025,
+              7,
+              3
+            ]
+          ]
+        },
+        "relation": {
+          "is-preprint-of": [
+            {
+              "id-type": "doi",
+              "id": "10.1364/OE.572415",
+              "asserted-by": "subject"
+            }
+          ]
+        },
+        "is-referenced-by-count": 0
+      },
+      {
+        "DOI": "10.2337/figshare.27068230",
+        "type": "posted-content",
+        "title": [
+          "&lt;b&gt;LGBTQ+ Supportive and Inclusive Care Practices: Survey Data From the T1D Exchange Quality Improvement Collaborative&lt;/b&gt;"
+        ],
+        "author": [
+          {
+            "given": "Jaquelin",
+            "family": "Flores Garcia",
+            "sequence": "first"
+          },
+          {
+            "given": "Shideh",
+            "family": "Majidi",
+            "sequence": "first"
+          },
+          {
+            "given": "Ann",
+            "family": "Mungmode",
+            "sequence": "first"
+          },
+          {
+            "given": "Mark",
+            "family": "W. Reid",
+            "sequence": "first"
+          },
+          {
+            "given": "Carla",
+            "family": "Demeterco-Berggen",
+            "sequence": "first"
+          },
+          {
+            "given": "Nicole",
+            "family": "Rioles",
+            "sequence": "first"
+          },
+          {
+            "given": "Margarita",
+            "family": "Ochoa-Maya",
+            "sequence": "first"
+          },
+          {
+            "given": "David",
+            "family": "M. Maahs",
+            "sequence": "first"
+          },
+          {
+            "given": "Ryan",
+            "family": "J McDonough",
+            "sequence": "first"
+          },
+          {
+            "given": "Osagie",
+            "family": "Ebekozien",
+            "sequence": "first"
+          },
+          {
+            "given": "Jennifer",
+            "family": "K. Raymond",
+            "sequence": "first"
+          },
+          {
+            "given": "the",
+            "family": "T1D Exchange Quality Improvement Collaborative",
+            "sequence": "first"
+          }
+        ],
+        "publisher": "American Diabetes Association",
+        "issued": {
+          "date-parts": [
+            [
+              2024,
+              10,
+              23
+            ]
+          ]
+        },
+        "published": {
+          "date-parts": [
+            [
+              2024,
+              10,
+              23
+            ]
+          ]
+        },
+        "posted": {
+          "date-parts": [
+            [
+              2024,
+              10,
+              23
+            ]
+          ]
+        },
+        "relation": {
+          "references": [
+            {
+              "id-type": "doi",
+              "id": "10.2337/ds24-0025",
+              "asserted-by": "subject"
+            }
+          ],
+          "is-preprint-of": [
+            {
+              "id-type": "doi",
+              "id": "10.2337/ds24-0025",
+              "asserted-by": "subject"
+            }
+          ]
+        },
+        "is-referenced-by-count": 0
+      },
+      {
+        "DOI": "10.20944/preprints202407.1143.v1",
+        "type": "posted-content",
+        "title": [
+          "Equity and Inclusion in Climate Action and Adaptation Plans of Michigan Cities"
+        ],
+        "author": [
+          {
+            "given": "Elena",
+            "family": "Lioubimtseva",
+            "sequence": "first"
+          },
+          {
+            "given": "Hannah",
+            "family": "Zylman",
+            "sequence": "additional"
+          },
+          {
+            "given": "Katherine",
+            "family": "Carron",
+            "sequence": "additional"
+          },
+          {
+            "given": "Kaytlin",
+            "family": "Poynter",
+            "sequence": "additional"
+          },
+          {
+            "given": "Bushra Mohamed-Elmabruk",
+            "family": "Rashrash",
+            "sequence": "additional"
+          }
+        ],
+        "publisher": "MDPI AG",
+        "issued": {
+          "date-parts": [
+            [
+              2024,
+              7,
+              15
+            ]
+          ]
+        },
+        "published": {
+          "date-parts": [
+            [
+              2024,
+              7,
+              15
+            ]
+          ]
+        },
+        "posted": {
+          "date-parts": [
+            [
+              2024,
+              7,
+              15
+            ]
+          ]
+        },
+        "relation": {
+          "is-preprint-of": [
+            {
+              "id-type": "doi",
+              "id": "10.3390/su16177745",
+              "asserted-by": "subject"
+            }
+          ]
+        },
+        "is-referenced-by-count": 3
+      }
+    ],
+    "items-per-page": 3,
+    "query": {
+      "start-index": 0,
+      "search-terms": null
+    }
+  }
+}

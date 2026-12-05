@@ -1,0 +1,58 @@
+{
+  "result": {
+    "query": "Time* Clocks* and* the* Ordering* of* Events*",
+    "status": {
+      "@code": "200",
+      "text": "OK"
+    },
+    "time": {
+      "@unit": "msecs",
+      "text": "5.21"
+    },
+    "completions": {
+      "@total": "1",
+      "@computed": "1",
+      "@sent": "1",
+      "c": {
+        "@sc": "1",
+        "@dc": "1",
+        "@oc": "1",
+        "@id": "40263317",
+        "text": "events"
+      }
+    },
+    "hits": {
+      "@total": "1",
+      "@computed": "1",
+      "@sent": "1",
+      "@first": "0",
+      "hit": [
+        {
+          "@score": "7",
+          "@id": "1023346",
+          "info": {
+            "authors": {
+              "author": {
+                "@pid": "l/LeslieLamport",
+                "text": "Leslie Lamport"
+              }
+            },
+            "title": "Time, Clocks, and the Ordering of Events in a Distributed System.",
+            "venue": "Commun. ACM",
+            "volume": "21",
+            "number": "7",
+            "pages": "558-565",
+            "year": "1978",
+            "type": "Journal Articles",
+            "access": "closed",
+            "key": "journals/cacm/Lamport78",
+            "doi": "10.1145/359545.359563",
+            "ee": "https://doi.org/10.1145/359545.359563",
+            "url": "https://dblp.org/rec/journals/cacm/Lamport78"
+          },
+          "url": "URL#1023346"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "status": "ok",
+  "message-type": "work",
+  "message-version": "1.0.0",
+  "message": {
+    "DOI": "10.1038/nature11247",
+    "type": "journal-article",
+    "title": [
+      "An integrated encyclopedia of DNA elements in the human genome"
+    ],
+    "subtitle": [],
+    "author": [
+      {
+        "name": "The ENCODE Project Consortium",
+        "sequence": "first"
+      }
+    ],
+    "container-title": [
+      "Nature"
+    ],
+    "short-container-title": [
+      "Nature"
+    ],
+    "publisher": "Springer Science and Business Media LLC",
+    "volume": "489",
+    "issue": "7414",
+    "page": "57-74",
+    "issued": {
+      "date-parts": [
+        [
+          2012,
+          9
+        ]
+      ]
+    },
+    "published": {
+      "date-parts": [
+        [
+          2012,
+          9
+        ]
+      ]
+    },
+    "published-print": {
+      "date-parts": [
+        [
+          2012,
+          9
+        ]
+      ]
+    },
+    "published-online": {
+      "date-parts": [
+        [
+          2012,
+          9,
+          5
+        ]
+      ]
+    },
+    "relation": {
+      "has-review": [
+        {
+          "id-type": "doi",
+          "id": "10.3410/f.717957010.793464805",
+          "asserted-by": "object"
+        },
+        {
+          "id-type": "doi",
+          "id": "10.3410/f.717957010.793461503",
+          "asserted-by": "object"
+        }
+      ]
+    },
+    "is-referenced-by-count": 17943
+  }
+}

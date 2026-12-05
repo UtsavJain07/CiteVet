@@ -1,0 +1,64 @@
+{
+  "data": {
+    "id": "10.5281/zenodo.3509134",
+    "type": "dois",
+    "attributes": {
+      "doi": "10.5281/zenodo.3509134",
+      "identifiers": [],
+      "creators": [
+        {
+          "name": "The pandas development team",
+          "nameType": "Personal",
+          "familyName": "The pandas development team"
+        }
+      ],
+      "titles": [
+        {
+          "title": "pandas-dev/pandas: Pandas"
+        }
+      ],
+      "publisher": "Zenodo",
+      "container": {},
+      "publicationYear": 2026,
+      "dates": [
+        {
+          "date": "2026-11-30",
+          "dateType": "Issued"
+        }
+      ],
+      "types": {
+        "ris": "COMP",
+        "bibtex": "misc",
+        "citeproc": "article",
+        "schemaOrg": "SoftwareSourceCode",
+        "resourceType": "",
+        "resourceTypeGeneral": "Software"
+      },
+      "relatedIdentifiers": [
+        {
+          "relationType": "IsSupplementTo",
+          "relatedIdentifier": "https://github.com/pandas-dev/pandas/tree/v3.1.2",
+          "resourceTypeGeneral": "Software",
+          "relatedIdentifierType": "URL"
+        },
+        {
+          "relationType": "HasVersion",
+          "relatedIdentifier": "10.5281/zenodo.7549438",
+          "relatedIdentifierType": "DOI"
+        },
+        {
+          "relationType": "HasVersion",
+          "relatedIdentifier": "10.5281/zenodo.5824773",
+          "relatedIdentifierType": "DOI"
+        },
+        {
+          "relationType": "HasVersion",
+          "relatedIdentifier": "10.5281/zenodo.21500199",
+          "relatedIdentifierType": "DOI"
+        }
+      ],
+      "url": "https://zenodo.org/doi/10.5281/zenodo.3509134",
+      "version": "v3.1.2"
+    }
+  }
+}

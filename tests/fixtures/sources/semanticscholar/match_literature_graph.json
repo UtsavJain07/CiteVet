@@ -1,0 +1,62 @@
+{
+  "data": [
+    {
+      "paperId": "649def34f8be52c8b66281af98ae884c09aef38b",
+      "externalIds": {
+        "ArXiv": "1805.02262",
+        "ACL": "N18-3011",
+        "DOI": "10.18653/v1/N18-3011",
+        "CorpusId": 1000001
+      },
+      "publicationVenue": {
+        "id": "7e4a1c52-0b9d-4f3e-a6c1-2d8f5b9e0a11",
+        "name": "North American Chapter of the Association for Computational Linguistics",
+        "type": "conference",
+        "alternate_names": [
+          "NAACL",
+          "North Am Chapter Assoc Comput Linguistics"
+        ],
+        "url": "https://www.aclweb.org/portal/naacl"
+      },
+      "title": "Construction of the Literature Graph in Semantic Scholar",
+      "venue": "North American Chapter of the Association for Computational Linguistics",
+      "year": 2018,
+      "citationCount": 420,
+      "publicationTypes": [
+        "JournalArticle",
+        "Conference"
+      ],
+      "publicationDate": "2018-06-01",
+      "journal": {
+        "pages": "84-91"
+      },
+      "authors": [
+        {
+          "authorId": "1001",
+          "name": "Waleed Ammar"
+        },
+        {
+          "authorId": "1002",
+          "name": "Dirk Groeneveld"
+        },
+        {
+          "authorId": "1003",
+          "name": "Chandra Bhagavatula"
+        },
+        {
+          "authorId": "1004",
+          "name": "Iz Beltagy"
+        },
+        {
+          "authorId": "1005",
+          "name": "Madeleine van Zuylen"
+        },
+        {
+          "authorId": "1006",
+          "name": "Oren Etzioni"
+        }
+      ],
+      "matchScore": 174.2298
+    }
+  ]
+}

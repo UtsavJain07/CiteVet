@@ -1,0 +1,42 @@
+{
+  "ISBN:9780262035613": {
+    "url": "http://openlibrary.org/books/OL26455783M/Deep_Learning",
+    "key": "/books/OL26455783M",
+    "title": "Deep Learning",
+    "authors": [
+      {
+        "url": "http://openlibrary.org/authors/OL7402121A/Ian_Goodfellow",
+        "name": "Ian Goodfellow"
+      },
+      {
+        "url": "http://openlibrary.org/authors/OL3781605A/Yoshua_Bengio",
+        "name": "Yoshua Bengio"
+      },
+      {
+        "url": "http://openlibrary.org/authors/OL7402122A/Aaron_Courville",
+        "name": "Aaron Courville"
+      },
+      {
+        "url": "http://openlibrary.org/authors/OL8063937A/Francis_Bach",
+        "name": "Francis Bach"
+      }
+    ],
+    "identifiers": {
+      "isbn_10": [
+        "0262035618"
+      ],
+      "isbn_13": [
+        "9780262035613"
+      ],
+      "openlibrary": [
+        "OL26455783M"
+      ]
+    },
+    "publishers": [
+      {
+        "name": "MIT Press"
+      }
+    ],
+    "publish_date": "3 January 2017"
+  }
+}

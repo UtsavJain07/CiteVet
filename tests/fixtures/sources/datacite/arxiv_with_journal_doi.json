@@ -1,0 +1,71 @@
+{
+  "data": {
+    "id": "10.48550/arxiv.1602.03837",
+    "type": "dois",
+    "attributes": {
+      "doi": "10.48550/arxiv.1602.03837",
+      "identifiers": [
+        {
+          "identifier": "1602.03837",
+          "identifierType": "arXiv"
+        }
+      ],
+      "creators": [
+        {
+          "name": "The LIGO Scientific Collaboration",
+          "nameType": "Organizational"
+        },
+        {
+          "name": "The Virgo Collaboration",
+          "nameType": "Organizational"
+        }
+      ],
+      "titles": [
+        {
+          "title": "Observation of Gravitational Waves from a Binary Black Hole Merger"
+        }
+      ],
+      "publisher": "arXiv",
+      "container": {},
+      "publicationYear": 2016,
+      "dates": [
+        {
+          "date": "2016-02-11T19:26:44Z",
+          "dateType": "Submitted",
+          "dateInformation": "v1"
+        },
+        {
+          "date": "2016-02-24T14:32:35Z",
+          "dateType": "Updated",
+          "dateInformation": "v1"
+        },
+        {
+          "date": "2016-02",
+          "dateType": "Available",
+          "dateInformation": "v1"
+        },
+        {
+          "date": "2016",
+          "dateType": "Issued"
+        }
+      ],
+      "types": {
+        "ris": "RPRT",
+        "bibtex": "article",
+        "citeproc": "article-journal",
+        "schemaOrg": "ScholarlyArticle",
+        "resourceType": "Article",
+        "resourceTypeGeneral": "Text"
+      },
+      "relatedIdentifiers": [
+        {
+          "relationType": "IsVersionOf",
+          "relatedIdentifier": "10.1103/physrevlett.116.061102",
+          "relatedIdentifierType": "DOI"
+        }
+      ],
+      "url": "https://arxiv.org/abs/1602.03837",
+      "version": "1"
+    }
+  }
+}

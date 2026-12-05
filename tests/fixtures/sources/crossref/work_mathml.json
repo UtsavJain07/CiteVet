@@ -1,0 +1,74 @@
+{
+  "status": "ok",
+  "message-type": "work",
+  "message-version": "1.0.0",
+  "message": {
+    "DOI": "10.1103/physrevlett.13.138",
+    "type": "journal-article",
+    "title": [
+      "Evidence for the\n                    <mml:math xmlns:mml=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\">\n                      <mml:mn>2</mml:mn>\n                      <mml:mi>π</mml:mi>\n                    </mml:math>\n                    Decay of the\n                    <mml:math xmlns:mml=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\">\n                      <mml:mrow>\n                        <mml:mmultiscripts>\n                          <mml:mrow>\n                            <mml:mi>K</mml:mi>\n                          </mml:mrow>\n                          <mml:mrow>\n                            <mml:mn>2</mml:mn>\n                          </mml:mrow>\n                          <mml:mrow/>\n                          <mml:mrow/>\n                          <mml:mrow>\n                            <mml:mn>0</mml:mn>\n                          </mml:mrow>\n                          <mml:mprescripts/>\n                        </mml:mmultiscripts>\n                      </mml:mrow>\n                    </mml:math>\n                    Meson"
+    ],
+    "subtitle": [],
+    "author": [
+      {
+        "given": "J. H.",
+        "family": "Christenson",
+        "sequence": "first"
+      },
+      {
+        "given": "J. W.",
+        "family": "Cronin",
+        "sequence": "additional"
+      },
+      {
+        "given": "V. L.",
+        "family": "Fitch",
+        "sequence": "additional"
+      },
+      {
+        "given": "R.",
+        "family": "Turlay",
+        "sequence": "additional"
+      }
+    ],
+    "container-title": [
+      "Physical Review Letters"
+    ],
+    "short-container-title": [
+      "Phys. Rev. Lett."
+    ],
+    "publisher": "American Physical Society (APS)",
+    "volume": "13",
+    "issue": "4",
+    "page": "138-140",
+    "issued": {
+      "date-parts": [
+        [
+          1964,
+          7,
+          27
+        ]
+      ]
+    },
+    "published": {
+      "date-parts": [
+        [
+          1964,
+          7,
+          27
+        ]
+      ]
+    },
+    "published-online": {
+      "date-parts": [
+        [
+          1964,
+          7,
+          27
+        ]
+      ]
+    },
+    "relation": {},
+    "is-referenced-by-count": 2124
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "status": "ok",
+  "message-type": "work",
+  "message-version": "1.0.0",
+  "message": {
+    "DOI": "10.1038/nature14539",
+    "type": "journal-article",
+    "title": [
+      "Deep learning"
+    ],
+    "subtitle": [],
+    "author": [
+      {
+        "given": "Yann",
+        "family": "LeCun",
+        "sequence": "first"
+      },
+      {
+        "given": "Yoshua",
+        "family": "Bengio",
+        "sequence": "additional"
+      },
+      {
+        "given": "Geoffrey",
+        "family": "Hinton",
+        "sequence": "additional"
+      }
+    ],
+    "container-title": [
+      "Nature"
+    ],
+    "short-container-title": [
+      "Nature"
+    ],
+    "publisher": "Springer Science and Business Media LLC",
+    "volume": "521",
+    "issue": "7553",
+    "page": "436-444",
+    "issued": {
+      "date-parts": [
+        [
+          2015,
+          5,
+          27
+        ]
+      ]
+    },
+    "published": {
+      "date-parts": [
+        [
+          2015,
+          5,
+          27
+        ]
+      ]
+    },
+    "published-print": {
+      "date-parts": [
+        [
+          2015,
+          5,
+          28
+        ]
+      ]
+    },
+    "published-online": {
+      "date-parts": [
+        [
+          2015,
+          5,
+          27
+        ]
+      ]
+    },
+    "relation": {
+      "has-review": [
+        {
+          "id-type": "doi",
+          "id": "10.3410/f.725516248.793534414",
+          "asserted-by": "object"
+        }
+      ]
+    },
+    "is-referenced-by-count": 80104
+  }
+}
