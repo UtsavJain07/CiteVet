@@ -4,6 +4,30 @@ All notable changes to CiteVet are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-04
+
+Does the cited paper say that?
+
+### Added
+
+- `--claims` (opt-in, needs `GROQ_API_KEY`): for each verified reference, the sentences that cite it
+  (from `\cite{}` commands in a `.tex` source, or citation markers in a PDF) are judged against the
+  cited paper's abstract: supported, not supported or can't tell. A verdict other than "can't tell"
+  must quote the abstract verbatim (an elided quote needs every part verbatim, in order). Abstracts
+  come from arXiv, OpenAlex, Crossref or Semantic Scholar; without one, no request is made. Per-run and
+  daily caps keep it within Groq's free tier. The citing sentences and abstracts are sent to Groq.
+- `.tex` input (`citevet check paper.tex [--bib refs.bib]`, `check_tex` in the API): the bibliography is
+  found from `\bibliography{}`/`\addbibresource{}` or the source's `\bibitem` entries; very large
+  shared `.bib` files are read for the cited keys only.
+- Claims in every report format; `--fail-on not_supported`.
+- Benchmark: the claim check on SciFact (90 claim–abstract pairs) and Citation-Integrity (60 real
+  citing sentences).
+
+### Changed
+
+- The language-model client can stay with the requested model while only pacing delays it, so the
+  claim judge's verdicts come from one model.
+
 ## [0.5.0] - 2026-12-04
 
 Corrections, pull-request annotations and a pre-commit hook.
@@ -131,6 +155,7 @@ First release: check a BibTeX file from the command line or from Python.
 - A Python API: `check_path`, `check_bib_text` and their async forms.
 - Continuous integration: ruff, mypy in strict mode and the offline test suite on Python 3.12 and 3.13.
 
+[0.6.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.6.0
 [0.5.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.5.0
 [0.4.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.4.0
 [0.3.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.3.0

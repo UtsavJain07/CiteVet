@@ -33,8 +33,7 @@ test-live:
 check: lint typecheck test
 
 bench:
-	uv run python -m bench.metrics $(BENCH_VERSION_ARG)
-	uv run python -m bench.tables $(BENCH_VERSION_ARG)
+	uv run python -m bench.recompute $(BENCH_VERSION_ARG)
 
 bench-run:
 	@set -e; for config in $(BENCH_CONFIGS); do \

@@ -64,7 +64,7 @@ CiteVet is built around not crying wolf:
 
 ## How well it works
 
-Measured on the benchmark in [`bench/`](bench/) (test splits, CiteVet 0.3.0). Every number is recomputed
+Measured on the benchmark in [`bench/`](bench/) (test splits; references checked with CiteVet 0.3.0, the claim check with 0.6.0). Every number is recomputed
 from committed per-reference results with `make bench`; method, datasets, ablations and disclosures
 are in [docs/evaluation.md](docs/evaluation.md).
 
@@ -75,6 +75,8 @@ are in [docs/evaluation.md](docs/evaluation.md).
 | Citations from ICLR 2026 desk rejections | 40 | **90.0%** caught |
 | Real-world hallucinated citations from CiteResolve (printed strings) | 50 | **80.0%** caught |
 | Reference lists read from the 12 papers' PDFs | 489 | **98.7%** of printed titles recovered; 11 of 12 lists split exactly |
+| Claim check on SciFact (claim vs. cited abstract) | 90 | **75.6%** accuracy; "not supported" right 86% of the time |
+| Claim check on real citing sentences (Citation-Integrity) | 60 | **0 of 30** accurate citations called "not supported" |
 
 On the 104 hand-labelled references of [Badalova & Mayr (2026)](https://arxiv.org/abs/2607.22693),
 which compared six citation checkers:
@@ -134,6 +136,21 @@ as everything else, so it can't make a reference pass. Every step it took is in 
 It needs a free `GROQ_API_KEY`. **With `--llm`, the reference strings (nothing else from your
 document) are sent to Groq**, whose terms forbid training on them. Without `--llm`, nothing goes to
 any language model.
+
+### Does the cited paper say that? (opt-in)
+
+```bash
+citevet check paper.tex --claims            # LaTeX source with its .bib (found automatically)
+citevet check paper.pdf --claims            # citation markers in a PDF
+```
+
+With `--claims`, CiteVet finds every sentence that cites a reference (`\cite{}` commands in LaTeX;
+numbered or author-year markers in PDFs), fetches the cited paper's abstract (arXiv, OpenAlex,
+Crossref, Semantic Scholar) and asks a language model on Groq whether the abstract supports the
+sentence: **supported**, **not supported** or **can't tell**. A verdict other than "can't tell" must
+quote the abstract verbatim, or it is discarded. Abstracts are short, so "can't tell" is common and
+expected; treat "not supported" as a prompt to re-read the paper, not as proof. It needs
+`GROQ_API_KEY`; **the citing sentences and the abstracts are sent to Groq.**
 
 ### Fix what it finds
 
@@ -286,12 +303,8 @@ the cache, the logs or the reports.
 - Without keys, Semantic Scholar's shared pool is often throttled and OpenAlex allows about 100 title
   searches a day per IP address. DBLP currently answers scripts with a bot check, so it is skipped
   automatically.
-- A citation can name a real paper and still be the wrong one to cite. CiteVet checks that references
-  exist and are described correctly, not that they support the sentence citing them.
-
-## Roadmap
-
-- Checking whether the cited paper supports the citing sentence (opt-in).
+- A citation can name a real paper and still be the wrong one to cite. The opt-in claim check reads
+  only the cited abstract, so it often can't tell; it never sees the full text.
 
 ## Development
 

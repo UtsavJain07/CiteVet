@@ -56,6 +56,27 @@ pasted text ──────────────────────�
   record is accepted only by the same verification as every other candidate, so text inside a title
   can't make a reference pass. Every step is recorded in the report.
 
+## The claim check (opt-in)
+
+```
+.tex source ──► \cite{} commands + sentences ─┐
+PDF body    ──► numbered / author-year markers ┤──► citing sentences per reference
+                                               ▼
+          verified or mismatched references ──► abstract (arXiv → OpenAlex → Crossref → S2)
+                                               ▼
+                    judge (Groq gpt-oss-120b, strict schema, ≤ 8 sentences per request)
+                                               ▼
+           guard: every non-"can't tell" verdict quotes the abstract verbatim ──► report
+```
+
+Citing sentences come from `\cite`-family commands in LaTeX (includes resolved safely, math and
+cross-references made readable) or from citation markers in a PDF's body text, mapped to references by
+number or by first author and year. Only references that were matched are judged, and only when an
+abstract exists. The judge reads the abstract and the sentences as data in marked blocks and must
+answer with one of three labels and a quote; a quote that isn't in the abstract (an elided quote: any
+part that isn't, or parts out of order) turns the verdict into "can't tell", so whatever the input
+says, a verdict always points at words the abstract contains.
+
 ## The web demo
 
 `citevet.web` (FastAPI, optional `web` extra) wraps the same `check` functions. A submitted file is read
@@ -79,6 +100,7 @@ deploy hook redeploys it on Render.
 | `sources/` | One client per source. Each turns its API's records into `Work` objects with a pure parser, so parsing is tested against recorded responses. |
 | `match/` | Normalisation (`normalize.py`), author and venue comparison (`authors.py`, `venues.py`), candidate verification (`score.py`) and ranking (`rank.py`), field comparison into issues (`compare.py`) and the verdict (`verdict.py`). |
 | `llm/`, `agent/` | The Groq client with budgets and a response cache, and the bounded recovery agent. |
+| `claims/` | Citing sentences from LaTeX and PDFs, abstracts, and the guarded claim judge. |
 | `pipeline/` | Parsing printed references, query building, the per-reference cascade, duplicate detection and the async runner. |
 | `report/` | Terminal table, JSON and Markdown renderers. |
 | `api.py`, `cli.py` | The public Python API and the `citevet` command. |

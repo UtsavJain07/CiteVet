@@ -68,6 +68,43 @@ That run showed three splitting patterns (entries ending in volume and page, pag
 heads, scrambled two-column order); they were fixed and tested on other PDFs, and the second row is
 the re-measurement, which is therefore **not** held out.
 
+### The claim check (CiteVet 0.6.0)
+
+The judge (Groq `gpt-oss-120b`, one request per cited abstract) on two public labelled sets. Every
+claim was judged by the same model; tables and answers are in
+[`bench/results/0.6.0/`](../bench/results/0.6.0/).
+
+**SciFact** (90 dev claims, each with one abstract it cites; 30 per label; SUPPORT → supported,
+CONTRADICT → not supported, NOT ENOUGH INFO → can't tell):
+
+| Measure | Value |
+|---|---:|
+| Accuracy | 75.6% (65.8–83.3) |
+| Macro-F1 | 0.75 |
+| "Not supported": precision / recall | 86.4% / 63.3% |
+| "Supported": precision / recall | 87.0% / 66.7% |
+| Can't tell (all claims) | 50.0% |
+| Model quotes found verbatim | 90.0% |
+
+**Citation-Integrity** (60 real citing sentences from biomedical papers, labelled against the cited
+article's full text, judged here against its abstract only, so "can't tell" counts as abstaining):
+
+| Measure | Value |
+|---|---:|
+| Accurate citations called "not supported" | **0 of 30** (0–11.4%) |
+| Inaccurate or irrelevant citations called "supported" | 6 of 30, 20.0% (9.5–37.3) |
+| Can't tell (all citations) | 68.3% |
+
+Read "not supported" as a reason to re-read the cited paper: on these sets it was right 86% (SciFact)
+and 100% (2 of 2, Citation-Integrity) of the time, but most problems end up as "can't tell" because
+abstracts rarely say enough.
+
+Disclosure: the first evaluation run rejected every quote that elided words with "..." and so
+turned 16 correct verdicts into "can't tell" (accuracy 63.3%, macro-F1 0.62). The guard was then
+changed to accept an elided quote whose every part appears verbatim and in order, and the same cached
+answers were scored again. The first run's results are kept in
+[`bench/results/0.6.0/first-guard/`](../bench/results/0.6.0/first-guard/).
+
 ### What each part adds (ablations)
 
 BibTeX input:
@@ -113,6 +150,8 @@ All data files are in [`bench/data/`](../bench/data/) with their sources, licenc
   with the CiteTracer paper (MIT); records the source's parser had garbled were left out.
 - **check-hallucinations corpus (47, test).** ASSERT-KTH's MIT-licensed corpus: real references with
   awkward titles and invented ones.
+- **SciFact (90) and Citation-Integrity (60).** Claim–abstract pairs (CC BY 4.0 claims, ODC-By
+  abstracts) and real citing sentences with full-text labels (MIT), for the claim check.
 - **CiteResolve (70; 20 dev, 50 test).** Real-world hallucinated citations as printed (CC BY 4.0),
   sampled by recoverability.
 - **Badalova & Mayr (104, test).** Hand-labelled references from three documents, with six tools'
