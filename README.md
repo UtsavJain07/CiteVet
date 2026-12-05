@@ -61,6 +61,22 @@ CiteVet is built around not crying wolf:
   outside these databases; CiteVet says so instead of reporting them missing. Books, theses and
   reports that aren't found get "can't check" too, because databases often lack them.
 
+## How well it works
+
+Measured on the benchmark in [`bench/`](bench/) (test splits, CiteVet 0.2.0). Every number is recomputed
+from committed per-reference results with `make bench`; method, datasets and ablations are in
+[docs/evaluation.md](docs/evaluation.md).
+
+| Dataset | References | Result |
+|---|---:|---|
+| Real references from 12 arXiv papers in 11 fields | 342 | **2.6%** wrongly flagged (3.2% flagged, two of them genuine citation errors); 0% incomplete |
+| Seeded faults: invented, wrong authors, year, venue, swapped or unregistered DOI, spliced titles | 70 | **97.1%** caught |
+| Citations from ICLR 2026 desk rejections | 40 | **90.0%** caught |
+| check-hallucinations corpus | 47 | 8 of 10 invented caught; 3 of 37 real flagged |
+
+Searching Crossref alone flags 13.5% of the same real references; checking DOIs alone catches fewer
+than half of the seeded faults.
+
 ## Install
 
 CiteVet needs Python 3.12 or newer.
@@ -182,8 +198,6 @@ written to the cache, the logs or the reports.
 
 ## Roadmap
 
-- Benchmark: precision, recall and false-alarm rates on real and seeded references, plus external
-  datasets.
 - PDFs and pasted reference lists.
 - A web demo.
 - A GitHub Action that annotates `.bib` lines, and a `fix` command that writes corrected entries.
