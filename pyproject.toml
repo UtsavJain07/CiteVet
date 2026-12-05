@@ -1,6 +1,6 @@
 [project]
 name = "citevet"
-version = "0.3.0"
+version = "0.4.0"
 description = "Find invented and incorrect references in papers and .bib files, with evidence for every verdict."
 readme = "README.md"
 license = "MIT"
@@ -30,6 +30,14 @@ dependencies = [
     "rapidfuzz>=3.10",
     "rich>=13.9",
     "typer>=0.15",
+]
+
+[project.optional-dependencies]
+web = [
+    "fastapi>=0.165",
+    "jinja2>=3.1.6",
+    "python-multipart>=0.0.34",
+    "uvicorn>=0.55",
 ]
 
 [project.urls]
