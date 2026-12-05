@@ -1,1 +1,212 @@
 # CiteVet
+
+[![CI](https://github.com/UtsavJain07/CiteVet/actions/workflows/ci.yml/badge.svg)](https://github.com/UtsavJain07/CiteVet/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
+
+**Find invented and incorrect references in your bibliography before a reviewer does.**
+CiteVet checks every entry of a `.bib` file against Crossref, DataCite, OpenAlex, Semantic Scholar,
+arXiv and Open Library, and tells you which references don't exist, which ones have the wrong
+authors, year, venue or DOI, and which ones are fine, with a link to the record behind every verdict.
+
+```console
+$ citevet check examples/sample.bib
+sample.bib: 11 references checked in 4.3 s
+⚠ 3 mismatches · ✗ 1 not found · – 1 can't check · ✓ 6 verified
+Flags: 1 retracted · 1 duplicate · 3 DOIs to add
+
+ Entry                  Verdict         Title                Details
+ ──────────────────────────────────────────────────────────────────────────────────────────────────
+ vaswani2012attention   ⚠ Mismatch      Attention is All     Matches Semantic Scholar
+ line 66                                you Need             arXiv:1706.03762, but year differs:
+                                                             cited 2012, record 2017
+ devlin2019bert         ⚠ Mismatch      BERT: Pre-training   Matches Crossref 10.18653/v1/n19-1423,
+ line 73                                of Deep ...          but first author John Smith is not in
+                                                             the record's author list
+ jumper2021alphafold    ⚠ Mismatch      Highly accurate      Matches Crossref
+ line 80                                protein structure    10.1038/s41586-021-03819-2, but DOI
+                                        prediction with ...  10.1038/s41586-021-03819-9 is not
+                                                             registered
+ hamilton2023neural     ✗ Not found     Neural Topological   Not found in Crossref, Semantic
+ line 88                                Priors for ...       Scholar or OpenAlex
+ wakefield1998ileal     ✓ Verified      Ileal-lymphoid-no…   Matches Crossref
+ line 46                                                     10.1016/s0140-6736(97)11096-0
+                                                             Retracted
+ scikit-learn-repo      – Can't check   scikit-learn         Software repositories are outside the
+ line 58                                                     databases searched
+ ...
+```
+
+## Why
+
+Reference lists now contain works that were never written: plausible titles under real authors'
+names, real papers with someone else's authors, DOIs that resolve to nothing. Conferences desk-reject
+papers for it. Checking by hand doesn't scale, and the existing checkers are noisy: in a 2026
+comparison of five tools on 104 hand-labelled references, between 28% and 75% of the *valid*
+references were flagged as problems ([Badalova & Mayr, arXiv:2607.22693](https://arxiv.org/abs/2607.22693);
+rates computed from the paper's Table 4).
+
+CiteVet is built around not crying wolf:
+
+- **Severity levels.** "NIPS" vs "NeurIPS", a missing middle author or a subtitle is a minor note on a
+  verified entry. A first author who isn't on the paper, a year that matches no version of the work,
+  or a DOI that belongs to another paper is a major issue.
+- **Versions are expected.** Preprint and journal years, conference and journal versions, book
+  editions and reprints are compared as versions of one work. When a search turns up a reprint or a
+  re-deposit first, CiteVet asks the other sources before calling the citation wrong.
+- **"Not found" needs evidence.** It is said only when Crossref and at least one broad index
+  (Semantic Scholar or OpenAlex) answered. If they couldn't be reached, the verdict is *incomplete*,
+  never a guess.
+- **Some things can't be checked.** Web pages, software repositories, standards and patents are
+  outside these databases; CiteVet says so instead of reporting them missing. Books, theses and
+  reports that aren't found get "can't check" too, because databases often lack them.
+
+## Install
+
+CiteVet needs Python 3.12 or newer.
+
+```bash
+uv tool install git+https://github.com/UtsavJain07/CiteVet
+# or
+pipx install git+https://github.com/UtsavJain07/CiteVet
+```
+
+## Usage
+
+```bash
+citevet check refs.bib                          # table in the terminal
+citevet check refs.bib -o report.md             # Markdown (format follows the file name)
+citevet check refs.bib --format json -o report.json
+cat refs.bib | citevet check -                  # read BibTeX from standard input
+citevet check refs.bib --only-problems          # hide entries with nothing to fix
+citevet check refs.bib --fail-on not_found      # exit 1 only for references that weren't found
+```
+
+`citevet check --help` lists every option. `citevet cache info` and `citevet cache clear` manage the
+local response cache.
+
+### Verdicts
+
+| Verdict | Meaning |
+|---|---|
+| ✓ **Verified** | A record matches the title, authors and year. Minor differences are listed as notes. |
+| ⚠ **Mismatch** | The work exists, but at least one field has a major issue: authors, year, venue, or a DOI or arXiv id that is unregistered or belongs to another work. |
+| ✗ **Not found** | Crossref and at least one broad index answered, and none holds the work. |
+| – **Can't check** | Outside what these databases cover (web pages, software, standards, patents), or a book, thesis or report they don't list. |
+| ⏸ **Incomplete** | Not matched, and a source needed for a "not found" verdict couldn't be reached. Run it again later. |
+
+**Flags** can appear with any verdict: *Retracted* (Crossref and Retraction Watch data), *Duplicate*
+(two entries point to the same work), *Published version* (a cited preprint has a version of record)
+and *DOI available* (the entry has no DOI, and the matched record has one).
+
+### Exit status
+
+| Status | When |
+|---|---|
+| 0 | Nothing matched `--fail-on` (default `not_found,mismatch`) |
+| 1 | At least one entry matched `--fail-on` |
+| 2 | Usage error, the input couldn't be read, or no source could be reached for any entry that can be checked |
+
+`--fail-on` accepts any verdicts and flags, for example `--fail-on not_found,mismatch,retracted`, or
+`none`.
+
+## How it works
+
+1. **Read.** BibTeX is parsed with line numbers; LaTeX accents and math become Unicode; DOIs, arXiv
+   ids and ISBNs are pulled out of whichever field they hide in. Each entry is classified: paper,
+   book, thesis, report, web page, software, dataset, standard or patent.
+2. **Look up identifiers first.** DOIs go to Crossref, then DataCite (arXiv, Zenodo and other DataCite
+   DOIs aren't in Crossref), then the DOI handle system to tell "unregistered" from "registered
+   elsewhere". arXiv ids are looked up in one batched request. ISBNs go to Open Library.
+3. **Search, verify, and ask again when in doubt.** Without an identifier match, sources are searched
+   in order: Crossref, Semantic Scholar, OpenAlex, then arXiv and DBLP as fallbacks. Every candidate
+   must pass verification (title similarity, first author, no correction notices). If the accepted
+   record disagrees with the citation on a field that varies between versions, the remaining sources
+   are asked too and the best-fitting record wins.
+4. **Compare and decide.** Title, authors, year, venue, DOI, volume and pages are compared, each
+   difference gets a severity, and the verdict follows from the major issues and from which sources
+   answered.
+
+Requests respect each provider's published limits (a token bucket and concurrency cap per source),
+retry with backoff and `Retry-After`, stop calling a failing source (circuit breaker), and are cached
+in a local SQLite file, so a second run is fast and `--offline` works from the cache alone. Details
+are in [docs/architecture.md](docs/architecture.md).
+
+## Configuration
+
+Every setting is optional. Put them in the environment or in a `.env` file in the working directory
+(see [.env.example](.env.example)).
+
+| Variable | Effect |
+|---|---|
+| `CONTACT_EMAIL` | Sent to Crossref as a contact address; unlocks its faster pool (3 searches a second instead of 1). Same as `--email`. |
+| `OPENALEX_API_KEY` | Free key from openalex.org: about 1,000 title searches a day instead of about 100. |
+| `SEMANTIC_SCHOLAR_API_KEY` | Semantic Scholar key. Without one, requests share a public pool that is often busy. |
+| `CITEVET_SOURCES` | Comma-separated sources to consult (default: all). Same as `--sources`. |
+| `CITEVET_CACHE_PATH` | Cache file (default `~/.cache/citevet/http-cache.sqlite3`). |
+| `CITEVET_CACHE`, `CITEVET_OFFLINE` | `false` disables the cache; `true` answers from the cache only. |
+| `CITEVET_CONCURRENCY`, `CITEVET_TIMEOUT` | References checked at once (default 4); request timeout in seconds (default 20). |
+
+## Use it from Python
+
+```python
+from citevet import check_path
+
+report = check_path("refs.bib")
+for result in report.results:
+    print(result.reference.id, result.verdict.value, result.summary)
+
+failing = report.failing({"not_found", "mismatch"})
+```
+
+`acheck_path` and `acheck_bib_text` are the async forms. A `Report` serialises to the same JSON that
+`--format json` writes (`report.model_dump_json()`).
+
+## Privacy
+
+CiteVet sends the titles, authors, years and identifiers of your references to the public APIs it
+consults, and nothing else. It keeps no data apart from the local response cache, sends no telemetry,
+and never fetches the URLs written in your references. API keys and your contact address are never
+written to the cache, the logs or the reports.
+
+## Limitations
+
+- Coverage follows the databases: very recent papers, non-English venues, books and theses are less
+  likely to be found. CiteVet reports those as "can't check" or "incomplete" rather than "not found"
+  where it can tell.
+- Without keys, Semantic Scholar's shared pool is often throttled and OpenAlex allows about 100 title
+  searches a day per IP address. DBLP currently answers scripts with a bot check, so it is skipped
+  automatically.
+- A citation can name a real paper and still be the wrong one to cite. CiteVet checks that references
+  exist and are described correctly, not that they support the sentence citing them.
+
+## Roadmap
+
+- Benchmark: precision, recall and false-alarm rates on real and seeded references, plus external
+  datasets.
+- PDFs and pasted reference lists.
+- A web demo.
+- A GitHub Action that annotates `.bib` lines, and a `fix` command that writes corrected entries.
+- Checking whether the cited paper supports the citing sentence (opt-in).
+
+## Development
+
+```bash
+uv sync
+make check        # ruff, mypy --strict, pytest (offline, about 5 seconds)
+make test-live    # a few tests against the real APIs
+```
+
+Tests never touch the network unless marked `live`; recorded API responses live in
+`tests/fixtures/`.
+
+## Acknowledgements
+
+Metadata comes from [Crossref](https://www.crossref.org/), [DataCite](https://datacite.org/),
+[OpenAlex](https://openalex.org/), [Semantic Scholar](https://www.semanticscholar.org/),
+[Open Library](https://openlibrary.org/) and [DBLP](https://dblp.org/). Thank you to arXiv for use of
+its open access interoperability.
+
+## License
+
+[MIT](LICENSE)
