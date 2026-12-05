@@ -26,3 +26,12 @@ class SourceUnavailable(SourceError):
     Raised when its circuit breaker is open, it answered with a bot-check page, the run is offline
     and the response is not cached, a credential was rejected, or a daily quota is exhausted.
     """
+
+
+class LLMUnavailable(CiteVetError):
+    """The language model could not give an answer, and the run carries on without it.
+
+    Raised when language-model help is turned off or has no API key, a call or token budget is
+    used up, the provider refuses the key, rate-limits for longer than is worth waiting, keeps
+    failing, or answers with something that cannot be used.
+    """
