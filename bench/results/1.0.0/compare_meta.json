@@ -1,0 +1,1400 @@
+{
+  "version": "1.0.0",
+  "seed": 0,
+  "machine": {
+    "system": "Darwin 25.6.0",
+    "machine": "arm64",
+    "python": "3.14.7",
+    "cpu": "Apple M1 Pro",
+    "memory_bytes": "17179869184"
+  },
+  "environment": {
+    "PATH": "/usr/bin:/bin",
+    "HOME": "bench/.cache/tools/<tool>/home",
+    "LANG": "en_US.UTF-8",
+    "LC_ALL": "en_US.UTF-8",
+    "NO_COLOR": "1",
+    "CITEVET_USER_AGENT (CiteVet only)": "citevet-bench",
+    "PYTHON_KEYRING_BACKEND (check-hallucinations only)": "keyring.backends.null.Keyring"
+  },
+  "datasets": {
+    "check_hallucinations": {
+      "file": "bench/.cache/compare/check_hallucinations.bib",
+      "more_files": [
+        "bench/.cache/compare/check_hallucinations.part2.bib"
+      ],
+      "entries": 47,
+      "labels": {
+        "problem": 10,
+        "real": 37
+      },
+      "sha256": "bb38519a957c3df6a9341cbed9f1c011d0882a26752addb35e072d421e9707b4",
+      "part_sha256": [
+        "277d7788a67ee2da9dfb10fae9e2a54c82cd53bb917e61f995e361909235faf3"
+      ],
+      "data": {
+        "external/check_hallucinations.jsonl": "0c53a1cbfcbc4982013e0fbd24f159d49eb20ec53b793d7cd2ed06845e0609db"
+      }
+    },
+    "iclr2026": {
+      "file": "bench/.cache/compare/iclr2026.bib",
+      "more_files": [],
+      "entries": 40,
+      "labels": {
+        "problem": 40
+      },
+      "sha256": "087ae97b06b07992a56b093cf2cf12d70b26d61d9053f87749950e01c0c0d867",
+      "part_sha256": [],
+      "data": {
+        "external/iclr2026.jsonl": "5447a2ddafa2fa75f395a8dd23fad1bdd34f06dcaa8e03b17ce8dfc225119990"
+      }
+    },
+    "seeded": {
+      "file": "bench/.cache/compare/seeded.bib",
+      "more_files": [],
+      "entries": 70,
+      "labels": {
+        "problem": 70
+      },
+      "sha256": "c9d00fb1185eb2c167e1653e97df6de5d0928bfcf01fcd98917df51b9367e9de",
+      "part_sha256": [],
+      "data": {
+        "seeded/test.jsonl": "7e6da7d5fc27aed7b30b620cd533fab48b9e29360ea015d2072e0ef67b5ca5f0"
+      }
+    },
+    "real": {
+      "file": "bench/.cache/compare/real.bib",
+      "more_files": [],
+      "entries": 120,
+      "labels": {
+        "real": 120
+      },
+      "sha256": "7c594af8543df5dd973ecd183e4b4292a853442ed32eaf0863e556b7144bf21f",
+      "part_sha256": [],
+      "data": {
+        "real/1911.01872.jsonl": "45c596f82724903f355f8a5f6f15c0247f0adc5a15ee37a9d7722647bebb6740",
+        "real/1912.10189.jsonl": "00d63ac028beeea6377a288d73f426834d93ec0d503e1d4f98e2a41cf1acb946",
+        "real/2007.08361.jsonl": "f5e7ff816fc2733d774d0e8bef51a2bb0e52a64e890cbf1edee7eb13ecdd263f",
+        "real/2107.14350.jsonl": "6886057500c58d3f89bd04f88296f4fbde31573d7d8fecf5b8262243106c17b1",
+        "real/2210.08391.jsonl": "61190940c8971940beff0061d30ad507d895be4ae82040fda257978c8e35dd0a",
+        "real/2212.02652.jsonl": "e0677d4c27ab4d1341805944b561871918aeb72320a4e7d6b08b6ee457d40c97",
+        "real/2310.03149.jsonl": "19642b1f9c10899786327882fba5e23091ace1f09f324eca87bc8e663942097d",
+        "real/2505.08758.jsonl": "cde885f84f7d65e81372fb1a207d9f37b213c2d52c39f9eef2635c475788b2c2"
+      }
+    }
+  },
+  "tools": {
+    "citevet": {
+      "label": "CiteVet",
+      "package": "citevet",
+      "version": "1.0.0",
+      "installed": "1.0.0",
+      "licence": "MIT",
+      "url": "https://github.com/UtsavJain07/CiteVet",
+      "install": "this repository (uv sync)",
+      "settings": "default settings; CITEVET_USER_AGENT=citevet-bench; no contact address; an HTTP cache of its own, empty at the start, in bench/.cache/tools/citevet/http-cache.sqlite3",
+      "notes": []
+    },
+    "hallucinator": {
+      "label": "Hallucinator",
+      "package": "hallucinator",
+      "version": "0.2.2",
+      "installed": "0.2.2",
+      "licence": "AGPL-3.0-or-later",
+      "url": "https://github.com/gianlucasb/hallucinator",
+      "install": "the command-line program of GitHub release v0.2.2 (the PyPI package 0.2.2 holds only Python bindings), SHA-256 checked against the release's checksum file",
+      "settings": "no API key, no offline databases, query cache in bench/.cache/tools/hallucinator/cache.sqlite3",
+      "notes": []
+    },
+    "refchecker": {
+      "label": "RefChecker",
+      "package": "academic-refchecker",
+      "version": "3.1.17",
+      "installed": "3.1.17",
+      "licence": "MIT",
+      "url": "https://github.com/markrussinovich/refchecker",
+      "install": "uv venv + uv pip install academic-refchecker==3.1.17 (no extras: no LLM)",
+      "settings": "no API key, no LLM provider, no local databases, --cache bench/.cache/tools/refchecker/cache",
+      "notes": []
+    },
+    "check_hallucinations": {
+      "label": "check-hallucinations",
+      "package": "check-hallucinations",
+      "version": "0.23.0",
+      "installed": "0.23.0",
+      "licence": "MIT",
+      "url": "https://github.com/ASSERT-KTH/check-hallucinations",
+      "install": "uv venv + uv pip install check-hallucinations==0.23.0",
+      "settings": "no Semantic Scholar key (null keyring backend, no environment variable); its file cache under the tool's own home folder",
+      "notes": []
+    }
+  },
+  "runs": [
+    {
+      "tool": "citevet",
+      "dataset": "check_hallucinations",
+      "started": "2026-12-04T06:52:43.367344Z",
+      "finished": "2026-12-04T06:52:49.945332Z",
+      "seconds": 6.576,
+      "entries": 47,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "python",
+        "-m",
+        "citevet",
+        "check",
+        "bench/.cache/compare/check_hallucinations.bib",
+        "--format",
+        "json",
+        "--output",
+        "bench/.cache/compare/out/citevet/check_hallucinations.json",
+        "--quiet",
+        "--cache-path",
+        "bench/.cache/http-cache.sqlite3"
+      ],
+      "outcomes": {
+        "flagged": 10,
+        "not_flagged": 34,
+        "unchecked": 3
+      },
+      "requests": {
+        "crossref: cache hits": 48,
+        "datacite: cache hits": 3,
+        "dblp: errors": 1,
+        "dblp: requests": 1,
+        "doiorg: cache hits": 3,
+        "openalex: cache hits": 22,
+        "openlibrary: cache hits": 1,
+        "semanticscholar: cache hits": 17
+      },
+      "unavailable": [
+        "dblp: answered with a non-data page (likely a bot check)"
+      ]
+    },
+    {
+      "tool": "hallucinator",
+      "dataset": "check_hallucinations",
+      "started": "2026-12-04T06:52:49.951020Z",
+      "finished": "2026-12-04T07:10:47.338634Z",
+      "seconds": 1077.374,
+      "entries": 47,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/hallucinator/bin/hallucinator-cli",
+        "check",
+        "--no-color",
+        "--json",
+        "bench/.cache/compare/out/hallucinator/check_hallucinations.json",
+        "--cache-path",
+        "bench/.cache/tools/hallucinator/cache.sqlite3",
+        "bench/.cache/compare/check_hallucinations.bib"
+      ],
+      "outcomes": {
+        "flagged": 21,
+        "not_flagged": 19,
+        "unchecked": 7
+      },
+      "requests": {
+        "DBLP: error": 38,
+        "Europe PMC: error": 16,
+        "Semantic Scholar: rate_limited": 22,
+        "arXiv: rate_limited": 14
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "refchecker",
+      "dataset": "check_hallucinations",
+      "started": "2026-12-04T07:10:47.347046Z",
+      "finished": "2026-12-04T07:15:23.857515Z",
+      "seconds": 276.503,
+      "entries": 47,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/refchecker/bin/academic-refchecker",
+        "--paper",
+        "bench/.cache/compare/check_hallucinations.bib",
+        "--report-file",
+        "bench/.cache/compare/out/refchecker/check_hallucinations.json",
+        "--report-format",
+        "json",
+        "--cache",
+        "bench/.cache/tools/refchecker/cache"
+      ],
+      "outcomes": {
+        "flagged": 22,
+        "not_flagged": 13,
+        "unchecked": 12
+      },
+      "requests": {
+        "checker failure: DBLP API request failed": 7,
+        "checker failure: Semantic Scholar API failed: rate_limited_or_timeout": 3,
+        "log lines about rate limits": 3
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "citevet",
+      "dataset": "check_hallucinations",
+      "started": "2026-12-05T06:53:47.773006Z",
+      "finished": "2026-12-05T06:54:53.227381Z",
+      "seconds": 65.452,
+      "entries": 47,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "python",
+        "-m",
+        "citevet",
+        "check",
+        "bench/.cache/compare/check_hallucinations.bib",
+        "--format",
+        "json",
+        "--output",
+        "bench/.cache/compare/out/citevet/check_hallucinations.json",
+        "--quiet",
+        "--cache-path",
+        "bench/.cache/tools/citevet/http-cache.sqlite3"
+      ],
+      "outcomes": {
+        "flagged": 10,
+        "not_flagged": 34,
+        "unchecked": 3
+      },
+      "requests": {
+        "crossref: cache hits": 3,
+        "crossref: requests": 47,
+        "datacite: requests": 3,
+        "dblp: errors": 1,
+        "dblp: requests": 1,
+        "doiorg: requests": 3,
+        "openalex: requests": 22,
+        "openlibrary: requests": 1,
+        "semanticscholar: errors": 1,
+        "semanticscholar: requests": 28
+      },
+      "unavailable": [
+        "dblp: answered with a non-data page (likely a bot check)"
+      ]
+    },
+    {
+      "tool": "check_hallucinations",
+      "dataset": "check_hallucinations",
+      "started": "2026-12-05T06:54:53.827729Z",
+      "finished": "2026-12-05T07:28:11.964651Z",
+      "seconds": 1998.121,
+      "entries": 47,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/check_hallucinations/bin/check-hallucinations",
+        "--json",
+        "bench/.cache/compare/check_hallucinations.bib"
+      ],
+      "outcomes": {
+        "flagged": 6,
+        "not_flagged": 24,
+        "unchecked": 17
+      },
+      "requests": {
+        "Semantic Scholar: HTTP 429": 17
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "hallucinator",
+      "dataset": "iclr2026",
+      "started": "2026-12-05T07:28:11.974262Z",
+      "finished": "2026-12-05T07:51:59.260832Z",
+      "seconds": 1427.273,
+      "entries": 40,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/hallucinator/bin/hallucinator-cli",
+        "check",
+        "--no-color",
+        "--json",
+        "bench/.cache/compare/out/hallucinator/iclr2026.json",
+        "--cache-path",
+        "bench/.cache/tools/hallucinator/cache.sqlite3",
+        "bench/.cache/compare/iclr2026.bib"
+      ],
+      "outcomes": {
+        "flagged": 38,
+        "not_flagged": 1,
+        "unchecked": 1
+      },
+      "requests": {
+        "DBLP: error": 39,
+        "Europe PMC: error": 20,
+        "Semantic Scholar: rate_limited": 34,
+        "arXiv: rate_limited": 23
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "refchecker",
+      "dataset": "iclr2026",
+      "started": "2026-12-05T07:51:59.271330Z",
+      "finished": "2026-12-05T07:58:28.325195Z",
+      "seconds": 389.051,
+      "entries": 40,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/refchecker/bin/academic-refchecker",
+        "--paper",
+        "bench/.cache/compare/iclr2026.bib",
+        "--report-file",
+        "bench/.cache/compare/out/refchecker/iclr2026.json",
+        "--report-format",
+        "json",
+        "--cache",
+        "bench/.cache/tools/refchecker/cache"
+      ],
+      "outcomes": {
+        "flagged": 40
+      },
+      "requests": {
+        "checker failure: DBLP API request failed": 27,
+        "checker failure: Semantic Scholar API failed: rate_limited_or_timeout": 8,
+        "log lines about rate limits": 8
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "check_hallucinations",
+      "dataset": "iclr2026",
+      "started": "2026-12-05T07:58:28.331061Z",
+      "finished": "2026-12-05T08:37:39.842622Z",
+      "seconds": 2351.49,
+      "entries": 40,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/check_hallucinations/bin/check-hallucinations",
+        "--json",
+        "bench/.cache/compare/iclr2026.bib"
+      ],
+      "outcomes": {
+        "flagged": 9,
+        "unchecked": 31
+      },
+      "requests": {
+        "Semantic Scholar: HTTP 429": 27
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "citevet",
+      "dataset": "iclr2026",
+      "started": "2026-12-05T08:37:39.868057Z",
+      "finished": "2026-12-05T08:39:30.055804Z",
+      "seconds": 110.186,
+      "entries": 40,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "python",
+        "-m",
+        "citevet",
+        "check",
+        "bench/.cache/compare/iclr2026.bib",
+        "--format",
+        "json",
+        "--output",
+        "bench/.cache/compare/out/citevet/iclr2026.json",
+        "--quiet",
+        "--cache-path",
+        "bench/.cache/tools/citevet/http-cache.sqlite3"
+      ],
+      "outcomes": {
+        "flagged": 36,
+        "unchecked": 4
+      },
+      "requests": {
+        "arxiv: requests": 9,
+        "crossref: requests": 40,
+        "dblp: errors": 1,
+        "dblp: requests": 1,
+        "openalex: requests": 67,
+        "openlibrary: requests": 1,
+        "semanticscholar: errors": 4,
+        "semanticscholar: requests": 48
+      },
+      "unavailable": [
+        "semanticscholar: 5 failures in a row (HTTP 429)",
+        "dblp: answered with a non-data page (likely a bot check)"
+      ]
+    },
+    {
+      "tool": "refchecker",
+      "dataset": "seeded",
+      "started": "2026-12-05T08:39:30.062862Z",
+      "finished": "2026-12-05T08:48:40.382664Z",
+      "seconds": 550.315,
+      "entries": 70,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/refchecker/bin/academic-refchecker",
+        "--paper",
+        "bench/.cache/compare/seeded.bib",
+        "--report-file",
+        "bench/.cache/compare/out/refchecker/seeded.json",
+        "--report-format",
+        "json",
+        "--cache",
+        "bench/.cache/tools/refchecker/cache"
+      ],
+      "outcomes": {
+        "flagged": 54,
+        "not_flagged": 16
+      },
+      "requests": {
+        "checker failure: DBLP API request failed": 25,
+        "checker failure: Semantic Scholar API failed: rate_limited_or_timeout": 12,
+        "log lines about rate limits": 12
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "check_hallucinations",
+      "dataset": "seeded",
+      "started": "2026-12-05T08:48:40.392445Z",
+      "finished": "2026-12-05T09:48:32.864759Z",
+      "seconds": 3592.45,
+      "entries": 70,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/check_hallucinations/bin/check-hallucinations",
+        "--json",
+        "bench/.cache/compare/seeded.bib"
+      ],
+      "outcomes": {
+        "flagged": 9,
+        "not_flagged": 5,
+        "unchecked": 56
+      },
+      "requests": {
+        "Semantic Scholar: HTTP 429": 36,
+        "Semantic Scholar: unreachable": 26
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "citevet",
+      "dataset": "seeded",
+      "started": "2026-12-05T09:48:32.873961Z",
+      "finished": "2026-12-05T09:49:10.875271Z",
+      "seconds": 37.997,
+      "entries": 70,
+      "exit_code": 2,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "python",
+        "-m",
+        "citevet",
+        "check",
+        "bench/.cache/compare/seeded.bib",
+        "--format",
+        "json",
+        "--output",
+        "bench/.cache/compare/out/citevet/seeded.json",
+        "--quiet",
+        "--cache-path",
+        "bench/.cache/tools/citevet/http-cache.sqlite3"
+      ],
+      "outcomes": {
+        "unchecked": 70
+      },
+      "requests": {
+        "arxiv: errors": 1,
+        "arxiv: requests": 5,
+        "crossref: errors": 4,
+        "crossref: requests": 5,
+        "datacite: errors": 2,
+        "datacite: requests": 5,
+        "dblp: errors": 4,
+        "dblp: requests": 5,
+        "doiorg: errors": 2,
+        "doiorg: requests": 5,
+        "openalex: errors": 3,
+        "openalex: requests": 5,
+        "semanticscholar: errors": 2,
+        "semanticscholar: requests": 5
+      },
+      "unavailable": [
+        "crossref: 5 failures in a row (connection failed (ConnectError))",
+        "datacite: 5 failures in a row (connection failed (ConnectError))",
+        "doiorg: 5 failures in a row (connection failed (ConnectError))",
+        "openalex: 5 failures in a row (connection failed (ConnectError))",
+        "semanticscholar: 5 failures in a row (connection failed (ConnectError))",
+        "arxiv: 5 failures in a row (connection failed (ConnectError))",
+        "dblp: 5 failures in a row (connection failed (ConnectError))"
+      ]
+    },
+    {
+      "tool": "hallucinator",
+      "dataset": "seeded",
+      "started": "2026-12-05T09:49:10.883830Z",
+      "finished": "2026-12-05T09:52:38.805544Z",
+      "seconds": 207.917,
+      "entries": 70,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/hallucinator/bin/hallucinator-cli",
+        "check",
+        "--no-color",
+        "--json",
+        "bench/.cache/compare/out/hallucinator/seeded.json",
+        "--cache-path",
+        "bench/.cache/tools/hallucinator/cache.sqlite3",
+        "bench/.cache/compare/seeded.bib"
+      ],
+      "outcomes": {
+        "flagged": 29,
+        "unchecked": 41
+      },
+      "requests": {
+        "ACL Anthology: error": 69,
+        "CrossRef: error": 69,
+        "DBLP: error": 69,
+        "Europe PMC: error": 69,
+        "Open Library: error": 69,
+        "PubMed: error": 69,
+        "Semantic Scholar: error": 69,
+        "arXiv: error": 69
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "check_hallucinations",
+      "dataset": "real",
+      "started": "2026-12-05T09:52:38.815900Z",
+      "finished": "2026-12-05T09:52:39.229227Z",
+      "seconds": 0.412,
+      "entries": 120,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/check_hallucinations/bin/check-hallucinations",
+        "--json",
+        "bench/.cache/compare/real.bib"
+      ],
+      "outcomes": {
+        "not_flagged": 8,
+        "unchecked": 112
+      },
+      "requests": {
+        "Semantic Scholar: unreachable": 110,
+        "doi.org: unreachable": 1,
+        "other": 1
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "citevet",
+      "dataset": "real",
+      "started": "2026-12-05T09:52:39.237984Z",
+      "finished": "2026-12-05T09:53:17.180222Z",
+      "seconds": 37.938,
+      "entries": 120,
+      "exit_code": 2,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "python",
+        "-m",
+        "citevet",
+        "check",
+        "bench/.cache/compare/real.bib",
+        "--format",
+        "json",
+        "--output",
+        "bench/.cache/compare/out/citevet/real.json",
+        "--quiet",
+        "--cache-path",
+        "bench/.cache/tools/citevet/http-cache.sqlite3"
+      ],
+      "outcomes": {
+        "unchecked": 120
+      },
+      "requests": {
+        "arxiv: errors": 1,
+        "arxiv: requests": 5,
+        "crossref: errors": 4,
+        "crossref: requests": 5,
+        "datacite: errors": 4,
+        "datacite: requests": 5,
+        "dblp: errors": 4,
+        "dblp: requests": 5,
+        "doiorg: errors": 3,
+        "doiorg: requests": 5,
+        "openalex: errors": 3,
+        "openalex: requests": 5,
+        "openlibrary: errors": 2,
+        "openlibrary: requests": 5,
+        "semanticscholar: errors": 4,
+        "semanticscholar: requests": 5
+      },
+      "unavailable": [
+        "crossref: 5 failures in a row (connection failed (ConnectError))",
+        "datacite: 5 failures in a row (connection failed (ConnectError))",
+        "doiorg: 5 failures in a row (connection failed (ConnectError))",
+        "openalex: 5 failures in a row (connection failed (ConnectError))",
+        "semanticscholar: 5 failures in a row (connection failed (ConnectError))",
+        "arxiv: 5 failures in a row (connection failed (ConnectError))",
+        "openlibrary: 5 failures in a row (connection failed (ConnectError))",
+        "dblp: 5 failures in a row (connection failed (ConnectError))"
+      ]
+    },
+    {
+      "tool": "hallucinator",
+      "dataset": "real",
+      "started": "2026-12-05T09:53:17.195479Z",
+      "finished": "2026-12-05T09:59:15.488546Z",
+      "seconds": 358.282,
+      "entries": 120,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/hallucinator/bin/hallucinator-cli",
+        "check",
+        "--no-color",
+        "--json",
+        "bench/.cache/compare/out/hallucinator/real.json",
+        "--cache-path",
+        "bench/.cache/tools/hallucinator/cache.sqlite3",
+        "bench/.cache/compare/real.bib"
+      ],
+      "outcomes": {
+        "flagged": 39,
+        "unchecked": 81
+      },
+      "requests": {
+        "ACL Anthology: error": 115,
+        "CrossRef: error": 115,
+        "DBLP: error": 115,
+        "Europe PMC: error": 115,
+        "Open Library: error": 115,
+        "PubMed: error": 115,
+        "Semantic Scholar: error": 115,
+        "arXiv: error": 115
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "refchecker",
+      "dataset": "real",
+      "started": "2026-12-05T09:59:15.520757Z",
+      "finished": "2026-12-05T10:15:28.161998Z",
+      "seconds": 972.631,
+      "entries": 120,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "kept",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/refchecker/bin/academic-refchecker",
+        "--paper",
+        "bench/.cache/compare/real.bib",
+        "--report-file",
+        "bench/.cache/compare/out/refchecker/real.json",
+        "--report-format",
+        "json",
+        "--cache",
+        "bench/.cache/tools/refchecker/cache"
+      ],
+      "outcomes": {
+        "flagged": 108,
+        "not_flagged": 12
+      },
+      "requests": {
+        "checker failure: ACL Anthology API request failed": 90,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 1312.6034": 1,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 1704.02124": 1,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 1711.02633": 1,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 1811.04968": 1,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 1907.08549": 1,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 1909.10116": 1,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 2005.14260": 1,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 2201.11495": 1,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 2208.13673": 1,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 2303.14186": 1,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 2305.01610": 1,
+        "checker failure: ArXiv: Could not fetch ArXiv BibTeX for 2309.12681": 1,
+        "checker failure: DBLP API request failed": 91,
+        "checker failure: Semantic Scholar API failed: rate_limited_or_timeout": 36,
+        "log lines about rate limits": 7
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "citevet",
+      "dataset": "check_hallucinations",
+      "started": "2026-12-06T10:22:59.164862Z",
+      "finished": "2026-12-06T10:24:15.863252Z",
+      "seconds": 76.693,
+      "entries": 47,
+      "exit_code": 1,
+      "exit_codes": [
+        1,
+        1
+      ],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "python",
+        "-m",
+        "citevet",
+        "check",
+        "bench/.cache/compare/check_hallucinations.bib",
+        "--format",
+        "json",
+        "--output",
+        "bench/.cache/compare/out/citevet/check_hallucinations.json",
+        "--quiet",
+        "--cache-path",
+        "bench/.cache/tools/citevet/http-cache.sqlite3"
+      ],
+      "outcomes": {
+        "flagged": 11,
+        "not_flagged": 34,
+        "unchecked": 2
+      },
+      "requests": {
+        "crossref: cache hits": 3,
+        "crossref: requests": 48,
+        "datacite: requests": 3,
+        "dblp: errors": 2,
+        "dblp: requests": 2,
+        "doiorg: requests": 3,
+        "openalex: cache hits": 2,
+        "openalex: requests": 38,
+        "openlibrary: requests": 1,
+        "semanticscholar: errors": 5,
+        "semanticscholar: requests": 12
+      },
+      "unavailable": [
+        "semanticscholar: 5 failures in a row (HTTP 429)",
+        "dblp: answered with a non-data page (likely a bot check)",
+        "semanticscholar: 5 failures in a row (HTTP 429)",
+        "dblp: answered with a non-data page (likely a bot check)"
+      ]
+    },
+    {
+      "tool": "hallucinator",
+      "dataset": "check_hallucinations",
+      "started": "2026-12-06T10:24:23.788349Z",
+      "finished": "2026-12-06T10:38:04.997102Z",
+      "seconds": 821.19,
+      "entries": 47,
+      "exit_code": 0,
+      "exit_codes": [
+        0,
+        0
+      ],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/hallucinator/bin/hallucinator-cli",
+        "check",
+        "--no-color",
+        "--json",
+        "bench/.cache/compare/out/hallucinator/check_hallucinations.json",
+        "--cache-path",
+        "bench/.cache/tools/hallucinator/cache.sqlite3",
+        "bench/.cache/compare/check_hallucinations.bib"
+      ],
+      "outcomes": {
+        "flagged": 20,
+        "not_flagged": 20,
+        "unchecked": 7
+      },
+      "requests": {
+        "DBLP: error": 39,
+        "Semantic Scholar: rate_limited": 22,
+        "arXiv: error": 1,
+        "arXiv: rate_limited": 12
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "refchecker",
+      "dataset": "check_hallucinations",
+      "started": "2026-12-06T10:38:17.761469Z",
+      "finished": "2026-12-06T10:42:23.572704Z",
+      "seconds": 245.806,
+      "entries": 47,
+      "exit_code": 0,
+      "exit_codes": [
+        0,
+        0
+      ],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/refchecker/bin/academic-refchecker",
+        "--paper",
+        "bench/.cache/compare/check_hallucinations.bib",
+        "--report-file",
+        "bench/.cache/compare/out/refchecker/check_hallucinations.json",
+        "--report-format",
+        "json",
+        "--cache",
+        "bench/.cache/tools/refchecker/cache"
+      ],
+      "outcomes": {
+        "flagged": 24,
+        "not_flagged": 23
+      },
+      "requests": {
+        "checker failure: DBLP API request failed": 7,
+        "checker failure: Semantic Scholar API failed: rate_limited_or_timeout": 1,
+        "log lines about rate limits": 1
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "check_hallucinations",
+      "dataset": "check_hallucinations",
+      "started": "2026-12-06T10:42:32.473104Z",
+      "finished": "2026-12-06T11:23:23.610733Z",
+      "seconds": 2451.122,
+      "entries": 47,
+      "exit_code": 1,
+      "exit_codes": [
+        1,
+        1
+      ],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/check_hallucinations/bin/check-hallucinations",
+        "--json",
+        "bench/.cache/compare/check_hallucinations.bib"
+      ],
+      "outcomes": {
+        "flagged": 7,
+        "not_flagged": 24,
+        "unchecked": 16
+      },
+      "requests": {
+        "Semantic Scholar: HTTP 429": 17
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "hallucinator",
+      "dataset": "iclr2026",
+      "started": "2026-12-06T11:23:31.224154Z",
+      "finished": "2026-12-06T11:49:07.301935Z",
+      "seconds": 1536.058,
+      "entries": 40,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/hallucinator/bin/hallucinator-cli",
+        "check",
+        "--no-color",
+        "--json",
+        "bench/.cache/compare/out/hallucinator/iclr2026.json",
+        "--cache-path",
+        "bench/.cache/tools/hallucinator/cache.sqlite3",
+        "bench/.cache/compare/iclr2026.bib"
+      ],
+      "outcomes": {
+        "flagged": 38,
+        "not_flagged": 1,
+        "unchecked": 1
+      },
+      "requests": {
+        "ACL Anthology: error": 1,
+        "DBLP: error": 39,
+        "Europe PMC: error": 20,
+        "Semantic Scholar: rate_limited": 33,
+        "arXiv: rate_limited": 23
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "refchecker",
+      "dataset": "iclr2026",
+      "started": "2026-12-06T11:49:16.682635Z",
+      "finished": "2026-12-06T11:56:00.126210Z",
+      "seconds": 403.432,
+      "entries": 40,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/refchecker/bin/academic-refchecker",
+        "--paper",
+        "bench/.cache/compare/iclr2026.bib",
+        "--report-file",
+        "bench/.cache/compare/out/refchecker/iclr2026.json",
+        "--report-format",
+        "json",
+        "--cache",
+        "bench/.cache/tools/refchecker/cache"
+      ],
+      "outcomes": {
+        "flagged": 39,
+        "not_flagged": 1
+      },
+      "requests": {
+        "checker failure: DBLP API request failed": 26,
+        "checker failure: Semantic Scholar API failed: rate_limited_or_timeout": 6,
+        "log lines about rate limits": 6
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "check_hallucinations",
+      "dataset": "iclr2026",
+      "started": "2026-12-06T11:56:07.477799Z",
+      "finished": "2026-12-06T12:41:53.567492Z",
+      "seconds": 2746.082,
+      "entries": 40,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/check_hallucinations/bin/check-hallucinations",
+        "--json",
+        "bench/.cache/compare/iclr2026.bib"
+      ],
+      "outcomes": {
+        "flagged": 7,
+        "unchecked": 33
+      },
+      "requests": {
+        "Semantic Scholar: HTTP 429": 29
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "citevet",
+      "dataset": "iclr2026",
+      "started": "2026-12-06T12:42:00.104695Z",
+      "finished": "2026-12-06T12:43:04.009019Z",
+      "seconds": 63.9,
+      "entries": 40,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "python",
+        "-m",
+        "citevet",
+        "check",
+        "bench/.cache/compare/iclr2026.bib",
+        "--format",
+        "json",
+        "--output",
+        "bench/.cache/compare/out/citevet/iclr2026.json",
+        "--quiet",
+        "--cache-path",
+        "bench/.cache/tools/citevet/http-cache.sqlite3"
+      ],
+      "outcomes": {
+        "flagged": 36,
+        "not_flagged": 4
+      },
+      "requests": {
+        "arxiv: requests": 9,
+        "crossref: requests": 40,
+        "dblp: errors": 1,
+        "dblp: requests": 1,
+        "openalex: requests": 79,
+        "openlibrary: requests": 1,
+        "semanticscholar: errors": 3,
+        "semanticscholar: requests": 7
+      },
+      "unavailable": [
+        "semanticscholar: 5 failures in a row (HTTP 429)",
+        "dblp: answered with a non-data page (likely a bot check)"
+      ]
+    },
+    {
+      "tool": "refchecker",
+      "dataset": "seeded",
+      "started": "2026-12-06T12:43:10.633178Z",
+      "finished": "2026-12-06T12:52:04.260148Z",
+      "seconds": 533.611,
+      "entries": 70,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/refchecker/bin/academic-refchecker",
+        "--paper",
+        "bench/.cache/compare/seeded.bib",
+        "--report-file",
+        "bench/.cache/compare/out/refchecker/seeded.json",
+        "--report-format",
+        "json",
+        "--cache",
+        "bench/.cache/tools/refchecker/cache"
+      ],
+      "outcomes": {
+        "flagged": 51,
+        "not_flagged": 19
+      },
+      "requests": {
+        "checker failure: DBLP API request failed": 22,
+        "checker failure: Semantic Scholar API failed: rate_limited_or_timeout": 7,
+        "log lines about rate limits": 7
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "check_hallucinations",
+      "dataset": "seeded",
+      "started": "2026-12-06T12:52:09.933456Z",
+      "finished": "2026-12-06T14:24:29.426297Z",
+      "seconds": 5539.472,
+      "entries": 70,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/check_hallucinations/bin/check-hallucinations",
+        "--json",
+        "bench/.cache/compare/seeded.bib"
+      ],
+      "outcomes": {
+        "flagged": 26,
+        "not_flagged": 5,
+        "unchecked": 39
+      },
+      "requests": {
+        "Semantic Scholar: HTTP 429": 49
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "citevet",
+      "dataset": "seeded",
+      "started": "2026-12-06T14:24:36.205068Z",
+      "finished": "2026-12-06T14:26:49.590823Z",
+      "seconds": 133.379,
+      "entries": 70,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "python",
+        "-m",
+        "citevet",
+        "check",
+        "bench/.cache/compare/seeded.bib",
+        "--format",
+        "json",
+        "--output",
+        "bench/.cache/compare/out/citevet/seeded.json",
+        "--quiet",
+        "--cache-path",
+        "bench/.cache/tools/citevet/http-cache.sqlite3"
+      ],
+      "outcomes": {
+        "flagged": 68,
+        "not_flagged": 2
+      },
+      "requests": {
+        "arxiv: requests": 2,
+        "crossref: cache hits": 1,
+        "crossref: requests": 84,
+        "datacite: requests": 10,
+        "dblp: errors": 1,
+        "dblp: requests": 1,
+        "doiorg: requests": 10,
+        "openalex: requests": 72,
+        "semanticscholar: errors": 2,
+        "semanticscholar: requests": 57
+      },
+      "unavailable": [
+        "semanticscholar: 5 failures in a row (HTTP 429)",
+        "dblp: answered with a non-data page (likely a bot check)"
+      ]
+    },
+    {
+      "tool": "hallucinator",
+      "dataset": "seeded",
+      "started": "2026-12-06T14:26:57.883751Z",
+      "finished": "2026-12-06T14:49:04.712433Z",
+      "seconds": 1326.848,
+      "entries": 70,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/hallucinator/bin/hallucinator-cli",
+        "check",
+        "--no-color",
+        "--json",
+        "bench/.cache/compare/out/hallucinator/seeded.json",
+        "--cache-path",
+        "bench/.cache/tools/hallucinator/cache.sqlite3",
+        "bench/.cache/compare/seeded.bib"
+      ],
+      "outcomes": {
+        "flagged": 51,
+        "not_flagged": 18,
+        "unchecked": 1
+      },
+      "requests": {
+        "DBLP: error": 56,
+        "Europe PMC: error": 36,
+        "Semantic Scholar: rate_limited": 32,
+        "arXiv: error": 1,
+        "arXiv: rate_limited": 24
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "check_hallucinations",
+      "dataset": "real",
+      "started": "2026-12-06T14:49:12.694583Z",
+      "finished": "2026-12-06T15:36:46.640295Z",
+      "seconds": 2853.89,
+      "entries": 120,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/check_hallucinations/bin/check-hallucinations",
+        "--json",
+        "bench/.cache/compare/real.bib"
+      ],
+      "outcomes": {
+        "flagged": 2,
+        "not_flagged": 49,
+        "unchecked": 69
+      },
+      "requests": {
+        "Semantic Scholar: HTTP 429": 20,
+        "Semantic Scholar: unreachable": 48,
+        "other": 1
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "check_hallucinations",
+      "dataset": "real",
+      "started": "2026-12-06T15:37:57.275263Z",
+      "finished": "2026-12-06T17:06:34.150798Z",
+      "seconds": 5316.837,
+      "entries": 120,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/check_hallucinations/bin/check-hallucinations",
+        "--json",
+        "bench/.cache/compare/real.bib"
+      ],
+      "outcomes": {
+        "flagged": 3,
+        "not_flagged": 70,
+        "unchecked": 47
+      },
+      "requests": {
+        "Semantic Scholar: HTTP 429": 46,
+        "Semantic Scholar: HTTP 504": 1
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "citevet",
+      "dataset": "real",
+      "started": "2026-12-06T17:06:40.839995Z",
+      "finished": "2026-12-06T17:07:58.575531Z",
+      "seconds": 77.725,
+      "entries": 120,
+      "exit_code": 1,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "python",
+        "-m",
+        "citevet",
+        "check",
+        "bench/.cache/compare/real.bib",
+        "--format",
+        "json",
+        "--output",
+        "bench/.cache/compare/out/citevet/real.json",
+        "--quiet",
+        "--cache-path",
+        "bench/.cache/tools/citevet/http-cache.sqlite3"
+      ],
+      "outcomes": {
+        "flagged": 4,
+        "not_flagged": 114,
+        "unchecked": 2
+      },
+      "requests": {
+        "arxiv: requests": 1,
+        "crossref: requests": 107,
+        "dblp: errors": 1,
+        "dblp: requests": 1,
+        "openalex: requests": 14,
+        "openlibrary: requests": 4,
+        "semanticscholar: requests": 20
+      },
+      "unavailable": [
+        "dblp: answered with a non-data page (likely a bot check)"
+      ]
+    },
+    {
+      "tool": "hallucinator",
+      "dataset": "real",
+      "started": "2026-12-06T17:08:04.650550Z",
+      "finished": "2026-12-06T17:26:14.930304Z",
+      "seconds": 1090.253,
+      "entries": 120,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/hallucinator/bin/hallucinator-cli",
+        "check",
+        "--no-color",
+        "--json",
+        "bench/.cache/compare/out/hallucinator/real.json",
+        "--cache-path",
+        "bench/.cache/tools/hallucinator/cache.sqlite3",
+        "bench/.cache/compare/real.bib"
+      ],
+      "outcomes": {
+        "flagged": 26,
+        "not_flagged": 89,
+        "unchecked": 5
+      },
+      "requests": {
+        "DBLP: error": 81,
+        "Europe PMC: error": 12,
+        "Semantic Scholar: rate_limited": 21,
+        "arXiv: rate_limited": 24
+      },
+      "unavailable": []
+    },
+    {
+      "tool": "refchecker",
+      "dataset": "real",
+      "started": "2026-12-06T17:26:19.401339Z",
+      "finished": "2026-12-06T17:32:39.475022Z",
+      "seconds": 380.065,
+      "entries": 120,
+      "exit_code": 0,
+      "exit_codes": [],
+      "cache": "emptied",
+      "timed_out": false,
+      "error": null,
+      "command": [
+        "bench/.cache/tools/refchecker/bin/academic-refchecker",
+        "--paper",
+        "bench/.cache/compare/real.bib",
+        "--report-file",
+        "bench/.cache/compare/out/refchecker/real.json",
+        "--report-format",
+        "json",
+        "--cache",
+        "bench/.cache/tools/refchecker/cache"
+      ],
+      "outcomes": {
+        "flagged": 13,
+        "not_flagged": 107
+      },
+      "requests": {
+        "checker failure: DBLP API request failed": 7
+      },
+      "unavailable": []
+    }
+  ]
+}

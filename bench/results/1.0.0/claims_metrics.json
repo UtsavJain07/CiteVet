@@ -1,0 +1,583 @@
+{
+  "version": "1.0.0",
+  "judge": {
+    "module": "citevet.claims.judge",
+    "model": "openai/gpt-oss-120b",
+    "fallback": "openai/gpt-oss-20b",
+    "prompt_sha256": "ee128f7d1426f6619230cdc1ac6416c25f8af421f95832fc5dd7a6ae24a8ae59",
+    "schema_sha256": "0e23cc6e11d6b736be891a96dee8caba139ccae4fe9d8bd2e90370d942aad853",
+    "source_sha256": "3beceefac192862dcea52cb9e06323760e29cbd3d81f3d975348ab92033ce161",
+    "max_sentences_per_call": 8,
+    "max_abstract_chars": 3000,
+    "requested": {
+      "openai/gpt-oss-120b, low, 640": 82,
+      "openai/gpt-oss-120b, low, 768": 4,
+      "openai/gpt-oss-120b, low, 1152": 6,
+      "openai/gpt-oss-120b, low, 1408": 2,
+      "openai/gpt-oss-120b, low, 1536": 2
+    },
+    "reasoning_effort": "low"
+  },
+  "definitions": {
+    "accuracy": "claims whose label is the expected one / claims",
+    "macro_f1": "mean over the three labels of F1 (0 for a label never given correctly; a label neither expected nor given is left out)",
+    "precision": "claims given a label that was expected / claims given that label",
+    "recall": "claims expected with a label that were given it / claims expected with it",
+    "abstain": "claims labelled cant_tell / claims",
+    "quotes_found": "quotes the model gave that appear verbatim in the abstract (case, whitespace, quotation marks and dashes aside) / quotes the model gave",
+    "guard_changed": "claims whose label the quote guard turned into cant_tell / claims",
+    "false_alarms": "ACCURATE citations labelled not_supported / ACCURATE citations",
+    "misses": "NOT_ACCURATE and IRRELEVANT citations labelled supported / those citations",
+    "flag_precision": "not_supported labels given to NOT_ACCURATE or IRRELEVANT citations / not_supported labels",
+    "answered_correct": "labels other than cant_tell that agree with the citation's label (supported for ACCURATE, not_supported otherwise) / labels other than cant_tell",
+    "by_evidence": "ACCURATE and NOT_ACCURATE citations by where the annotators found the evidence in the full text: in the abstract's paragraphs, or only in the body",
+    "before_guard": "the same measures on the labels the model gave, before the quote guard turned those without a usable verbatim quote into cant_tell",
+    "interval": "95% Wilson score interval"
+  },
+  "scifact": {
+    "n": 90,
+    "accuracy": {
+      "k": 68,
+      "n": 90,
+      "rate": 0.7555555555555555,
+      "low": 0.6575162887069911,
+      "high": 0.8326721693379086
+    },
+    "macro_f1": 0.7529398484115465,
+    "per_label": {
+      "supported": {
+        "expected": 30,
+        "predicted": 23,
+        "precision": {
+          "k": 20,
+          "n": 23,
+          "rate": 0.8695652173913043,
+          "low": 0.6787251772990404,
+          "high": 0.9546234090636876
+        },
+        "recall": {
+          "k": 20,
+          "n": 30,
+          "rate": 0.6666666666666666,
+          "low": 0.4878005164454384,
+          "high": 0.8076950191632386
+        },
+        "f1": 0.7547169811320755
+      },
+      "not_supported": {
+        "expected": 30,
+        "predicted": 22,
+        "precision": {
+          "k": 19,
+          "n": 22,
+          "rate": 0.8636363636363636,
+          "low": 0.6666501283342828,
+          "high": 0.9525099628594474
+        },
+        "recall": {
+          "k": 19,
+          "n": 30,
+          "rate": 0.6333333333333333,
+          "low": 0.4551356365479487,
+          "high": 0.7812607919389929
+        },
+        "f1": 0.7307692307692307
+      },
+      "cant_tell": {
+        "expected": 30,
+        "predicted": 45,
+        "precision": {
+          "k": 29,
+          "n": 45,
+          "rate": 0.6444444444444445,
+          "low": 0.4983581419637687,
+          "high": 0.7678091739578413
+        },
+        "recall": {
+          "k": 29,
+          "n": 30,
+          "rate": 0.9666666666666667,
+          "low": 0.8332960900859082,
+          "high": 0.9940914096183874
+        },
+        "f1": 0.7733333333333333
+      }
+    },
+    "confusion": {
+      "supported": {
+        "supported": 20,
+        "not_supported": 2,
+        "cant_tell": 8
+      },
+      "not_supported": {
+        "supported": 3,
+        "not_supported": 19,
+        "cant_tell": 8
+      },
+      "cant_tell": {
+        "supported": 0,
+        "not_supported": 1,
+        "cant_tell": 29
+      }
+    },
+    "abstain": {
+      "k": 45,
+      "n": 90,
+      "rate": 0.5,
+      "low": 0.3988372282354734,
+      "high": 0.6011627717645266
+    },
+    "quotes_found": {
+      "k": 45,
+      "n": 50,
+      "rate": 0.9,
+      "low": 0.7863976856252035,
+      "high": 0.9565242350681096
+    },
+    "guard_changed": {
+      "k": 5,
+      "n": 90,
+      "rate": 0.05555555555555555,
+      "low": 0.023960971616961965,
+      "high": 0.12353736221799518
+    }
+  },
+  "scifact_before_guard": {
+    "n": 90,
+    "accuracy": {
+      "k": 73,
+      "n": 90,
+      "rate": 0.8111111111111111,
+      "low": 0.7181637647568584,
+      "high": 0.8785874015586717
+    },
+    "macro_f1": 0.8092592592592593,
+    "per_label": {
+      "supported": {
+        "expected": 30,
+        "predicted": 26,
+        "precision": {
+          "k": 23,
+          "n": 26,
+          "rate": 0.8846153846153846,
+          "low": 0.7102409678828635,
+          "high": 0.9599675537638938
+        },
+        "recall": {
+          "k": 23,
+          "n": 30,
+          "rate": 0.7666666666666667,
+          "low": 0.5907167384187784,
+          "high": 0.8820761185551049
+        },
+        "f1": 0.8214285714285714
+      },
+      "not_supported": {
+        "expected": 30,
+        "predicted": 24,
+        "precision": {
+          "k": 21,
+          "n": 24,
+          "rate": 0.875,
+          "low": 0.6899611872949993,
+          "high": 0.9565566591987655
+        },
+        "recall": {
+          "k": 21,
+          "n": 30,
+          "rate": 0.7,
+          "low": 0.5212421254128504,
+          "high": 0.8333525173175619
+        },
+        "f1": 0.7777777777777778
+      },
+      "cant_tell": {
+        "expected": 30,
+        "predicted": 40,
+        "precision": {
+          "k": 29,
+          "n": 40,
+          "rate": 0.725,
+          "low": 0.5716504419378943,
+          "high": 0.8389198375233267
+        },
+        "recall": {
+          "k": 29,
+          "n": 30,
+          "rate": 0.9666666666666667,
+          "low": 0.8332960900859082,
+          "high": 0.9940914096183874
+        },
+        "f1": 0.8285714285714286
+      }
+    },
+    "confusion": {
+      "supported": {
+        "supported": 23,
+        "not_supported": 2,
+        "cant_tell": 5
+      },
+      "not_supported": {
+        "supported": 3,
+        "not_supported": 21,
+        "cant_tell": 6
+      },
+      "cant_tell": {
+        "supported": 0,
+        "not_supported": 1,
+        "cant_tell": 29
+      }
+    },
+    "abstain": {
+      "k": 40,
+      "n": 90,
+      "rate": 0.4444444444444444,
+      "low": 0.3461565562889663,
+      "high": 0.5472807354404032
+    },
+    "quotes_found": {
+      "k": 45,
+      "n": 50,
+      "rate": 0.9,
+      "low": 0.7863976856252035,
+      "high": 0.9565242350681096
+    },
+    "guard_changed": {
+      "k": 0,
+      "n": 90,
+      "rate": 0.0,
+      "low": 0.0,
+      "high": 0.04093562556432678
+    }
+  },
+  "citation_integrity": {
+    "n": 60,
+    "counts": {
+      "ACCURATE": {
+        "supported": 11,
+        "not_supported": 0,
+        "cant_tell": 19
+      },
+      "NOT_ACCURATE": {
+        "supported": 5,
+        "not_supported": 2,
+        "cant_tell": 11
+      },
+      "IRRELEVANT": {
+        "supported": 1,
+        "not_supported": 0,
+        "cant_tell": 11
+      }
+    },
+    "false_alarms": {
+      "k": 0,
+      "n": 30,
+      "rate": 0.0,
+      "low": 0.0,
+      "high": 0.11351339317396876
+    },
+    "misses": {
+      "k": 6,
+      "n": 30,
+      "rate": 0.2,
+      "low": 0.0950510717728987,
+      "high": 0.3730569641314825
+    },
+    "misses_by_label": {
+      "NOT_ACCURATE": {
+        "k": 5,
+        "n": 18,
+        "rate": 0.2777777777777778,
+        "low": 0.12499753379553993,
+        "high": 0.5087265656029746
+      },
+      "IRRELEVANT": {
+        "k": 1,
+        "n": 12,
+        "rate": 0.08333333333333333,
+        "low": 0.014865094404917095,
+        "high": 0.35387991114111694
+      }
+    },
+    "abstain": {
+      "k": 41,
+      "n": 60,
+      "rate": 0.6833333333333333,
+      "low": 0.5576623297382323,
+      "high": 0.7869413244763347
+    },
+    "abstain_by_label": {
+      "ACCURATE": {
+        "k": 19,
+        "n": 30,
+        "rate": 0.6333333333333333,
+        "low": 0.4551356365479487,
+        "high": 0.7812607919389929
+      },
+      "NOT_ACCURATE": {
+        "k": 11,
+        "n": 18,
+        "rate": 0.6111111111111112,
+        "low": 0.3861904160223791,
+        "high": 0.7969475342783638
+      },
+      "IRRELEVANT": {
+        "k": 11,
+        "n": 12,
+        "rate": 0.9166666666666666,
+        "low": 0.646120088858883,
+        "high": 0.9851349055950829
+      }
+    },
+    "flag_precision": {
+      "k": 2,
+      "n": 2,
+      "rate": 1.0,
+      "low": 0.34238022750665303,
+      "high": 1.0
+    },
+    "answered_correct": {
+      "k": 13,
+      "n": 19,
+      "rate": 0.6842105263157895,
+      "low": 0.46010407675327475,
+      "high": 0.8463562091220773
+    },
+    "by_evidence": {
+      "ACCURATE/abstract": {
+        "supported": 7,
+        "not_supported": 0,
+        "cant_tell": 7
+      },
+      "ACCURATE/body": {
+        "supported": 4,
+        "not_supported": 0,
+        "cant_tell": 12
+      },
+      "NOT_ACCURATE/abstract": {
+        "supported": 3,
+        "not_supported": 1,
+        "cant_tell": 5
+      },
+      "NOT_ACCURATE/body": {
+        "supported": 2,
+        "not_supported": 1,
+        "cant_tell": 6
+      }
+    },
+    "by_type": {
+      "CONTRADICT": {
+        "supported": 2,
+        "not_supported": 1,
+        "cant_tell": 3
+      },
+      "MISQUOTE": {
+        "supported": 1,
+        "not_supported": 1,
+        "cant_tell": 1
+      },
+      "NOT_SUBSTANTIATE": {
+        "supported": 1,
+        "not_supported": 0,
+        "cant_tell": 7
+      },
+      "OVERSIMPLIFY": {
+        "supported": 1,
+        "not_supported": 0,
+        "cant_tell": 0
+      }
+    },
+    "quotes_found": {
+      "k": 19,
+      "n": 19,
+      "rate": 1.0,
+      "low": 0.8318207759473837,
+      "high": 1.0
+    },
+    "guard_changed": {
+      "k": 0,
+      "n": 60,
+      "rate": 0.0,
+      "low": 0.0,
+      "high": 0.06017185214208986
+    }
+  },
+  "citation_integrity_before_guard": {
+    "n": 60,
+    "counts": {
+      "ACCURATE": {
+        "supported": 11,
+        "not_supported": 0,
+        "cant_tell": 19
+      },
+      "NOT_ACCURATE": {
+        "supported": 5,
+        "not_supported": 2,
+        "cant_tell": 11
+      },
+      "IRRELEVANT": {
+        "supported": 1,
+        "not_supported": 0,
+        "cant_tell": 11
+      }
+    },
+    "false_alarms": {
+      "k": 0,
+      "n": 30,
+      "rate": 0.0,
+      "low": 0.0,
+      "high": 0.11351339317396876
+    },
+    "misses": {
+      "k": 6,
+      "n": 30,
+      "rate": 0.2,
+      "low": 0.0950510717728987,
+      "high": 0.3730569641314825
+    },
+    "misses_by_label": {
+      "NOT_ACCURATE": {
+        "k": 5,
+        "n": 18,
+        "rate": 0.2777777777777778,
+        "low": 0.12499753379553993,
+        "high": 0.5087265656029746
+      },
+      "IRRELEVANT": {
+        "k": 1,
+        "n": 12,
+        "rate": 0.08333333333333333,
+        "low": 0.014865094404917095,
+        "high": 0.35387991114111694
+      }
+    },
+    "abstain": {
+      "k": 41,
+      "n": 60,
+      "rate": 0.6833333333333333,
+      "low": 0.5576623297382323,
+      "high": 0.7869413244763347
+    },
+    "abstain_by_label": {
+      "ACCURATE": {
+        "k": 19,
+        "n": 30,
+        "rate": 0.6333333333333333,
+        "low": 0.4551356365479487,
+        "high": 0.7812607919389929
+      },
+      "NOT_ACCURATE": {
+        "k": 11,
+        "n": 18,
+        "rate": 0.6111111111111112,
+        "low": 0.3861904160223791,
+        "high": 0.7969475342783638
+      },
+      "IRRELEVANT": {
+        "k": 11,
+        "n": 12,
+        "rate": 0.9166666666666666,
+        "low": 0.646120088858883,
+        "high": 0.9851349055950829
+      }
+    },
+    "flag_precision": {
+      "k": 2,
+      "n": 2,
+      "rate": 1.0,
+      "low": 0.34238022750665303,
+      "high": 1.0
+    },
+    "answered_correct": {
+      "k": 13,
+      "n": 19,
+      "rate": 0.6842105263157895,
+      "low": 0.46010407675327475,
+      "high": 0.8463562091220773
+    },
+    "by_evidence": {
+      "ACCURATE/abstract": {
+        "supported": 7,
+        "not_supported": 0,
+        "cant_tell": 7
+      },
+      "ACCURATE/body": {
+        "supported": 4,
+        "not_supported": 0,
+        "cant_tell": 12
+      },
+      "NOT_ACCURATE/abstract": {
+        "supported": 3,
+        "not_supported": 1,
+        "cant_tell": 5
+      },
+      "NOT_ACCURATE/body": {
+        "supported": 2,
+        "not_supported": 1,
+        "cant_tell": 6
+      }
+    },
+    "by_type": {
+      "CONTRADICT": {
+        "supported": 2,
+        "not_supported": 1,
+        "cant_tell": 3
+      },
+      "MISQUOTE": {
+        "supported": 1,
+        "not_supported": 1,
+        "cant_tell": 1
+      },
+      "NOT_SUBSTANTIATE": {
+        "supported": 1,
+        "not_supported": 0,
+        "cant_tell": 7
+      },
+      "OVERSIMPLIFY": {
+        "supported": 1,
+        "not_supported": 0,
+        "cant_tell": 0
+      }
+    },
+    "quotes_found": {
+      "k": 19,
+      "n": 19,
+      "rate": 1.0,
+      "low": 0.8318207759473837,
+      "high": 1.0
+    },
+    "guard_changed": {
+      "k": 0,
+      "n": 60,
+      "rate": 0.0,
+      "low": 0.0,
+      "high": 0.06017185214208986
+    }
+  },
+  "cost": {
+    "scifact": {
+      "claims": 90,
+      "batches": 86,
+      "requests": 0,
+      "cache_hits": 86,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "reasoning_tokens": 0,
+      "models": {
+        "openai/gpt-oss-120b": 90
+      }
+    },
+    "citation_integrity": {
+      "claims": 60,
+      "batches": 10,
+      "requests": 0,
+      "cache_hits": 10,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "reasoning_tokens": 0,
+      "models": {
+        "openai/gpt-oss-120b": 60
+      }
+    }
+  }
+}
