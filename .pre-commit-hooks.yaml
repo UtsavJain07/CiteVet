@@ -2,13 +2,15 @@
   name: CiteVet
   description: Check the references in .bib files against scholarly databases.
   # pre-commit passes several files at once and `citevet check` reads one, so each file gets
-  # its own `citevet check --quiet` run; the hook fails when any run does. Arguments from
-  # `args` that do not name a file are passed to every run.
+  # its own `citevet check --quiet` run; the hook fails when any run does. pre-commit passes
+  # only names ending in .bib (see `files`), after the arguments from `args`: those are the
+  # files, and every other argument goes to every run, even one that names a file, such as
+  # the value of --cache-path.
   entry: >-
-    python -c "import os, subprocess, sys;
+    python -c "import subprocess, sys;
     args = sys.argv[1:];
-    files = [arg for arg in args if os.path.isfile(arg)];
-    options = [arg for arg in args if not os.path.isfile(arg)];
+    files = [arg for arg in args if arg.endswith('.bib')];
+    options = [arg for arg in args if not arg.endswith('.bib')];
     codes = [subprocess.call([sys.executable, '-m', 'citevet', 'check', '--quiet', *options, '--', path]) for path in files];
     sys.exit(max(codes, default=0))"
   language: python
