@@ -1,6 +1,6 @@
 [project]
 name = "citevet"
-version = "0.6.0"
+version = "1.0.0"
 description = "Find invented and incorrect references in papers and .bib files, with evidence for every verdict."
 readme = "README.md"
 license = "MIT"
@@ -9,7 +9,7 @@ authors = [{ name = "Utsav Jain" }]
 requires-python = ">=3.12"
 keywords = ["citations", "bibtex", "references", "crossref", "openalex", "research-integrity"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
