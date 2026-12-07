@@ -492,11 +492,13 @@ def test_join_lines_agrees_with_joining_line_by_line(lines: list[str]) -> None:
     ids=["entry-ends", "no-ends", "link", "hyphens"],
 )
 def test_long_entries_are_split_and_joined_quickly(line: str, count: int) -> None:
+    # About 1.5 seconds for 100,000 lines on a laptop and twice that on a CI machine: the limit
+    # leaves room for a slow machine, and time quadratic in the number of lines would exceed it.
     lines = [line] * count
     started = time.perf_counter()
     entry_texts(lines, "author_year")
     join_lines(lines)
-    assert time.perf_counter() - started < 2
+    assert time.perf_counter() - started < 10
 
 
 # --- References -----------------------------------------------------------------------------------

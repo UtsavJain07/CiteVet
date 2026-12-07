@@ -782,19 +782,20 @@ def test_many_unclosed_groups_finish_quickly(
     preamble, body = (hostile, "") if in_preamble else ("", hostile)
     started = time.monotonic()
     result = read(tmp_path, "Text \\cite{a}.\n\n" + body, preamble)
-    assert time.monotonic() - started < 5
+    assert time.monotonic() - started < 10
     assert result.citations[0].keys == ["a"]
 
 
 def test_many_citations_in_one_long_file_are_located_quickly(tmp_path: Path) -> None:
     # The line of each citation was counted from the start of its file: time quadratic in the
-    # length of the file (40,000 citations took over 3 seconds).
-    body = "A claim \\cite{a}.\n" * 60_000
+    # length of the file (40,000 citations took over 3 seconds, so these would take about 27).
+    # Read in linear time they take about 2 seconds, twice that on a slow machine.
+    body = "A claim \\cite{a}.\n" * 120_000
     started = time.monotonic()
     result = read(tmp_path, body)
-    assert time.monotonic() - started < 5
-    assert len(result.citations) == 60_000
-    assert result.citations[-1].location.line == 60_003
+    assert time.monotonic() - started < 12
+    assert len(result.citations) == 120_000
+    assert result.citations[-1].location.line == 120_003
 
 
 def test_environments_close_at_their_own_end_when_nested(tmp_path: Path) -> None:

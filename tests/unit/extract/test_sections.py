@@ -724,7 +724,7 @@ def test_line_tests_take_time_in_proportion_to_the_line(test: object, text: str)
 def test_many_lines_that_each_start_a_list_are_read_quickly() -> None:
     started = time.perf_counter()
     assert find_references([page(*["1. x"] * 100_000)]) is None
-    assert time.perf_counter() - started < 4
+    assert time.perf_counter() - started < 8
 
 
 _END_TEXT = st.text(alphabet="0123456789-–— .,;()/:abwxdoihtpsrvAWD", max_size=50)
