@@ -441,6 +441,40 @@ def test_files_outside_the_folder_are_refused(tmp_path: Path) -> None:
     assert all("outside the document's folder" in warning for warning in result.warnings)
 
 
+def test_hidden_and_non_tex_files_are_not_read(tmp_path: Path) -> None:
+    main = write(
+        tmp_path,
+        {
+            "main.tex": document(
+                "Prior work \\cite{a} \\input{.git/config}\n\\input{.env}\n\\input{notes.txt}\n"
+                "\\input{secrets}\n\\input{.hidden/part}\n\\input{link}\n\\input{fig.pgf}\n"
+                "\\input{table.ltx}"
+            ),
+            ".git/config": "[http]\n\textraheader = AUTHORIZATION: basic FAKE_TOKEN\n",
+            ".env": "GROQ_API_KEY=FAKE_KEY\n",
+            "notes.txt": "Private note \\cite{n}.\n",
+            "secrets": "Secret \\cite{s}.\n",
+            ".hidden/part.tex": "Hidden part \\cite{h}.\n",
+            "fig.pgf": "Figure text \\cite{f}.\n",
+            "table.ltx": "Table text \\cite{t}.\n",
+        },
+    )
+    (tmp_path / "link.tex").symlink_to(tmp_path / ".env")
+    result = citations_from_tex(main)
+    sentences = " ".join(c.sentence for c in result.citations)
+    assert "FAKE" not in sentences
+    assert [c.keys for c in result.citations] == [["a"], ["f"], ["t"]]
+    assert result.files == ["main.tex", "fig.pgf", "table.ltx"]
+    assert result.warnings == [
+        "Skipped \\input{.git/config} in main.tex: hidden files and folders are not read.",
+        "Skipped \\input{.env} in main.tex: hidden files and folders are not read.",
+        "Skipped \\input{notes.txt} in main.tex: not a TeX file.",
+        "Skipped \\input{secrets} in main.tex: not a TeX file.",
+        "Skipped \\input{.hidden/part} in main.tex: hidden files and folders are not read.",
+        "Skipped \\input{link} in main.tex: hidden files and folders are not read.",
+    ]
+
+
 def test_missing_and_self_including_files_are_skipped_with_a_warning(tmp_path: Path) -> None:
     main = write(
         tmp_path,
@@ -511,6 +545,19 @@ def test_bibliography_files_are_located(tmp_path: Path) -> None:
     ]
 
 
+def test_hidden_and_non_bib_bibliography_files_are_not_read(tmp_path: Path) -> None:
+    (tmp_path / ".private").mkdir()
+    (tmp_path / ".private" / "refs.bib").write_text("@misc{a, title={A}}\n", encoding="utf-8")
+    (tmp_path / ".env").write_text("@misc{b, title={B}}\n", encoding="utf-8")
+    (tmp_path / "refs.txt").write_text("@misc{c, title={C}}\n", encoding="utf-8")
+    preamble = (
+        "\\addbibresource{.private/refs.bib}\n\\addbibresource{.env}\n\\addbibresource{refs.txt}"
+    )
+    result = read(tmp_path, "Text \\cite{a}.", preamble)
+    assert result.bib_files == []
+    assert result.missing_bib_files == [".private/refs.bib", ".env", "refs.txt"]
+
+
 def test_bibitems_are_read_as_printed_references(tmp_path: Path) -> None:
     body = "\n".join(
         [
@@ -566,6 +613,38 @@ def test_bbl_file_named_after_the_main_file_is_read(tmp_path: Path) -> None:
     assert [(ref.key, ref.raw) for ref in result.bibitems] == [("a", "A. Author. A title. 2020.")]
     assert result.bibitems[0].location is not None
     assert result.bibitems[0].location.file == "main.bbl"
+
+
+@pytest.mark.parametrize(
+    ("target", "problem"),
+    [
+        pytest.param(".private/notes.txt", "hidden files and folders are not read", id="hidden"),
+        pytest.param("notes.txt", "not a TeX file", id="not-tex"),
+        pytest.param("../outside.bbl", "outside the document's folder", id="outside"),
+    ],
+)
+def test_bbl_file_named_after_the_main_file_follows_the_include_rules(
+    tmp_path: Path, target: str, problem: str
+) -> None:
+    bibliography = (
+        "\\begin{thebibliography}{1}\n\\bibitem{a} SECRET-TOKEN from a file not to read.\n"
+        "\\end{thebibliography}\n"
+    )
+    project = tmp_path / "project"
+    main = write(
+        project,
+        {
+            "main.tex": document("Text \\cite{a}."),
+            ".private/notes.txt": bibliography,
+            "notes.txt": bibliography,
+        },
+    )
+    (tmp_path / "outside.bbl").write_text(bibliography, encoding="utf-8")
+    (project / "main.bbl").symlink_to(project / target)
+    result = citations_from_tex(main)
+    assert result.bibitems == []
+    assert result.warnings == [f"Skipped main.bbl: {problem}."]
+    assert [c.sentence for c in result.citations] == ["Text [a]."]
 
 
 # --- The fixture paper ----------------------------------------------------------------------------
@@ -624,3 +703,126 @@ def test_deep_nesting_and_unclosed_groups_finish_quickly(tmp_path: Path) -> None
     result = read(tmp_path, body)
     assert time.monotonic() - started < 10
     assert ["z"] in [c.keys for c in result.citations]
+
+
+def test_many_document_begins_after_an_open_brace_finish_quickly(tmp_path: Path) -> None:
+    main = write(tmp_path, {"main.tex": "{" + "\\begin{document}" * 8000 + "\nText \\cite{a}.\n"})
+    started = time.monotonic()
+    citations_from_tex(main)
+    assert time.monotonic() - started < 2
+
+
+def test_many_unclosed_environments_finish_quickly(tmp_path: Path) -> None:
+    body = "\\begin{foo}x " * 8000 + "\\end{bar} Text \\cite{a}."
+    started = time.monotonic()
+    result = read(tmp_path, body)
+    assert time.monotonic() - started < 2
+    assert [c.keys for c in result.citations] == [["a"]]
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        pytest.param("\\begin{verbatim}", id="verbatim"),
+        pytest.param("\\begin{comment}", id="comment"),
+        pytest.param("\\(", id="inline-math"),
+        pytest.param("\\[", id="display-math"),
+    ],
+)
+def test_many_unclosed_verbatim_environments_and_math_finish_quickly(
+    tmp_path: Path, opening: str
+) -> None:
+    # Each opening sought its end to the end of the text, which took quadratic time: 80,000
+    # unclosed verbatim environments (1.3 MB) took about 20 seconds.
+    body = "Text \\cite{a}.\n\n" + opening * 80_000
+    started = time.monotonic()
+    result = read(tmp_path, body)
+    assert time.monotonic() - started < 5
+    assert [c.keys for c in result.citations] == [["a"]]
+
+
+def test_many_verb_commands_without_their_delimiter_finish_quickly(tmp_path: Path) -> None:
+    # Each \\verb sought its delimiter, and the line's end, to the end of the text: 60,000 of
+    # them with a delimiter of their own (360 KB on one line) took about 7 seconds.
+    body = "Text \\cite{a}.\n\n" + "".join("\\verb" + chr(0x10000 + i) for i in range(60_000))
+    started = time.monotonic()
+    result = read(tmp_path, body)
+    assert time.monotonic() - started < 2
+    assert [c.keys for c in result.citations] == [["a"]]
+
+
+def test_a_verb_longer_than_the_limit_is_read_as_text(tmp_path: Path) -> None:
+    short = read(tmp_path, "\\verb|\\cite{b}| Text \\cite{a}.")
+    assert [c.keys for c in short.citations] == [["a"]]
+    padding = "x" * 2_100
+    long = read(tmp_path, f"\\verb|{padding} \\cite{{b}}| Text \\cite{{a}}.")
+    assert [c.keys for c in long.citations] == [["b"], ["a"]]
+
+
+@pytest.mark.parametrize(
+    ("opening", "in_preamble"),
+    [
+        pytest.param("\\footnote{", False, id="footnote"),
+        pytest.param("\\cite{", False, id="cite"),
+        pytest.param("\\label{", False, id="label"),
+        pytest.param("\\footnote{" * 1000 + "}" * 1000, False, id="nested-closed"),
+        pytest.param("\\item[", False, id="option"),
+        pytest.param("\\item[{}", False, id="option-with-groups"),
+        pytest.param("\\newcommand{", True, id="definition"),
+        pytest.param("\\bibliography{", True, id="bibliography"),
+    ],
+)
+def test_many_unclosed_groups_finish_quickly(
+    tmp_path: Path, opening: str, in_preamble: bool
+) -> None:
+    # Each opening was scanned for its end up to 20,000 characters (2,000 for an optional
+    # argument), so a megabyte of them took up to minutes: 100,000 unclosed footnotes about 60
+    # seconds.
+    hostile = opening * (1_000_000 // len(opening))
+    preamble, body = (hostile, "") if in_preamble else ("", hostile)
+    started = time.monotonic()
+    result = read(tmp_path, "Text \\cite{a}.\n\n" + body, preamble)
+    assert time.monotonic() - started < 5
+    assert result.citations[0].keys == ["a"]
+
+
+def test_many_citations_in_one_long_file_are_located_quickly(tmp_path: Path) -> None:
+    # The line of each citation was counted from the start of its file: time quadratic in the
+    # length of the file (40,000 citations took over 3 seconds).
+    body = "A claim \\cite{a}.\n" * 60_000
+    started = time.monotonic()
+    result = read(tmp_path, body)
+    assert time.monotonic() - started < 5
+    assert len(result.citations) == 60_000
+    assert result.citations[-1].location.line == 60_003
+
+
+def test_environments_close_at_their_own_end_when_nested(tmp_path: Path) -> None:
+    body = (
+        "\\begin{quote}Outer \\begin{quote}inner \\cite{a}.\\end{quote} more \\cite{b}."
+        "\\end{quote}\n\n\\begin{figure}\\caption{A figure \\cite{c}.}\\end{figure}\n\n"
+        "\\begin{figure}\\begin{figure}\\caption{Nested \\cite{d}.}\\end{figure}\\end{figure}"
+    )
+    assert [keys for _, keys in cited(tmp_path, body)] == [["a"], ["b"], ["c"], ["d"]]
+
+
+def test_a_macro_that_repeats_a_long_argument_is_not_built(tmp_path: Path) -> None:
+    preamble = "\\newcommand{\\x}[1]{" + "#1" * 9990 + "}"
+    body = "See \\cite{a}. \\x{" + "word " * 3990 + "}\n\nAfter \\cite{b}."
+    started = time.monotonic()
+    result = read(tmp_path, body, preamble)
+    assert time.monotonic() - started < 2
+    assert [c.keys for c in result.citations] == [["a"], ["b"]]
+    assert "word" not in " ".join(c.sentence for c in result.citations)
+
+
+def test_the_expansion_budget_is_shared_by_bibliography_entries(tmp_path: Path) -> None:
+    preamble = "\\newcommand{\\x}[1]{" + "#1" * 50 + "}"
+    items = "".join(
+        f"\\bibitem{{k{index}}} A. Author. \\x{{{'y' * 19000}}}\n" for index in range(60)
+    )
+    body = f"See \\cite{{k0}}.\n\\begin{{thebibliography}}{{9}}\n{items}\\end{{thebibliography}}"
+    started = time.monotonic()
+    result = read(tmp_path, body, preamble)
+    assert time.monotonic() - started < 5
+    assert len(result.bibitems) == 60

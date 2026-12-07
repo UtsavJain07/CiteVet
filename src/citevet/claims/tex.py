@@ -1,9 +1,9 @@
 r"""Citing sentences from LaTeX sources.
 
 :func:`citations_from_tex` reads a main ``.tex`` file and the files it pulls in with ``\input``,
-``\include``, ``\subfile`` and ``\import``. Those must lie in the main file's folder, and the
-total read is capped. Comments are removed (an escaped ``\%`` stays), and the body of the
-document becomes plain text:
+``\include``, ``\subfile`` and ``\import``. Those must be TeX files (``.tex``, ``.bbl``...) in the
+main file's folder, outside hidden folders such as ``.git``, and the total read is capped.
+Comments are removed (an escaped ``\%`` stays), and the body of the document becomes plain text:
 
 - citation commands become ``[key1, key2]`` (with their notes: ``[see key, p. 3]``);
 - math becomes ``[math]``, except short inline expressions such as ``$92.3\%$`` or ``$k=5$``,
@@ -22,13 +22,15 @@ file named after the main file) is read as printed references.
 from __future__ import annotations
 
 import bisect
-import functools
 import logging
 import os
 import re
 import unicodedata
+from array import array
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -54,6 +56,9 @@ MATH = "[math]"
 REF = "[ref]"
 """What a cross-reference to a figure, table, section or equation is written as."""
 
+_TEX_SUFFIXES = frozenset({".tex", ".ltx", ".latex", ".bbl", ".pgf", ".tikz"})
+"""What an included file may be: TeX sources, a bibliography written out by BibTeX, and the
+figures that LaTeX reads as code."""
 _MAX_NESTING = 64
 """Environments nested deeper than this are left out, which keeps hostile input from
 exhausting the stack."""
@@ -62,6 +67,8 @@ _MAX_EXPANDED_CHARS = 1_000_000
 _MAX_ARGUMENT_CHARS = 20_000
 _MAX_KEYS_CHARS = 5_000
 _MAX_OPTION_CHARS = 2_000
+_MAX_VERB_CHARS = 2_000
+"""The longest ``\\verb`` text read; a longer one is read as ordinary text."""
 _SIMPLE_MATH_CHARS = 40
 
 # --- Commands -------------------------------------------------------------------------------------
@@ -638,10 +645,13 @@ _CITE_COMMAND_RE = re.compile(
 )
 _SPECIAL_RE = re.compile(r"[\\{}$~\n&]|--|``|''")
 _BRACES_RE = re.compile(r"\\.|[{}]", re.DOTALL)
-_BRACKETS_RE = re.compile(r"\\.|[{}\]]", re.DOTALL)
+# The next brace or ``]`` that is not escaped (``\{``). The text before it, escapes included, is
+# passed over inside the regex, and the possessive repeats keep a match that fails linear.
+_GROUP_TOKEN_RE = re.compile(r"(?:[^\\{}\]]++|\\.)*+([{}\]])", re.DOTALL)
 _DOLLARS_RE = re.compile(r"\\.|\$|\n[^\S\n]*\n", re.DOTALL)
 _SPACES_RE = re.compile(r"\s+")
 _ENVIRONMENT_NAME_RE = re.compile(r"[^\S\n]*\{([^{}\n]*)\}")
+_ENVIRONMENT_COMMAND_RE = re.compile(r"\\(begin|end)\s*\{([^{}\n]*)\}")
 _CONDITIONAL_RE = re.compile(r"\\(if[a-zA-Z@]*|fi)(?![a-zA-Z@])")
 _CAPTION_RE = re.compile(
     r"\\(caption|subcaption|captionof|subcaptionbox|sidecaption)(?![A-Za-z@])\*?"
@@ -679,6 +689,7 @@ _COMMENT_RE = re.compile(
     r"(\\(?:url|href|path|nolinkurl)\s*\{[^{}\n]*\})|((?<!\\)(?:\\\\)*)%[^\n]*"
 )
 _LINE_BREAKS_RE = re.compile(r"\r\n?")
+_NEWLINE_RE = re.compile(r"\n")
 
 
 # --- Reading the files ----------------------------------------------------------------------------
@@ -693,6 +704,9 @@ class _Source:
     """Offset in :attr:`text` at which each piece starts."""
     origins: list[tuple[str, int]]
     """The file each piece came from and the 1-based line it starts on."""
+    breaks: array[int]
+    """Offset of each line break in :attr:`text`. Lines are counted by bisection: counted along
+    the text, each citation of a long file took time in proportion to its offset."""
 
     def locate(self, offset: int) -> tuple[str, int]:
         """The file and 1-based line of ``text[offset]``."""
@@ -700,7 +714,8 @@ class _Source:
         if not self.origins:
             return "", 1
         file, line = self.origins[index]
-        return file, line + self.text.count("\n", self.starts[index], offset)
+        before = bisect.bisect_left(self.breaks, offset)
+        return file, line + before - bisect.bisect_left(self.breaks, self.starts[index])
 
 
 class _Reader:
@@ -721,7 +736,9 @@ class _Reader:
         self._stack: list[Path] = []
 
     def source(self) -> _Source:
-        return _Source("".join(self._parts), self._starts, self._origins)
+        text = "".join(self._parts)
+        breaks = array("q", (match.start() for match in _NEWLINE_RE.finditer(text)))
+        return _Source(text, self._starts, self._origins, breaks)
 
     def read_main(self, path: Path, display: str) -> None:
         resolved = path.resolve()
@@ -735,9 +752,15 @@ class _Reader:
         self.remaining -= len(data)
         self._add(resolved, data, display, depth=0, body_only=False)
 
-    def read_extra(self, path: Path) -> bool:
-        """Read one more file of the folder (a ``.bbl`` file) after the document; False if it
-        cannot be read within the budget."""
+    def read_extra(self, name: str) -> bool:
+        """Read one more file of the folder (a ``.bbl`` file) after the document, under the
+        rules for included files; False if there is none, or it is refused (with a warning) or
+        past the budget."""
+        path, problem = self._check(self.root / name)
+        if path is None:
+            if problem:
+                self.warnings.append(f"Skipped {name}: {problem}.")
+            return False
         display = path.relative_to(self.root).as_posix()
         data = self._load(path, display, display)
         if data is None:
@@ -824,35 +847,54 @@ class _Reader:
 
     def _resolve(self, name: str, folder: Path) -> tuple[Path | None, str]:
         """The file an include command names: relative to the main file's folder (as LaTeX
-        reads it), else to the including file's folder; never outside the main folder."""
+        reads it), else to the including file's folder; never outside the main folder, never
+        in a hidden folder or a hidden file (``.git/config``, ``.env``), and only a TeX file:
+        what is read can end up in a report and, with the claim check, be sent to a model."""
         name = name.strip().strip('"')
         if not name:
             return None, "no file name"
         candidates = [name] if name.endswith(".tex") else [f"{name}.tex", name]
-        outside = False
+        problem = "file not found"
         for base in dict.fromkeys((self.root, folder)):
             for candidate in candidates:
-                target = _inside(self.root, base / candidate)
-                if target is None:
-                    outside = outside or _escapes(self.root, base / candidate)
-                    continue
-                if target.is_file():
+                target, refused = self._check(base / candidate)
+                if target is not None:
                     return target, ""
-        return None, "outside the document's folder" if outside else "file not found"
+                problem = refused or problem
+        return None, problem
+
+    def _check(self, path: Path) -> tuple[Path | None, str]:
+        """``path`` resolved, if it may be read; else None and why not ("" if there is no such
+        file)."""
+        target = _inside(self.root, path)
+        if target is None:
+            return None, "outside the document's folder" if _escapes(self.root, path) else ""
+        if not target.is_file():
+            return None, ""
+        if _hidden(self.root, target):
+            return None, "hidden files and folders are not read"
+        if target.suffix.lower() not in _TEX_SUFFIXES:
+            return None, "not a TeX file"
+        return target, ""
 
 
 def _document_body(text: str) -> tuple[int, int] | None:
     r"""Start and end of the document body: from the first ``\begin{document}`` outside any
     braces (not the one in a macro such as ``\def\bdoc{\begin{document}}``) to the last
-    ``\end{document}``. None when the text has no ``\begin{document}``."""
+    ``\end{document}``. None when the text has no ``\begin{document}``.
+
+    The braces are counted in one pass, carried from each ``\begin{document}`` to the next, so
+    a text of many of them is not read again for each."""
+    depth = 0
+    counted = 0
     for begin in _BEGIN_DOCUMENT_RE.finditer(text):
-        depth = 0
-        for match in _BRACES_RE.finditer(text, 0, begin.start()):
+        for match in _BRACES_RE.finditer(text, counted, begin.start()):
             piece = match.group()
             if piece == "{":
                 depth += 1
             elif piece == "}":
                 depth = max(0, depth - 1)
+        counted = begin.start()
         if depth == 0:
             ends = [match.start() for match in _END_DOCUMENT_RE.finditer(text, begin.end())]
             return begin.end(), ends[-1] if ends else len(text)
@@ -897,6 +939,12 @@ def _escapes(root: Path, path: Path) -> bool:
         return False
 
 
+def _hidden(root: Path, path: Path) -> bool:
+    """Whether ``path`` (resolved, inside ``root``) is a hidden file or lies in a hidden folder
+    below ``root``."""
+    return any(part.startswith(".") for part in path.relative_to(root).parts)
+
+
 def _decode(data: bytes, display: str, warnings: list[str]) -> str:
     try:
         text = data.decode("utf-8-sig")
@@ -929,36 +977,150 @@ def _skip_space(text: str, position: int, end: int) -> int:
     return position
 
 
+class _Groups:
+    """The braces and ``]`` of a text, read in one pass, so that where a group or an optional
+    argument closes is looked up instead of scanned for from each opening: scans that never
+    closed ran to their limit at every opening, so a text of unclosed openings took their number
+    times the limit.
+
+    The tokens are read from the start of the text. A scan from an opening reads the same tokens
+    after it, as an escape (``\\{``) is at most two characters long; when the opening is itself
+    the end of an escape, only the opening differs, and the depth after the tokens before it
+    still gives the one at which its group closes."""
+
+    def __init__(self, text: str) -> None:
+        code = "i" if len(text) < 2**31 else "q"
+        # Token 0 stands for the start of the text, at depth 0.
+        self._positions = array(code, [-1])
+        depths = array(code, [0])
+        brackets = bytearray(1)
+        depth = 0
+        position = 0
+        while (match := _GROUP_TOKEN_RE.match(text, position)) is not None:
+            piece = match.group(1)
+            if piece == "{":
+                depth += 1
+            elif piece == "}":
+                depth -= 1
+            self._positions.append(match.start(1))
+            depths.append(depth)
+            brackets.append(piece == "]")
+            position = match.end()
+        # From the last token back: the nearest token on the right at each depth, and the
+        # nearest ``]``. The depth moves one step at a time, so the first token after another
+        # at a lower depth is a ``}`` one step lower.
+        low = min(depths)
+        nearest = array(code, [-1]) * (max(depths) - low + 2)
+        nearest_bracket = array(code, nearest)
+        self._bracket = array(code, [-1]) * len(depths)
+        for index in range(len(depths) - 1, -1, -1):
+            level = depths[index] - low + 1
+            closing = nearest[level - 1]
+            bracket = nearest_bracket[level]
+            if bracket >= 0 and (closing < 0 or bracket < closing):
+                self._bracket[index] = bracket
+            # The depth is not read again, so its place holds the closing: a text of braces
+            # only needs one array less.
+            depths[index] = closing
+            nearest[level] = index
+            if brackets[index]:
+                nearest_bracket[level] = index
+        self._closing = depths
+        """For each token, the first token after it at a lower depth: the ``}`` that closes the
+        group it is in."""
+
+    def group_end(self, start: int, end: int) -> int:
+        """Index of the ``}`` closing the ``{`` at ``start``, if it is before ``end``; else -1."""
+        closing = self._closing[bisect.bisect_right(self._positions, start) - 1]
+        if closing < 0 or self._positions[closing] >= end:
+            return -1
+        return self._positions[closing]
+
+    def bracket_end(self, start: int, end: int) -> int:
+        """Index of the first ``]`` after ``start`` at the depth of ``start``, if it is before
+        ``end`` and before the group around ``start`` closes; else -1."""
+        bracket = self._bracket[bisect.bisect_right(self._positions, start) - 1]
+        if bracket < 0 or self._positions[bracket] >= end:
+            return -1
+        return self._positions[bracket]
+
+
+class _TextIndex:
+    """What is looked up in one text instead of being scanned for each time: where its groups
+    close, and where given strings occur."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self._groups: _Groups | None = None
+        self._places: dict[str, array[int]] = {}
+
+    def groups(self) -> _Groups:
+        if self._groups is None:
+            self._groups = _Groups(self.text)
+        return self._groups
+
+    def find(self, needle: str, start: int, end: int) -> int:
+        """``text.find(needle, start, end)``. An environment or math that is never closed would
+        otherwise be sought to the end of the text again from each of its openings."""
+        places = self._places.get(needle)
+        if places is None:
+            places = array("q")
+            place = self.text.find(needle)
+            while place >= 0:
+                places.append(place)
+                place = self.text.find(needle, place + 1)
+            self._places[needle] = places
+        found = bisect.bisect_left(places, start)
+        if found == len(places) or places[found] + len(needle) > end:
+            return -1
+        return places[found]
+
+
+class _Indexes:
+    """The indexes of the texts read in one block of :func:`_indexing`, by text."""
+
+    def __init__(self) -> None:
+        # Each index keeps its text, so that the text's id cannot pass to another text.
+        self._texts: dict[int, _TextIndex] = {}
+
+    def of(self, text: str) -> _TextIndex:
+        known = self._texts.get(id(text))
+        if known is None:
+            known = self._texts[id(text)] = _TextIndex(text)
+        return known
+
+
+_INDEXES: ContextVar[_Indexes | None] = ContextVar("citevet_tex_indexes", default=None)
+"""The indexes of the reading in progress. They are found here rather than passed down to every
+helper that reads an argument; each thread and task has its own."""
+
+
+@contextmanager
+def _indexing() -> Iterator[None]:
+    """Keep the index of each text read in the block until the block ends."""
+    token = _INDEXES.set(_Indexes())
+    try:
+        yield
+    finally:
+        _INDEXES.reset(token)
+
+
+def _index(text: str) -> _TextIndex:
+    """The index of ``text``: kept within :func:`_indexing`, else made for this lookup only."""
+    indexes = _INDEXES.get()
+    return _TextIndex(text) if indexes is None else indexes.of(text)
+
+
 def _group_end(text: str, start: int, end: int, limit: int = _MAX_ARGUMENT_CHARS) -> int:
     """Index of the ``}`` closing the ``{`` at ``text[start]``, or -1 if it is not closed within
     ``limit`` characters (and before ``end``)."""
-    depth = 0
-    for match in _BRACES_RE.finditer(text, start, min(end, start + limit)):
-        piece = match.group()
-        if piece == "{":
-            depth += 1
-        elif piece == "}":
-            depth -= 1
-            if depth == 0:
-                return match.start()
-    return -1
+    return _index(text).groups().group_end(start, min(end, start + limit))
 
 
 def _bracket_end(text: str, start: int, end: int) -> int:
     """Index of the ``]`` closing the optional argument that opens at ``text[start]``: the first
     one outside braces. -1 if there is none soon."""
-    depth = 0
-    for match in _BRACKETS_RE.finditer(text, start + 1, min(end, start + _MAX_OPTION_CHARS)):
-        piece = match.group()
-        if piece == "{":
-            depth += 1
-        elif piece == "}":
-            if depth == 0:
-                return -1
-            depth -= 1
-        elif piece == "]" and depth == 0:
-            return match.start()
-    return -1
+    return _index(text).groups().bracket_end(start, min(end, start + _MAX_OPTION_CHARS))
 
 
 def _argument(text: str, position: int, end: int) -> tuple[int, int, int] | None:
@@ -999,25 +1161,71 @@ def _skip_args(text: str, position: int, end: int, spec: str) -> int:
     return position
 
 
-@functools.lru_cache(maxsize=256)
-def _environment_re(name: str) -> re.Pattern[str]:
-    return re.compile(r"\\(begin|end)\s*\{" + re.escape(name) + r"\}")
+@dataclass(frozen=True, slots=True)
+class _Commands:
+    r"""The ``\begin{name}`` and ``\end{name}`` commands of one environment name in a text."""
+
+    starts: list[int]
+    ends: list[int]
+    depths: list[int]
+    """The nesting depth after each command, counted from the start of the text."""
+    reaching: dict[int, list[int]]
+    """For each depth, the indexes of the commands after which it is reached, in order."""
+
+    def closing(self, start: int, end: int) -> tuple[int, int] | None:
+        """The ``\\end`` that closes an environment whose body starts at ``start``, if it lies
+        before ``end``: the first command from ``start`` on after which the depth is one less
+        than before ``start``. Depths move one step at a time, so that is an ``\\end``."""
+        first = bisect.bisect_left(self.starts, start)
+        target = (self.depths[first - 1] if first else 0) - 1
+        indexes = self.reaching.get(target, [])
+        found = bisect.bisect_left(indexes, first)
+        if found == len(indexes) or self.ends[indexes[found]] > end:
+            return None
+        return self.starts[indexes[found]], self.ends[indexes[found]]
 
 
-def _environment_end(text: str, name: str, start: int, end: int) -> tuple[int, int] | None:
-    """Start and end of the ``\\end{name}`` that closes an environment whose body starts at
-    ``start``, counting nested environments of the same name."""
-    if text.find("\\end", start, end) < 0:
-        return None
-    depth = 1
-    for match in _environment_re(name).finditer(text, start, end):
-        if match.group(1) == "begin":
-            depth += 1
-            continue
-        depth -= 1
-        if depth == 0:
-            return match.start(), match.end()
-    return None
+def _environment_commands(text: str) -> dict[str, _Commands]:
+    """The environment commands of ``text`` by environment name, found in one pass."""
+    found: dict[str, list[tuple[int, int, int]]] = {}
+    for match in _ENVIRONMENT_COMMAND_RE.finditer(text):
+        step = 1 if match.group(1) == "begin" else -1
+        found.setdefault(match.group(2), []).append((match.start(), match.end(), step))
+    commands: dict[str, _Commands] = {}
+    for name, items in found.items():
+        depth = 0
+        depths: list[int] = []
+        reaching: dict[int, list[int]] = {}
+        for index, (_, _, step) in enumerate(items):
+            depth += step
+            depths.append(depth)
+            reaching.setdefault(depth, []).append(index)
+        commands[name] = _Commands(
+            [item[0] for item in items], [item[1] for item in items], depths, reaching
+        )
+    return commands
+
+
+class _Work:
+    """What the converters reading one text share: the budget for expanding macros, and where
+    environments close (indexed once per text, then looked up), so that neither is spent or
+    built again for each bibliography entry or nested piece of text."""
+
+    def __init__(self) -> None:
+        self.expanded = 0
+        self._texts: dict[int, tuple[str, dict[str, _Commands]]] = {}
+
+    def environment_end(self, text: str, name: str, start: int, end: int) -> tuple[int, int] | None:
+        """Start and end of the ``\\end{name}`` that closes an environment whose body starts
+        at ``start``, counting nested environments of the same name; None when it does not
+        close before ``end``."""
+        known = self._texts.get(id(text))
+        if known is None or known[0] is not text:
+            # The text is kept with its index, so its id cannot pass to another text.
+            known = (text, _environment_commands(text))
+            self._texts[id(text)] = known
+        commands = known[1].get(name)
+        return None if commands is None else commands.closing(start, end)
 
 
 def _keys(raw: str) -> list[str]:
@@ -1122,6 +1330,19 @@ def _parse_def(text: str, position: int, end: int) -> tuple[str, _Macro] | None:
     return name_match.group(1), _Macro(arity, None, text[brace + 1 : close])
 
 
+def _substituted_length(body: str, arguments: list[str]) -> int:
+    """The length of :func:`_substitute`'s result, worked out without building it."""
+    length = len(body)
+    for match in _PARAMETER_RE.finditer(body):
+        piece = match.group(1)
+        if piece == "#":
+            length -= 1
+            continue
+        index = int(piece) - 1
+        length += (len(arguments[index]) if index < len(arguments) else 0) - 2
+    return length
+
+
 def _substitute(body: str, arguments: list[str]) -> str:
     def replace(match: re.Match[str]) -> str:
         piece = match.group(1)
@@ -1207,7 +1428,12 @@ class _Converter:
     """Turns LaTeX into plain text, noting where each citation lands in it."""
 
     def __init__(
-        self, macros: Mapping[str, _Macro], *, record: bool = True, links: bool = False
+        self,
+        macros: Mapping[str, _Macro],
+        *,
+        record: bool = True,
+        links: bool = False,
+        work: _Work | None = None,
     ) -> None:
         self.out = _Writer()
         self.cites: list[_Cite] = []
@@ -1216,10 +1442,10 @@ class _Converter:
         self._links = links
         """Whether ``\\href`` keeps its target after its text, as references need it for
         the DOI or arXiv link it often holds."""
+        self._work = work if work is not None else _Work()
         self._footnotes: deque[tuple[str, int, int, int | None]] = deque()
         self._macro_depth = 0
         self._nesting = 0
-        self._expanded = 0
         self.left_out = 0
         """Citations in tables, algorithms and math, which support no sentence."""
 
@@ -1489,7 +1715,7 @@ class _Converter:
     def _plain(self, text: str, start: int, end: int) -> str:
         """``text[start:end]`` as plain text on one line, its citations written but not
         recorded."""
-        converter = _Converter(self._macros, record=False)
+        converter = _Converter(self._macros, record=False, work=self._work)
         converter._macro_depth = self._macro_depth
         converter.convert(text, start, end, None)
         return collapse_ws(converter.out.text())
@@ -1562,9 +1788,9 @@ class _Converter:
         name = match.group(1).strip()
         body = match.end()
         if name in _VERBATIM:
-            close = text.find(f"\\end{{{name}}}", body, end)
+            close = _index(text).find(f"\\end{{{name}}}", body, end)
             return body if close < 0 else close + len(name) + 6
-        found = _environment_end(text, name, body, end)
+        found = self._work.environment_end(text, name, body, end)
         if found is None:
             return body  # never closed: its content is read as ordinary text
         close_start, close_end = found
@@ -1629,10 +1855,18 @@ class _Converter:
                 break
             arguments.append(text[found[0] : found[1]])
             position = found[2]
-        if self._macro_depth >= _MAX_MACRO_DEPTH or self._expanded > _MAX_EXPANDED_CHARS:
+        work = self._work
+        if self._macro_depth >= _MAX_MACRO_DEPTH or work.expanded > _MAX_EXPANDED_CHARS:
             return position
+        # Charged before the text is built, for its length or the definition's, whichever is
+        # longer: one call of a macro that repeats a long argument thousands of times must not
+        # build that text, and a long definition costs time even when little comes out of it.
+        cost = max(_substituted_length(macro.body, arguments), len(macro.body))
+        if work.expanded + cost > _MAX_EXPANDED_CHARS:
+            work.expanded = _MAX_EXPANDED_CHARS + 1  # spent: later calls are left out too
+            return position
+        work.expanded += cost
         body = _substitute(macro.body, arguments)
-        self._expanded += len(body)
         self._macro_depth += 1
         try:
             self.convert(body, 0, len(body), origin if origin is not None else at)
@@ -1683,7 +1917,7 @@ class _Converter:
     def _delimited_math(
         self, text: str, position: int, end: int, closer: str, *, inline: bool
     ) -> int:
-        close = text.find(closer, position, end)
+        close = _index(text).find(closer, position, end)
         if close < 0:
             return position
         if inline:
@@ -1717,8 +1951,11 @@ class _Converter:
         if position >= end:
             return position
         delimiter = text[position]
-        close = text.find(delimiter, position + 1, end)
-        newline = text.find("\n", position + 1, end)
+        # LaTeX ends \verb at the end of its line; searching to the end of a long line from
+        # every \verb on it would take quadratic time.
+        limit = min(end, position + 2 + _MAX_VERB_CHARS)
+        close = text.find(delimiter, position + 1, limit)
+        newline = text.find("\n", position + 1, limit)
         if close < 0 or (0 <= newline < close):
             return position + 1
         self.out.write(text[position + 1 : close])
@@ -1848,7 +2085,12 @@ def _bib_path(root: Path, name: str, command: str) -> Path | None:
         candidates = [name, f"{name}.bib"]
     for candidate in candidates:
         target = _inside(root, root / candidate)
-        if target is not None and target.is_file():
+        if (
+            target is not None
+            and target.is_file()
+            and target.suffix.lower() == ".bib"
+            and not _hidden(root, target)
+        ):
             return target
     return None
 
@@ -1859,13 +2101,14 @@ def _bibitems(
     r"""The ``\bibitem`` entries of the ``thebibliography`` environments in
     ``source.text[start:end]``, as printed references."""
     text = source.text
+    work = _Work()
     items: list[tuple[str, str, str, int, int]] = []
     position = start
     while (match := _THEBIBLIOGRAPHY_RE.search(text, position, end)) is not None:
         body = match.end()
-        found = _environment_end(text, "thebibliography", body, end)
+        found = work.environment_end(text, "thebibliography", body, end)
         close = found[0] if found is not None else end
-        items += _read_bibitems(source, _skip_args(text, body, close, "m"), close, macros)
+        items += _read_bibitems(source, _skip_args(text, body, close, "m"), close, macros, work)
         position = found[1] if found is not None else end
     references: list[Reference] = []
     repeats: dict[str, int] = {}
@@ -1879,7 +2122,7 @@ def _bibitems(
 
 
 def _read_bibitems(
-    source: _Source, start: int, end: int, macros: Mapping[str, _Macro]
+    source: _Source, start: int, end: int, macros: Mapping[str, _Macro], work: _Work
 ) -> list[tuple[str, str, str, int, int]]:
     text = source.text
     matches = list(_BIBITEM_RE.finditer(text, start, end))
@@ -1891,7 +2134,7 @@ def _read_bibitems(
             continue
         key = text[key_argument[0] : key_argument[1]].strip()
         stop = matches[index + 1].start() if index + 1 < len(matches) else end
-        converter = _Converter(macros, record=False, links=True)
+        converter = _Converter(macros, record=False, links=True, work=work)
         converter.convert(text, key_argument[2], stop, None)
         raw = collapse_ws(converter.out.text())
         if not key or not any(char.isalpha() for char in raw):
@@ -1920,19 +2163,22 @@ def citations_from_tex(
     main = Path(path)
     root = main.absolute().parent.resolve()
     reader = _Reader(root, max_bytes, main.stem)
-    reader.read_main(main, main.name)
+    # Indexes are kept per block, so those of the files read are let go once they are joined.
+    with _indexing():
+        reader.read_main(main, main.name)
     source = reader.source()
     text = source.text
-    macros = _collect_macros(text)
-    body_start, body_end = _document_body(text) or (0, len(text))
-    converter = _Converter(macros)
-    converter.run(text, body_start, body_end)
-    citations = _citations(converter.out.text(), converter.cites, source)
-    bib_files, missing = _bibliography_files(text, root, main.stem)
-    bibitems = _bibitems(source, body_start, body_end, macros)
-    warnings = list(reader.warnings)
-    if not bibitems:
-        bibitems = _bbl_entries(reader, root, main, macros, warnings)
+    with _indexing():
+        macros = _collect_macros(text)
+        body_start, body_end = _document_body(text) or (0, len(text))
+        converter = _Converter(macros)
+        converter.run(text, body_start, body_end)
+        citations = _citations(converter.out.text(), converter.cites, source)
+        bib_files, missing = _bibliography_files(text, root, main.stem)
+        bibitems = _bibitems(source, body_start, body_end, macros)
+        warnings = list(reader.warnings)
+        if not bibitems:
+            bibitems = _bbl_entries(reader, root, main, macros, warnings)
     logger.debug(
         "%s: %d citation(s) in %d file(s); %d .bib file(s), %d bibitem(s)",
         main.name,
@@ -1957,11 +2203,8 @@ def _bbl_entries(
     reader: _Reader, root: Path, main: Path, macros: Mapping[str, _Macro], warnings: list[str]
 ) -> list[Reference]:
     """The entries of the ``.bbl`` file named after the main file, when there is one."""
-    bbl = _inside(root, root / f"{main.stem}.bbl")
-    if bbl is None or not bbl.is_file():
-        return []
     extra = _Reader(root, reader.remaining, main.stem)
-    if not extra.read_extra(bbl):
+    if not extra.read_extra(f"{main.stem}.bbl"):
         warnings += extra.warnings
         return []
     source = extra.source()
