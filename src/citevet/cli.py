@@ -33,7 +33,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Any, Literal, NoReturn
+from typing import IO, TYPE_CHECKING, Annotated, Any, Literal, NoReturn
 
 import typer
 from pydantic import ValidationError
@@ -61,6 +61,9 @@ from citevet.report.html import to_html
 from citevet.report.json import to_json
 from citevet.report.labels import claims_note, llm_note, needs_attention, plural, printable
 from citevet.report.markdown import to_markdown
+
+if TYPE_CHECKING:
+    from citevet.fix import BibFile
 
 __all__ = ["EXIT_ERROR", "EXIT_FINDINGS", "EXIT_OK", "InputFormat", "OutputFormat", "app", "main"]
 
@@ -929,12 +932,12 @@ def _lookup_settings(
     return settings
 
 
-def _show_diff(diff: str, console: Console) -> None:
+def _show_diff(diff: str, console: Console, data: bytes | None = None) -> None:
     """Print a unified diff: coloured on a terminal, else exactly as is, so it can be saved
-    and applied with ``patch`` or ``git apply``."""
+    and applied with ``patch`` or ``git apply``. ``data`` is the diff as bytes in the file's
+    own encoding; it is what is written when the output is not a terminal."""
     if not console.is_terminal:
-        console.file.write(diff)
-        console.file.flush()
+        _write_exactly(console.file, diff, diff.encode() if data is None else data)
         return
     in_hunk = False
     for line in diff.split("\n"):
@@ -1114,7 +1117,11 @@ def fix(
         if result.changed:
             _write_in_place(source, bib.data, bib.encode(result.text))
     else:
-        _show_diff(result.diff(source.name), Console(highlight=False))
+        _show_diff(
+            result.diff(source.name),
+            Console(highlight=False),
+            _diff_bytes(bib, result.original, result.text, source.name),
+        )
     if not quiet:
         for warning in (*bib.warnings, *report.warnings, *result.warnings):
             errors.print(Text(f"Warning: {printable(warning)}", style="yellow"), soft_wrap=True)
@@ -1129,10 +1136,9 @@ def fix(
 
 
 def _write_fixed(text: str, data: bytes, output: Path, *, to_stdout: bool) -> None:
-    """Write the fixed file to ``output``, or its text to standard output."""
+    """Write the fixed file to ``output``, or to standard output; byte for byte either way."""
     if to_stdout:
-        sys.stdout.write(text)
-        sys.stdout.flush()
+        _write_exactly(sys.stdout, text, data)
         return
     try:
         output.write_bytes(data)
@@ -1140,19 +1146,59 @@ def _write_fixed(text: str, data: bytes, output: Path, *, to_stdout: bool) -> No
         _fail(f"cannot write {output}: {exc.strerror or exc}")
 
 
+def _write_exactly(stream: IO[str], text: str, data: bytes) -> None:
+    """Write ``data`` to the byte stream beneath ``stream``, so the output is exactly those bytes
+    whatever the stream's encoding and newline translation; ``text`` when it has no such
+    stream."""
+    stream.flush()
+    binary = getattr(stream, "buffer", None)
+    if binary is None:
+        stream.write(text)
+    else:
+        binary.write(data)
+        binary.flush()
+    stream.flush()
+
+
+def _diff_bytes(bib: BibFile, before: str, after: str, name: str) -> bytes:
+    """The diff as bytes that ``patch`` can apply to the file: in its encoding, with its UTF-8
+    byte-order mark on the first line when it has one. A UTF-16 file, which ``patch`` cannot
+    read anyway, gets a UTF-8 diff."""
+    from citevet.fix import unified_diff
+
+    if bib.encoding not in ("utf-8", "latin-1"):
+        return unified_diff(before, after, name).encode()
+    mark = "\ufeff" if bib.bom else ""
+    # Only the file name can hold a character Latin-1 lacks; the lines come from the file.
+    return unified_diff(mark + before, mark + after, name).encode(bib.encoding, "replace")
+
+
 def _write_in_place(source: Path, original: bytes, data: bytes) -> None:
     """Save the original as ``<name>.bak``, then replace the file with the fixed one.
 
     The file is read again first: if it changed while the check ran, nothing is written, so
-    edits made meanwhile are never lost.
+    edits made meanwhile are never lost. The backup is written to a new file that replaces any
+    old one, never through a symbolic link, and one that is a link is refused: in a cloned
+    repository it could point anywhere. A file that is a link to its own backup is refused too:
+    the fixed file would be written over the original just saved.
     """
-    from citevet.fix import backup_path, write_atomically
+    from citevet.fix import backup_path, write_atomically, write_backup
 
     backup = backup_path(source)
     try:
         if source.read_bytes() != original:
             _fail(f"{source} changed while it was being checked; nothing was written")
-        backup.write_bytes(original)
+        if backup.is_symlink():
+            _fail(
+                f"{backup} is a symbolic link; remove it, or write the fixed file elsewhere with "
+                "-o FILE. Nothing was written"
+            )
+        if _same_file(source, backup):
+            _fail(
+                f"{source} is a symbolic link to {backup}, where the original would be saved; "
+                "write the fixed file elsewhere with -o FILE. Nothing was written"
+            )
+        write_backup(backup, original, like=source)
         # Through a symbolic link to the file it points to, so the link stays a link.
         write_atomically(source.resolve(), data)
     except OSError as exc:

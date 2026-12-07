@@ -39,6 +39,7 @@ from pylatexenc.latexencode import UnicodeToLatexEncoder
 
 from citevet.errors import InputError
 from citevet.extract.bib import MAX_FILE_BYTES
+from citevet.extract.latex import matching_brace
 from citevet.fix.bibtex import (
     EntryLayout,
     FieldSpan,
@@ -79,6 +80,7 @@ __all__ = [
     "summary_lines",
     "unified_diff",
     "write_atomically",
+    "write_backup",
 ]
 
 
@@ -276,11 +278,12 @@ def fix_bib_text(
     entries: list[EntryFix] = []
     warnings: list[str] = []
     done_until = 0
+    occurrences = _occurrences(report)
     for result in report.results:
         stale = FixKind.COMMENTS in selected and _comment_above(lines, result.reference)
         if not (_has_work(result, selected) or stale):
             continue
-        located = _locate(text, lines, result.reference)
+        located = _locate(text, lines, result.reference, *occurrences[result.reference.id])
         if located is None:
             if _has_work(result, selected):
                 warnings.append(
@@ -341,30 +344,78 @@ def _comment_above(lines: _Lines, ref: Reference) -> bool:
     return _OWN_COMMENT_RE.match(lines.content(line - 1)) is not None
 
 
-def _locate(text: str, lines: _Lines, ref: Reference) -> tuple[int, int, EntryLayout] | None:
+def _occurrences(report: Report) -> dict[str, tuple[int, int]]:
+    """For each reference id: how many entries before it start and end on its lines with its
+    key and type, and how many such entries there are in all. Several entries can share a line,
+    even with the same key (``@misc{a, ...} @misc{a, ...}``)."""
+    slots: dict[tuple[int | None, int | None, str, str], list[str]] = {}
+    for result in sorted(report.results, key=lambda result: result.reference.index):
+        ref = result.reference
+        location = ref.location
+        slot = (
+            location.line if location is not None else None,
+            location.end_line if location is not None else None,
+            ref.key or "",
+            ref.entry_type or "",
+        )
+        slots.setdefault(slot, []).append(ref.id)
+    return {
+        ref_id: (position, len(ids))
+        for ids in slots.values()
+        for position, ref_id in enumerate(ids)
+    }
+
+
+def _locate(
+    text: str, lines: _Lines, ref: Reference, occurrence: int = 0, count: int = 1
+) -> tuple[int, int, EntryLayout] | None:
     """The start, end and layout of the entry ``ref`` was read from.
 
     The entry must start on the reference's first line, with its key and type, and end on its
-    last line; anything else means the text is not the one that was checked.
+    last line; anything else means the text is not the one that was checked. When ``count``
+    references share those lines, key and type, the line must hold exactly ``count`` such
+    entries and ``ref`` is the one at ``occurrence`` (0-based); otherwise which entry is which
+    cannot be told, and the result is ``None``.
+
+    The result is ``None`` too when the line holds an ``@type{key`` of the reference's type and
+    key that does not parse as an entry, or that lies inside another one: it may be text in a
+    field value, or an entry the reader read differently, so where the entry is cannot be told
+    for sure.
     """
     location = ref.location
     if location is None or location.line is None or location.end_line is None:
         return None
     if not 1 <= location.line <= location.end_line <= lines.count:
         return None
+    key = ref.key or ""
+    entry_type = ref.entry_type or ""
+    head = re.compile(rf"@\s*(?i:{re.escape(entry_type)})\s*[{{(]\s*{re.escape(key)}(?=[\s,}})])")
+    line_end = lines.next_start(location.line)
     stop = lines.next_start(location.end_line)
-    position = text.find("@", lines.start(location.line), lines.next_start(location.line))
-    while position >= 0:
+    found: list[tuple[int, int, EntryLayout]] = []
+    reach = 0
+    for match in head.finditer(text, lines.start(location.line), stop):
+        position = match.start()
+        if position >= line_end:
+            break
         layout = parse_entry(text[position:stop])
+        if layout is None:
+            # An entry that ends after the reference's last line is another entry, not text
+            # that cannot be read. Read only then to the end, as that copies the rest of the text.
+            layout = parse_entry(text[position:])
         if (
-            layout is not None
-            and layout.key == (ref.key or "")
-            and layout.entry_type.lower() == (ref.entry_type or "")
-            and lines.number(position + layout.close) == location.end_line
+            position < reach
+            or layout is None
+            or layout.key != key
+            or layout.entry_type.lower() != entry_type
         ):
-            return position, position + layout.close + 1, layout
-        position = text.find("@", position + 1, lines.next_start(location.line))
-    return None
+            return None
+        reach = position + layout.close + 1
+        if lines.number(position + layout.close) == location.end_line:
+            found.append((position, reach, layout))
+    if len(found) != count or not 0 <= occurrence < count:
+        return None
+    return found[occurrence]
 
 
 def _fix_entry(
@@ -381,7 +432,21 @@ def _fix_entry(
     outcome = _plan(raw, layout, result, kinds, context)
     edits: list[tuple[int, int, str]] = []
     if outcome.values:
-        edits.append((start, end, rewrite_entry(raw, outcome.values)))
+        try:
+            edits.append((start, end, rewrite_entry(raw, outcome.values)))
+        except ValueError as exc:
+            # A value _add let through but the entry cannot take: its fields stay as they are,
+            # the issues their changes were to fix stay unfixed, and the rest of the file is
+            # still fixed.
+            outcome.notes.append(f"its fields were left as they are: {exc}")
+            dropped = {change.kind for change in outcome.changes}
+            outcome.unfixed = [
+                issue
+                for issue in result.major_issues
+                if issue in outcome.unfixed or _FIELD_KINDS.get(issue.field) in dropped
+            ]
+            outcome.values.clear()
+            outcome.changes.clear()
     comments: list[str] = []
     if FixKind.COMMENTS in kinds:
         wanted = [
@@ -419,7 +484,9 @@ def _plan(
 ) -> _Outcome:
     """The field values to write into one entry, and the major issues left unfixed."""
     outcome = _Outcome()
-    handled: set[FixKind] = set()
+    # Each kind given values from the record, and whether the entry can take them: when it
+    # cannot, the kind's issues stay unfixed, so their comment is still written.
+    handled: dict[FixKind, bool] = {}
     parent = layout.key.lower() in context.crossref_parents
     if result.match is not None and result.verdict is Verdict.MISMATCH:
         work = result.match.work
@@ -428,17 +495,17 @@ def _plan(
             if kind is None or kind not in kinds or (kind is FixKind.DOI and parent):
                 outcome.unfixed.append(issue)
                 continue
-            if kind in handled:
-                continue
-            values = _values_for(kind, layout, result.reference, work, issue, context)
-            if not values:
+            if kind not in handled:
+                values = _values_for(kind, layout, result.reference, work, issue, context)
+                if not values:
+                    outcome.unfixed.append(issue)
+                    continue
+                handled[kind] = _add(outcome, raw, layout, kind, values, context)
+            if not handled[kind]:
                 outcome.unfixed.append(issue)
-                continue
-            handled.add(kind)
-            _add(outcome, raw, layout, kind, values, context)
     suggested = _suggested_doi(result)
     if suggested and FixKind.DOI in kinds and FixKind.DOI not in handled:
-        reason = _keep_doi_out(result, parent, year_fixed=FixKind.YEAR in handled)
+        reason = _keep_doi_out(result, parent, year_fixed=handled.get(FixKind.YEAR, False))
         if reason:
             outcome.notes.append(f"doi {suggested} was not added: {reason}")
         else:
@@ -578,8 +645,10 @@ def _add(
     kind: FixKind,
     values: Sequence[tuple[str, str]],
     context: _Context,
-) -> None:
-    """Record the values to write, skipping those already in place."""
+) -> bool:
+    """Record the values to write, skipping those already in place. ``False`` when a value
+    cannot be written, which a note says: what it was to fix is then not fixed."""
+    complete = True
     for name, value in values:
         span = layout.field(name)
         old = _written(raw, span) if span is not None else None
@@ -589,6 +658,14 @@ def _add(
                 f"{name} was left as it is: the record's value has characters this file's "
                 f"encoding ({context.encoding}) cannot store"
             )
+            complete = False
+            continue
+        if not _fits_in_braces(storable):
+            outcome.notes.append(
+                f"{name} was left as it is: the record's value has unbalanced braces or ends "
+                "in a backslash, which would break the entry"
+            )
+            complete = False
             continue
         if old is not None and old == storable:
             continue
@@ -601,6 +678,24 @@ def _add(
                 f"{name} used the @string {plural} {macros}; the literal value was written "
                 "in its place"
             )
+    return complete
+
+
+def _fits_in_braces(value: str) -> bool:
+    """Whether ``value`` can be written between braces without ending the entry early.
+
+    BibTeX counts every brace, escaped or not, so the braces must balance when all are counted;
+    and they must balance with ``\\{`` read as escaped too, as LaTeX reads it (this also turns
+    away a trailing backslash, which would escape the closing brace)."""
+    depth = 0
+    for char in value:
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0 and matching_brace(f"{{{value}}}", 0) == len(value) + 1
 
 
 def _written(raw: str, span: FieldSpan) -> str:
@@ -811,13 +906,36 @@ def write_atomically(path: Path, data: bytes) -> None:
     The bytes go to a temporary file next to it first, so an interrupted write never leaves a
     half-written file. Raises :class:`OSError` when the file cannot be written.
     """
+    _replace(path, data, mode=_mode(path))
+
+
+def write_backup(path: Path, data: bytes, *, like: Path) -> None:
+    """Save ``data`` as ``path`` with the permissions of ``like`` (the file it is a copy of).
+
+    Like :func:`write_atomically`, the bytes go to a new temporary file that is then renamed to
+    ``path``, so whatever is at ``path`` is replaced, never written through: a symbolic link
+    planted there cannot send the bytes elsewhere. Raises :class:`OSError` when the file cannot
+    be written.
+    """
+    _replace(path, data, mode=_mode(like))
+
+
+def _mode(path: Path) -> int | None:
+    try:
+        return path.stat().st_mode & 0o7777
+    except OSError:
+        return None
+
+
+def _replace(path: Path, data: bytes, *, mode: int | None) -> None:
     handle, name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     temporary = Path(name)
     try:
         with os.fdopen(handle, "wb") as stream:
             stream.write(data)
-        with contextlib.suppress(OSError):
-            temporary.chmod(path.stat().st_mode & 0o7777)
+        if mode is not None:
+            with contextlib.suppress(OSError):
+                temporary.chmod(mode)
         temporary.replace(path)
     except BaseException:
         with contextlib.suppress(OSError):

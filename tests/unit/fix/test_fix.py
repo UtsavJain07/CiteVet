@@ -35,6 +35,7 @@ from citevet.fix import (
     summary_lines,
     unified_diff,
     write_atomically,
+    write_backup,
 )
 from citevet.fix.bibtex import rewrite_entry
 from citevet.models import (
@@ -300,6 +301,24 @@ def test_a_wrong_doi_without_a_record_doi_is_left_with_a_comment() -> None:
     )
 
 
+WRONG_DOI_ENTRY = "@article{d,\n  title = {T},\n  doi   = {10.1234/nope}\n}\n"
+WRONG_DOI = major(FieldName.DOI, "DOI 10.1234/nope belongs to another work: Other")
+WRONG_DOI_COMMENT = "% CiteVet: mismatch: DOI 10.1234/nope belongs to another work: Other\n"
+
+
+@pytest.mark.parametrize(
+    "text", [WRONG_DOI_ENTRY, WRONG_DOI_COMMENT + WRONG_DOI_ENTRY], ids=["new", "commented"]
+)
+def test_a_wrong_doi_the_record_cannot_replace_is_left_with_a_comment(text: str) -> None:
+    builders = {"d": mismatch(work(doi="10.1234/right\\"), WRONG_DOI)}
+    result = fix_bib_text(text, report_for(text, builders))
+    assert result.text == WRONG_DOI_COMMENT + WRONG_DOI_ENTRY
+    assert result.entries[0].notes == (
+        "doi was left as it is: the record's value has unbalanced braces or ends in a "
+        "backslash, which would break the entry",
+    )
+
+
 # --- comments -------------------------------------------------------------------------------------
 
 THREE = """% Real references first.
@@ -458,6 +477,115 @@ def test_duplicate_keys_edit_the_copy_the_result_is_for() -> None:
     assert "doi       = {10.18653/v1/n19-1423}" in second
 
 
+def test_duplicate_keys_on_one_line_edit_the_copy_the_result_is_for() -> None:
+    text = "@misc{k, title = {First}, year = {2000}} @misc{k, title = {Second}, year = {1999}}\n"
+    wrong_year = major(FieldName.YEAR, "Year 1999 differs from the record's 2017")
+    out = fixed(text, {"k#2": mismatch(work(year=2017), wrong_year)})
+    assert out == text.replace("{1999}", "{2017}")
+    first = fixed(text, {"k": mismatch(work(year=2017), wrong_year)})
+    assert first == text.replace("{2000}", "{2017}")
+
+
+def test_a_line_with_more_copies_than_the_report_knows_is_left_alone() -> None:
+    single = "@misc{k, title = {First}, year = {2000}}\n"
+    wrong_year = major(FieldName.YEAR, "Year 2000 differs from the record's 2017")
+    report = report_for(single, {"k": mismatch(work(year=2017), wrong_year)})
+    doubled = single.rstrip("\n") + " @misc{k, title = {Second}, year = {1999}}\n"
+    result = fix_bib_text(doubled, report)
+    assert result.text == doubled
+    assert result.warnings == (
+        "k (line 1): the entry could not be found as written, so it was left as it is",
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "@misc{k, title = {A @misc{k, year = {1}} B} junk, year = {2000}} "
+        "@misc{k, title = {C}, year = {1999}}\n",
+        "@misc{k, title = {A \\@misc{k, year = {1}} B} junk, year = {2000}} "
+        "@misc{k, title = {C}, year = {1999}}\n",
+        "@misc{k, title = {A}, year = 2000 junk} "
+        "@misc{k, note = {@misc{k, year = {1}}}, year = {1999}}\n",
+    ],
+    ids=["in-a-title", "after-a-backslash", "in-a-note"],
+)
+def test_a_line_where_entries_cannot_be_told_from_values_is_left_alone(text: str) -> None:
+    wrong_year = major(FieldName.YEAR, "Year differs from the record's 2017")
+    for ref_id in ("k", "k#2"):
+        builders = {ref_id: mismatch(work(year=2017), wrong_year)}
+        result = fix_bib_text(text, report_for(text, builders))
+        assert result.text == text, ref_id
+        assert result.warnings == (
+            "k (line 1): the entry could not be found as written, so it was left as it is",
+        )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "@misc{k, note = {see @misc{j, x} and @article{k, y}}, year = {2000}}\n",
+        "@misc{k, year = {2000}} @misc{k,\n  year = {1999}\n}\n",
+    ],
+    ids=["other-keys-in-a-value", "a-copy-ending-below"],
+)
+def test_other_entries_and_text_like_them_on_the_line_do_not_stop_a_fix(text: str) -> None:
+    wrong_year = major(FieldName.YEAR, "Year 2000 differs from the record's 2017")
+    out = fixed(text, {"k": mismatch(work(year=2017), wrong_year)})
+    assert out == text.replace("{2000}", "{2017}")
+
+
+def test_a_record_value_that_would_break_the_entry_is_left_out() -> None:
+    for doi in ("10.1000/x\\", "10.1000/a{b", "10.1000/a}b"):
+        result = fix_bib_text(DEVLIN, report_for(DEVLIN, {"devlin2019bert": suggest(doi)}))
+        assert result.text == DEVLIN, doi
+        assert result.entries[0].notes == (
+            "doi was left as it is: the record's value has unbalanced braces or ends in a "
+            "backslash, which would break the entry",
+        )
+    balanced = fixed(DEVLIN, {"devlin2019bert": suggest("10.1000/{x}")})
+    assert "doi       = {10.1000/\\{x\\}}" in balanced
+
+
+def test_an_entry_that_cannot_be_rewritten_does_not_stop_the_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    text = DEVLIN + "\n" + DEVLIN.replace("devlin2019bert", "other")
+
+    def picky(raw: str, changes: Mapping[str, str]) -> str:
+        if "devlin2019bert" in raw:
+            raise ValueError("the new value of doi has unbalanced braces")
+        return rewrite_entry(raw, changes)
+
+    monkeypatch.setattr("citevet.fix.rewrite_entry", picky)
+    builders = {"devlin2019bert": suggest("10.1000/a"), "other": suggest("10.1000/b")}
+    result = fix_bib_text(text, report_for(text, builders))
+    first, second = result.text.split("\n\n")
+    assert first + "\n" == DEVLIN
+    assert "doi       = {10.1000/b}" in second
+    assert result.entries[0].changes == ()
+    assert result.entries[0].notes == (
+        "its fields were left as they are: the new value of doi has unbalanced braces",
+    )
+
+
+def test_issues_an_entry_cannot_be_rewritten_to_fix_are_left_with_a_comment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(raw: str, changes: Mapping[str, str]) -> str:
+        raise ValueError("the new value of doi has unbalanced braces")
+
+    monkeypatch.setattr("citevet.fix.rewrite_entry", refuse)
+    title = major(FieldName.TITLE, "Title does not match the record")
+    builders = {"d": mismatch(work(doi="10.1234/right"), WRONG_DOI, title)}
+    result = fix_bib_text(WRONG_DOI_ENTRY, report_for(WRONG_DOI_ENTRY, builders))
+    assert result.text == (
+        "% CiteVet: mismatch: DOI 10.1234/nope belongs to another work: Other; title does not "
+        "match the record\n" + WRONG_DOI_ENTRY
+    )
+    assert result.entries[0].changes == ()
+
+
 def test_an_entry_over_many_lines_is_edited_in_place() -> None:
     names = [f"Author{index}, Given{index}" for index in range(40)]
     lines = " and\n                  ".join(names)
@@ -516,14 +644,16 @@ def test_fields_a_latin1_file_cannot_store_become_latex_accents() -> None:
     out.encode("latin-1")
 
 
-def test_a_value_with_no_latin1_or_latex_form_is_left_out() -> None:
+def test_a_value_with_no_latin1_or_latex_form_is_left_out_with_a_comment() -> None:
     record = work(authors=[Author(family="王", given="小明")])
     result = fix_bib_text(
         DEVLIN,
         report_for(DEVLIN, {"devlin2019bert": mismatch(record, WRONG_FIRST)}),
         encoding="latin-1",
     )
-    assert result.text == DEVLIN
+    assert result.text == (
+        "% CiteVet: mismatch: first author John Smith is not in the record's author list\n" + DEVLIN
+    )
     assert result.entries[0].notes == (
         "author was left as it is: the record's value has characters this file's encoding "
         "(latin-1) cannot store",
@@ -728,3 +858,23 @@ def test_atomic_writes_keep_the_files_permissions(tmp_path: Path) -> None:
     assert stat.S_IMODE(path.stat().st_mode) == 0o640
     assert [item.name for item in tmp_path.iterdir()] == ["refs.bib"]
     assert backup_path(path) == tmp_path / "refs.bib.bak"
+
+
+def test_backups_replace_a_symbolic_link_instead_of_writing_through_it(tmp_path: Path) -> None:
+    source = tmp_path / "refs.bib"
+    source.write_bytes(b"original")
+    source.chmod(0o600)
+    target = tmp_path / "elsewhere"
+    target.write_bytes(b"precious")
+    backup = backup_path(source)
+    backup.symlink_to(target)
+    write_backup(backup, b"original", like=source)
+    assert not backup.is_symlink()
+    assert backup.read_bytes() == b"original"
+    assert target.read_bytes() == b"precious"
+    assert stat.S_IMODE(backup.stat().st_mode) == 0o600
+    assert sorted(item.name for item in tmp_path.iterdir()) == [
+        "elsewhere",
+        "refs.bib",
+        "refs.bib.bak",
+    ]

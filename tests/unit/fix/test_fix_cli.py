@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import codecs
 import io
 import stat
 from dataclasses import dataclass, field
@@ -21,7 +22,7 @@ from unit.fix.builders import (
 from citevet import api, cli
 from citevet.config import Settings
 from citevet.errors import InputError
-from citevet.fix import unified_diff
+from citevet.fix import BibFile, unified_diff
 from citevet.models import Author, FieldName, Flag, Report, Verdict
 
 BIB = """% Two entries: the first has the wrong authors and no DOI.
@@ -204,6 +205,51 @@ def test_in_place_writes_through_a_symbolic_link(lookups: Lookups, tmp_path: Pat
     assert (tmp_path / "refs.bib.bak").read_text(encoding="utf-8") == BIB
 
 
+def test_in_place_refuses_a_backup_that_is_a_symbolic_link(
+    lookups: Lookups, bib: Path, tmp_path: Path
+) -> None:
+    outside = tmp_path / "home" / ".ssh" / "authorized_keys"
+    outside.parent.mkdir(parents=True)
+    backup = bib.parent / "refs.bib.bak"
+    backup.symlink_to(outside)
+    result = invoke(str(bib), "--in-place")
+    assert result.exit_code == 2
+    assert error_line(result) == (
+        f"Error: {backup} is a symbolic link; remove it, or write the fixed file elsewhere "
+        "with -o FILE. Nothing was written"
+    )
+    assert not outside.exists()
+    assert bib.read_text(encoding="utf-8") == BIB
+    outside.write_text("keys\n", encoding="utf-8")
+    assert invoke(str(bib), "--in-place").exit_code == 2
+    assert outside.read_text(encoding="utf-8") == "keys\n"
+    assert bib.read_text(encoding="utf-8") == BIB
+
+
+def test_in_place_refuses_a_file_that_is_a_symbolic_link_to_its_backup(
+    lookups: Lookups, tmp_path: Path
+) -> None:
+    backup = tmp_path / "refs.bib.bak"
+    backup.write_text(BIB, encoding="utf-8")
+    link = tmp_path / "refs.bib"
+    link.symlink_to(backup.name)
+    result = invoke(str(link), "--in-place")
+    assert result.exit_code == 2
+    assert error_line(result) == (
+        f"Error: {link} is a symbolic link to {backup}, where the original would be saved; "
+        "write the fixed file elsewhere with -o FILE. Nothing was written"
+    )
+    assert link.is_symlink()
+    assert backup.read_text(encoding="utf-8") == BIB
+    assert sorted(path.name for path in tmp_path.glob("*refs.bib*")) == ["refs.bib", "refs.bib.bak"]
+
+
+def test_in_place_backup_has_the_originals_permissions(lookups: Lookups, bib: Path) -> None:
+    bib.chmod(0o600)
+    assert invoke(str(bib), "--in-place").exit_code == 1
+    assert stat.S_IMODE((bib.parent / "refs.bib.bak").stat().st_mode) == 0o600
+
+
 def test_in_place_does_not_touch_a_file_with_nothing_to_fix(lookups: Lookups, bib: Path) -> None:
     lookups.builders = {}
     result = invoke(str(bib), "--in-place")
@@ -253,6 +299,16 @@ def test_output_dash_prints_the_fixed_file(lookups: Lookups, bib: Path) -> None:
     assert result.stderr == ""
     noisy = invoke(str(bib), "-o", "-")
     assert noisy.stderr.splitlines()[-1] == "Wrote the fixed refs.bib to standard output"
+
+
+def test_output_dash_prints_the_files_own_bytes(lookups: Lookups, tmp_path: Path) -> None:
+    path = tmp_path / "refs.bib"
+    path.write_bytes(BIB.replace("Proceedings", "Procédures").encode("latin-1"))
+    result = invoke(str(path), "-o", "-", "--quiet")
+    assert result.stdout_bytes == FIXED.replace("Proceedings", "Procédures").encode("latin-1")
+    path.write_bytes(codecs.BOM_UTF8 + BIB.encode())
+    with_mark = invoke(str(path), "-o", "-", "--quiet")
+    assert with_mark.stdout_bytes == codecs.BOM_UTF8 + FIXED.encode()
 
 
 def test_a_latin1_file_is_written_back_as_latin1(lookups: Lookups, tmp_path: Path) -> None:
@@ -509,6 +565,24 @@ def test_a_piped_diff_is_exact(lookups: Lookups, tmp_path: Path) -> None:
     assert result.stdout_bytes.decode() == unified_diff(
         BIB.replace("\n", "\r\n"), FIXED.replace("\n", "\r\n"), "refs.bib"
     )
+
+
+def test_a_piped_diff_is_in_the_files_own_encoding(lookups: Lookups, tmp_path: Path) -> None:
+    path = tmp_path / "refs.bib"
+    latin = BIB.replace("Proceedings", "Procédures")
+    path.write_bytes(latin.encode("latin-1"))
+    result = invoke(str(path), "--quiet")
+    expected = unified_diff(latin, FIXED.replace("Proceedings", "Procédures"), "refs.bib")
+    assert "Procédures" in expected
+    assert result.stdout_bytes == expected.encode("latin-1")
+
+
+def test_piped_diffs_keep_the_byte_order_mark_on_the_first_line() -> None:
+    marked = BibFile(b"", "a\n", "utf-8", codecs.BOM_UTF8)
+    data = cli._diff_bytes(marked, "a\n", "b\n", "x")
+    assert b"\n-\xef\xbb\xbfa\n+\xef\xbb\xbfb\n" in data
+    wide = BibFile(b"", "a\n", "utf-16-le", codecs.BOM_UTF16_LE)
+    assert cli._diff_bytes(wide, "a\n", "b\n", "x") == unified_diff("a\n", "b\n", "x").encode()
 
 
 def test_quiet_prints_only_the_diff(lookups: Lookups, bib: Path) -> None:
