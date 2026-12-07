@@ -157,3 +157,30 @@ jobs:
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
           create-storage-record: false
+
+  # Publishing to PyPI is off until the repository variable PYPI_PUBLISH is "true" and a trusted
+  # publisher is set up on PyPI for this workflow and the "pypi" environment (docs/releasing.md).
+  pypi:
+    name: Publish to PyPI
+    needs: test
+    if: github.event_name == 'push' && vars.PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/citevet/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Build the distributions
+        run: uv build
+
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@release/v1
