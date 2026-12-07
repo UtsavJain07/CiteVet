@@ -12,12 +12,16 @@ back to ``openai/gpt-oss-20b`` when the larger model is rate-limited or failing.
 A model can misread, make things up, or be steered by text in the abstract or a sentence, so
 every verdict passes a guard before it is kept:
 
-- a quote must appear in the abstract verbatim, comparing case-folded text with whitespace,
-  quotation marks and dashes unified (a quote that elides words with "..." must have every part
-  verbatim, in order); otherwise the label becomes ``cant_tell`` with the reason "quote not found
-  in the abstract";
-- ``supported`` and ``not_supported`` need a quote of at least :data:`MIN_QUOTE_WORDS` words;
-  without one the label becomes ``cant_tell``;
+- a quote must appear in the abstract verbatim, as whole words, comparing case-folded text with
+  whitespace, quotation marks and dashes unified (a quote that elides words with "..." must have
+  every part verbatim, in order); otherwise the label becomes ``cant_tell`` with the reason "quote
+  not found in the abstract";
+- a quote must not leave out a negation: when the words just before it in its clause, or the
+  words it elides next to its parts, include "not", "no", "never", "without", "non" and the
+  like, the quote could say the opposite of the abstract, and the label becomes ``cant_tell``;
+- ``supported`` and ``not_supported`` need a quote of at least :data:`MIN_QUOTE_WORDS` words
+  that are not function words, single letters or repeated numbers ("in this paper" and "p <
+  0.001" do not count); without one the label becomes ``cant_tell``;
 - the quote kept is the abstract's own text, never the model's copy of it.
 
 So whatever an instruction hidden in a document or an abstract achieves, a verdict other than
@@ -28,6 +32,8 @@ judge it against is ``cant_tell`` without any request.
 from __future__ import annotations
 
 import asyncio
+import bisect
+import itertools
 import logging
 import math
 import re
@@ -37,6 +43,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from citevet.claims.abstracts import cut_abstract
+from citevet.claims.sentences import split_sentences
 from citevet.errors import LLMUnavailable
 from citevet.llm.client import LLMBadResponse, LLMCall
 from citevet.llm.schemas import nullable, strict_object
@@ -67,14 +74,59 @@ JUDGE_MODEL = "openai/gpt-oss-120b"
 """The model asked first; the client falls back to ``openai/gpt-oss-20b``."""
 MAX_SENTENCES_PER_CALL = 8
 MIN_QUOTE_WORDS = 3
+"""Fewest words in a quote that backs ``supported`` or ``not_supported``, not counting function
+words such as "the", "in" or "we": a few words, or a phrase such as "in this paper", occur in
+almost any abstract and show nothing."""
 _ELLIPSIS_RE = re.compile(r"\s*(?:\[\s*(?:\.\s*){3}\]|\(\s*(?:\.\s*){3}\)|(?:\.\s*){3}|…)\s*")
-"""Fewest words in a quote that backs ``supported`` or ``not_supported``: one or two words
-occur in almost any abstract and show nothing."""
+_WORD_RE = re.compile(r"[^\W_]+(?:'[^\W_]+)*")
+_NEGATIONS = frozenset(
+    {
+        "not",
+        "no",
+        "never",
+        "none",
+        "nothing",
+        "nobody",
+        "neither",
+        "nor",
+        "without",
+        "cannot",
+        "unable",
+        "fail",
+        "fails",
+        "failed",
+        "lack",
+        "lacks",
+        "lacked",
+        "lacking",
+        "non",
+    }
+)
+"""Words that a quote may not leave out, nor start just after (also any word ending in "n't").
+"non" is the first half of "non-significant" and the like."""
+NEGATION_LOOKBACK = 3
+"""How many words before a quote, within its clause, are looked at for a negation."""
+_CLAUSE_END_RE = re.compile(r"[;:!?]|\.(?!\d)")
+_CONTENT_RE = re.compile(r"[^\W_]+(?:[.,'][^\W_]+)*")
+"""A word for counting a quote's length: "0.001" and "1,000" are one word each."""
+# Function words, which do not count towards a quote's length.
+_FUNCTION_WORDS = frozenset(
+    """a about above across after again against all along also although am among an and
+    any are around as at be because been before being below between beyond both but by
+    can could did do does doing during each either for from further had has have having
+    he her here hers him his how i if in into is it its itself just may me might more
+    most must my of off on once only onto or other our ours out over own per same shall
+    she should so some such than that the their theirs them then there these they this
+    those though through thus to too toward towards under until up upon us very via was
+    we were what when where whereas whether which while who whom whose why will with
+    within would yet you your""".split()  # noqa: SIM905
+)
 
 NO_ABSTRACT = "no abstract available"
 QUOTE_NOT_FOUND = "quote not found in the abstract"
 NO_QUOTE = "no quote from the abstract was given"
 SHORT_QUOTE = "the quote is too short to back the label"
+NEGATION_LEFT_OUT = "the quote leaves out a negation the abstract has"
 NO_VERDICT = "no verdict was given for this sentence"
 NO_REASON = "no reason was given"
 UNREADABLE = "the verdict could not be read"
@@ -350,14 +402,31 @@ def guard(item: Mapping[str, Any], claim: str, abstract: str, model: str) -> Cla
         if label is ClaimLabel.CANT_TELL:
             return ClaimVerdict(claim, label, None, reason, model, label)
         return ClaimVerdict(claim, ClaimLabel.CANT_TELL, None, NO_QUOTE, model, label)
-    quote = find_quote(wanted, abstract)
-    if quote is None:
+    located = _locate_quote(wanted, abstract)
+    if located is None:
         return ClaimVerdict(claim, ClaimLabel.CANT_TELL, None, QUOTE_NOT_FOUND, model, label, False)
-    if len(quote.split()) < MIN_QUOTE_WORDS:
+    quote, drops_negation = located
+    problem = (
+        NEGATION_LEFT_OUT
+        if drops_negation
+        else SHORT_QUOTE
+        if content_words(quote) < MIN_QUOTE_WORDS
+        else None
+    )
+    if problem is not None:
         if label is ClaimLabel.CANT_TELL:
             return ClaimVerdict(claim, label, None, reason, model, label, True)
-        return ClaimVerdict(claim, ClaimLabel.CANT_TELL, None, SHORT_QUOTE, model, label, True)
+        return ClaimVerdict(claim, ClaimLabel.CANT_TELL, None, problem, model, label, True)
     return ClaimVerdict(claim, label, quote, reason, model, label, True)
+
+
+def content_words(text: str) -> int:
+    """How many distinct words of ``text`` carry content: not function words ("the", "in",
+    "we"...), not single letters, and a number counted once however often it occurs."""
+    folded = unicodedata.normalize("NFKC", text).casefold().translate(_UNIFIED)
+    words = [word for word in _CONTENT_RE.findall(folded) if len(word) > 1]
+    numbers = {word for word in words if not any(char.isalpha() for char in word)}
+    return sum(word not in _FUNCTION_WORDS for word in words if word not in numbers) + len(numbers)
 
 
 def find_quote(quote: str, abstract: str) -> str | None:
@@ -370,6 +439,18 @@ def find_quote(quote: str, abstract: str) -> str | None:
     :data:`MIN_QUOTE_WORDS`, so a quote can't be pieced together from stray words. The parts
     found are returned joined by " … ".
     """
+    located = _locate_quote(quote, abstract)
+    return located[0] if located is not None else None
+
+
+def _locate_quote(quote: str, abstract: str) -> tuple[str, bool] | None:
+    """What :func:`find_quote` returns, and whether the quote leaves out a negation (see
+    :data:`_NEGATIONS`) that may bear on what it quotes: one of the :data:`NEGATION_LOOKBACK`
+    words before it in its clause, or a word it elides that bears on one of its parts. When two
+    parts are in one sentence, every word between them counts; when they are in different
+    sentences, the words after the first part in its clause (up to :data:`NEGATION_LOOKBACK`)
+    and the words before the second part in its sentence count, and sentences skipped whole do
+    not."""
     pieces = _ELLIPSIS_RE.split(quote)
     parts = [quote]
     if len(pieces) > 1:
@@ -380,19 +461,87 @@ def find_quote(quote: str, abstract: str) -> str | None:
         if max(len(part.split()) for part in parts) < MIN_QUOTE_WORDS:
             return None
     text, origins = _normalised(abstract)
-    found: list[str] = []
+    wanted = [_normalised(part)[0] for part in parts]
+    if not wanted or not all(wanted):
+        return None
+    positions: list[int] = []
     start = 0
-    for part in parts:
-        wanted, _ = _normalised(part)
-        if not wanted:
-            return None
-        position = text.find(wanted, start)
+    for words in wanted:
+        position = _find_words(text, words, start, len(text))
         if position < 0:
             return None
-        end = position + len(wanted)
-        found.append(abstract[origins[position] : origins[end - 1] + 1])
-        start = end
-    return " … ".join(found) if found else None
+        positions.append(position)
+        start = position + len(words)
+    # Each part but the last moves to its last place before the next part, so that the quote
+    # leaves out as little as it can.
+    for index in range(len(positions) - 2, -1, -1):
+        positions[index] = _rfind_words(text, wanted[index], positions[index], positions[index + 1])
+    spans = [
+        (position, position + len(words)) for position, words in zip(positions, wanted, strict=True)
+    ]
+    sentence_starts = [
+        bisect.bisect_left(origins, span.start) for span in split_sentences(abstract)
+    ]
+    left_out = _WORD_RE.findall(
+        text, _clause_start(text, sentence_starts, spans[0][0]), spans[0][0]
+    )
+    left_out = left_out[-NEGATION_LOOKBACK:]
+    for (_, previous_end), (next_start, _) in itertools.pairwise(spans):
+        ends_in = _sentence_end(sentence_starts, previous_end, len(text))
+        begins_in = _sentence_start(sentence_starts, next_start)
+        if ends_in > next_start:
+            left_out += _WORD_RE.findall(text, previous_end, next_start)
+            continue
+        clause_end = _CLAUSE_END_RE.search(text, previous_end, ends_in)
+        after = _WORD_RE.findall(text, previous_end, clause_end.start() if clause_end else ends_in)
+        left_out += after[:NEGATION_LOOKBACK]
+        left_out += _WORD_RE.findall(text, max(begins_in, previous_end), next_start)
+    drops_negation = any(word in _NEGATIONS or word.endswith("n't") for word in left_out)
+    found = [abstract[origins[begin] : origins[end - 1] + 1] for begin, end in spans]
+    return " … ".join(found), drops_negation
+
+
+def _whole_words(text: str, begin: int, end: int) -> bool:
+    """Whether ``text[begin:end]`` neither starts nor ends inside a word."""
+    starts_inside = begin > 0 and text[begin - 1].isalnum() and text[begin].isalnum()
+    ends_inside = end < len(text) and text[end - 1].isalnum() and text[end].isalnum()
+    return not starts_inside and not ends_inside
+
+
+def _find_words(text: str, words: str, start: int, end: int) -> int:
+    """The first place of ``words`` in ``text[start:end]`` as whole words, or -1."""
+    position = text.find(words, start, end)
+    while position >= 0 and not _whole_words(text, position, position + len(words)):
+        position = text.find(words, position + 1, end)
+    return position
+
+
+def _rfind_words(text: str, words: str, start: int, end: int) -> int:
+    """The last place of ``words`` in ``text[start:end]`` as whole words, or -1."""
+    position = text.rfind(words, start, end)
+    while position >= 0 and not _whole_words(text, position, position + len(words)):
+        position = text.rfind(words, start, position + len(words) - 1)
+    return position
+
+
+def _sentence_start(sentence_starts: Sequence[int], position: int) -> int:
+    """Where the sentence holding ``position`` starts (indices in the folded text)."""
+    index = bisect.bisect_right(sentence_starts, position) - 1
+    return sentence_starts[index] if index >= 0 else 0
+
+
+def _sentence_end(sentence_starts: Sequence[int], position: int, length: int) -> int:
+    """Where the sentence holding the character before ``position`` ends."""
+    index = bisect.bisect_right(sentence_starts, max(position - 1, 0))
+    return sentence_starts[index] if index < len(sentence_starts) else length
+
+
+def _clause_start(text: str, sentence_starts: Sequence[int], position: int) -> int:
+    """Where the clause holding ``position`` starts: after the last ``;``, ``:``, ``!``, ``?``
+    or full stop since its sentence began."""
+    begin = _sentence_start(sentence_starts, position)
+    ends = [match.end() for match in _CLAUSE_END_RE.finditer(text, begin, position)]
+    return ends[-1] if ends else begin
 
 
 def user_prompt(abstract: str, sentences: Sequence[str]) -> str:

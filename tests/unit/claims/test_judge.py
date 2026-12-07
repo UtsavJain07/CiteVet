@@ -11,6 +11,7 @@ from unit.llm.groq_fake import FakeGroq, llm_settings, make_client, ok, rate_lim
 from citevet.claims.judge import (
     JUDGE_MODEL,
     MAX_SENTENCES_PER_CALL,
+    NEGATION_LEFT_OUT,
     NO_ABSTRACT,
     NO_QUOTE,
     NO_VERDICT,
@@ -22,6 +23,7 @@ from citevet.claims.judge import (
     VERDICT_SCHEMA_NAME,
     ClaimJudge,
     ClaimVerdict,
+    content_words,
     find_quote,
     guard,
     judge_claims,
@@ -222,6 +224,157 @@ def test_a_quote_too_short_to_show_anything_does_not_back_a_label() -> None:
         SHORT_QUOTE,
         None,
     )
+
+
+def test_boilerplate_does_not_back_a_label() -> None:
+    abstract = "In this paper, we propose a method for parsing. It parses quickly."
+    for quote in ("In this paper", "In this paper, we propose a"):
+        verdict = guard(item(1, "supported", quote), CLAIM, abstract, JUDGE_MODEL)
+        assert (verdict.label, verdict.reason) == (ClaimLabel.CANT_TELL, SHORT_QUOTE), quote
+    kept = guard(item(1, "supported", "we propose a method for parsing"), CLAIM, abstract, "m")
+    assert kept.label is ClaimLabel.SUPPORTED
+
+
+NEGATED_ABSTRACT = (
+    "We find that dropout does not improve accuracy on small data sets. There was no "
+    "significant difference between the two groups. Pretraining on web text doesn't help the "
+    "small models, but the large models gain 4 points on every benchmark."
+)
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        pytest.param(
+            "We find that … dropout does … improve accuracy on small data sets", id="elided-not"
+        ),
+        pytest.param("significant difference between the two groups", id="starts-after-no"),
+        pytest.param("Pretraining on web text … help the small models", id="elided-contraction"),
+    ],
+)
+def test_a_quote_that_leaves_out_a_negation_does_not_back_a_label(quote: str) -> None:
+    claim = "Dropout and pretraining help [x]."
+    verdict = guard(item(1, "supported", quote), claim, NEGATED_ABSTRACT, JUDGE_MODEL)
+    assert (verdict.label, verdict.reason, verdict.quote) == (
+        ClaimLabel.CANT_TELL,
+        NEGATION_LEFT_OUT,
+        None,
+    )
+    assert verdict.model_label is ClaimLabel.SUPPORTED
+    assert verdict.quote_found is True
+    assert find_quote(quote, NEGATED_ABSTRACT) is not None
+    doubtful = guard(item(1, "cant_tell", quote, "Unclear."), claim, NEGATED_ABSTRACT, "m")
+    assert (doubtful.label, doubtful.reason, doubtful.quote) == (
+        ClaimLabel.CANT_TELL,
+        "Unclear.",
+        None,
+    )
+
+
+def test_quotes_that_keep_their_negation_or_skip_none_back_a_label() -> None:
+    claim = "Dropout helps on small data [x]."
+    for quote in (
+        "dropout does not improve accuracy on small data sets",
+        "no significant difference between the two groups",
+        "the large models gain 4 points … every benchmark",
+    ):
+        verdict = guard(item(1, "not_supported", quote), claim, NEGATED_ABSTRACT, JUDGE_MODEL)
+        assert verdict.label is ClaimLabel.NOT_SUPPORTED, quote
+
+
+@pytest.mark.parametrize(
+    ("abstract", "quote"),
+    [
+        pytest.param(
+            "Treatment produced a non-significant reduction in mortality.",
+            "significant reduction in mortality",
+            id="hyphenated-non",
+        ),
+        pytest.param(
+            "We find that dropout does not consistently improve accuracy on small data sets.",
+            "improve accuracy on small data sets",
+            id="negation-two-words-before",
+        ),
+        pytest.param(
+            "Prior methods do not scale. Our method does scale to large graphs.",
+            "Prior methods do … scale to large graphs",
+            id="elided-end-of-first-sentence",
+        ),
+    ],
+)
+def test_negations_near_the_quote_or_in_its_sentences_are_seen(abstract: str, quote: str) -> None:
+    verdict = guard(item(1, "supported", quote), CLAIM, abstract, JUDGE_MODEL)
+    assert (verdict.label, verdict.reason) == (ClaimLabel.CANT_TELL, NEGATION_LEFT_OUT)
+
+
+@pytest.mark.parametrize(
+    ("abstract", "quote"),
+    [
+        pytest.param(
+            "The vaccine was ineffective against the omicron variant in adults.",
+            "effective against the omicron variant in adults",
+            id="in-prefix",
+        ),
+        pytest.param(
+            "The proposed estimator is unbiased under heavy-tailed noise.",
+            "biased under heavy-tailed noise",
+            id="un-prefix",
+        ),
+        pytest.param(
+            "The proposed estimator is unbiased under heavy-tailed noise.",
+            "proposed estimator is unbiased under heavy-tailed nois",
+            id="ends-inside-a-word",
+        ),
+    ],
+)
+def test_a_quote_must_be_whole_words(abstract: str, quote: str) -> None:
+    assert find_quote(quote, abstract) is None
+    verdict = guard(item(1, "supported", quote), CLAIM, abstract, JUDGE_MODEL)
+    assert (verdict.label, verdict.reason) == (ClaimLabel.CANT_TELL, QUOTE_NOT_FOUND)
+
+
+def test_a_negation_in_an_earlier_sentence_or_clause_does_not_count() -> None:
+    abstract = (
+        "Existing detectors often fail. Our detector achieves state-of-the-art accuracy on COCO; "
+        "it is not slower: inference runs at 30 frames per second."
+    )
+    for quote in (
+        "Our detector achieves state-of-the-art accuracy on COCO",
+        "inference runs at 30 frames per second",
+    ):
+        verdict = guard(item(1, "supported", quote), CLAIM, abstract, JUDGE_MODEL)
+        assert verdict.label is ClaimLabel.SUPPORTED, quote
+
+
+def test_a_negation_late_in_a_sentence_the_quote_leaves_does_not_count() -> None:
+    abstract = (
+        "Women with low serum levels had an increased risk of vaginosis and low weight but not "
+        "caesarean delivery. Women with low levels had an increased risk of lower birth weight."
+    )
+    quote = "low serum levels had an increased risk of … lower birth weight"
+    verdict = guard(item(1, "not_supported", quote), CLAIM, abstract, JUDGE_MODEL)
+    assert verdict.label is ClaimLabel.NOT_SUPPORTED
+
+
+def test_a_quote_of_numbers_and_letters_does_not_back_a_label() -> None:
+    abstract = "Mortality fell in the treated group (p < 0.001), from 12.5% to 8.1%."
+    short = guard(item(1, "supported", "p < 0.001"), CLAIM, abstract, JUDGE_MODEL)
+    assert (short.label, short.reason) == (ClaimLabel.CANT_TELL, SHORT_QUOTE)
+    kept = guard(item(1, "supported", "Mortality fell in the treated group"), CLAIM, abstract, "m")
+    assert kept.label is ClaimLabel.SUPPORTED
+
+
+def test_content_words_count_numbers_once_and_skip_single_letters() -> None:
+    assert content_words("p < 0.001") == 1
+    assert content_words("1,000 patients and 1,000 controls") == 3
+    assert content_words("from 12.5% to 8.1%") == 2
+    assert content_words("T cells") == 1
+
+
+def test_content_words_leave_out_function_words() -> None:
+    assert content_words("In this paper, we propose a") == 2
+    assert content_words("The Transformer’s gains hold across all five languages") == 5
+    assert content_words("") == 0
 
 
 def test_cant_tell_keeps_the_model_reason() -> None:
