@@ -1,7 +1,7 @@
 # CiteVet
 
 [![CI](https://github.com/UtsavJain07/CiteVet/actions/workflows/ci.yml/badge.svg)](https://github.com/UtsavJain07/CiteVet/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/UtsavJain07/CiteVet/blob/main/LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
 
 **Find invented and incorrect references in your bibliography before a reviewer does.**
@@ -64,9 +64,9 @@ CiteVet is built around not crying wolf:
 
 ## How well it works
 
-Measured on the benchmark in [`bench/`](bench/) (test splits; references checked with CiteVet 0.3.0, the claim check with 0.6.0). Every number is recomputed
+Measured on the benchmark in [`bench/`](https://github.com/UtsavJain07/CiteVet/tree/main/bench) (test splits; references checked with CiteVet 0.3.0, the claim check with 0.6.0). Every number is recomputed
 from committed per-reference results with `make bench`; method, datasets, ablations and disclosures
-are in [docs/evaluation.md](docs/evaluation.md).
+are in [docs/evaluation.md](https://github.com/UtsavJain07/CiteVet/blob/main/docs/evaluation.md).
 
 | Dataset | References | Result |
 |---|---:|---|
@@ -90,6 +90,33 @@ which compared six citation checkers:
 The tools' numbers are the outputs the dataset's authors recorded in mid-2026; CiteVet ran later, so
 this is not a same-day comparison.
 
+### Head-to-head, same day and same machine
+
+On 2026-12-06, CiteVet 1.0.0 and three other open-source checkers checked the same 277 BibTeX entries,
+one tool at a time on one machine, all with default settings, no API keys and an empty cache at the
+start of every run. Every tool is scored against the same labels:
+
+| | CiteVet 1.0.0 | RefChecker 3.1.17 | Hallucinator 0.2.2 | check-hallucinations 0.23.0 |
+|---|---:|---:|---:|---:|
+| Real references wrongly flagged (120, CiteVet's test split) | 3.4% | 10.8% | 22.6% | 4.1%\* |
+| Seeded faults caught (70, CiteVet's test split) | 97.1% | 72.9% | 73.9% | 83.9%\* |
+| ICLR 2026 hallucinated citations caught (40, third party) | 90.0% | 97.5% | 97.4% | 100%\* |
+| check-hallucinations' own corpus: caught / real wrongly flagged (10 + 37) | 88.9% / 8.3% | 80.0% / 43.2% | 88.9% / 38.7% | 100% / 0.0%\* |
+| Entries left unchecked (of 277) | 4 | 0 | 14 | 135 |
+| Seconds per entry | 1.3 | 5.6 | 17.2 | 58.0 |
+
+\* Of the entries it could check: without a key, Semantic Scholar refused most of its lookups, so it
+left 47 real, 39 seeded, 33 ICLR and 16 corpus entries unchecked.
+
+Read it with its limits. The real and seeded sets are CiteVet's own benchmark: the test split was
+frozen before any tuning, but the kinds of fault are ones CiteVet was built to catch, and a wrong year
+or venue is only a warning for some of the other tools. The corpus is check-hallucinations' own. On
+the one third-party set, RefChecker and Hallucinator catch more: CiteVet reports the four it misses,
+cited as `@misc` or `@book` and not found, as "can't check" rather than flagging them. Rerunning on
+another day or network can move every tool's unchecked share. Per-dataset and per-fault tables, the
+exact commands, every run and all caveats are in
+[`bench/results/1.0.0/compare.md`](https://github.com/UtsavJain07/CiteVet/blob/main/bench/results/1.0.0/compare.md).
+
 ## Install
 
 CiteVet needs Python 3.12 or newer.
@@ -99,6 +126,10 @@ uv tool install git+https://github.com/UtsavJain07/CiteVet
 # or
 pipx install git+https://github.com/UtsavJain07/CiteVet
 ```
+
+Add the `web` extra (`"citevet[web] @ git+https://github.com/UtsavJain07/CiteVet"`) for the web demo,
+or use the [container image](#web-demo). The optional language-model features need a free
+[Groq](https://console.groq.com/) API key.
 
 ## Usage
 
@@ -148,9 +179,10 @@ With `--claims`, CiteVet finds every sentence that cites a reference (`\cite{}` 
 numbered or author-year markers in PDFs), fetches the cited paper's abstract (arXiv, OpenAlex,
 Crossref, Semantic Scholar) and asks a language model on Groq whether the abstract supports the
 sentence: **supported**, **not supported** or **can't tell**. A verdict other than "can't tell" must
-quote the abstract verbatim, or it is discarded. Abstracts are short, so "can't tell" is common and
-expected; treat "not supported" as a prompt to re-read the paper, not as proof. It needs
-`GROQ_API_KEY`; **the citing sentences and the abstracts are sent to Groq.**
+quote the abstract verbatim, without leaving out a negation, or it is discarded. Abstracts are
+short, so "can't tell" is common and expected; treat "not supported" as a prompt to re-read the
+paper, not as proof. It needs `GROQ_API_KEY`; **the citing sentences and the abstracts are sent to
+Groq.**
 
 ### Fix what it finds
 
@@ -172,7 +204,7 @@ entry, with a summary of the run:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: UtsavJain07/CiteVet@v0.5.0
+- uses: UtsavJain07/CiteVet@v1.0.0
   with:
     files: "paper/**/*.bib"
     fail-on: not_found,mismatch
@@ -183,12 +215,12 @@ As a [pre-commit](https://pre-commit.com/) hook:
 ```yaml
 repos:
   - repo: https://github.com/UtsavJain07/CiteVet
-    rev: v0.5.0
+    rev: v1.0.0
     hooks:
       - id: citevet
 ```
 
-[docs/github-action.md](docs/github-action.md) covers the inputs, outputs, caching and examples.
+[docs/github-action.md](https://github.com/UtsavJain07/CiteVet/blob/main/docs/github-action.md) covers the inputs, outputs, caching and examples.
 `citevet check refs.bib --format github` prints the same annotations in any CI.
 
 ### Verdicts
@@ -228,7 +260,7 @@ uv sync --extra web && uv run uvicorn citevet.web.app:app --port 8000
 ```
 
 Uploads are read in memory and never saved, results are deleted after an hour, and per-visitor and
-daily limits keep a free instance within the APIs' limits. [docs/deploy.md](docs/deploy.md) shows how to
+daily limits keep a free instance within the APIs' limits. [docs/deploy.md](https://github.com/UtsavJain07/CiteVet/blob/main/docs/deploy.md) shows how to
 deploy the same image on Render's free tier.
 
 ## How it works
@@ -252,12 +284,12 @@ deploy the same image on Render's free tier.
 Requests respect each provider's published limits (a token bucket and concurrency cap per source),
 retry with backoff and `Retry-After`, stop calling a failing source (circuit breaker), and are cached
 in a local SQLite file, so a second run is fast and `--offline` works from the cache alone. Details
-are in [docs/architecture.md](docs/architecture.md).
+are in [docs/architecture.md](https://github.com/UtsavJain07/CiteVet/blob/main/docs/architecture.md).
 
 ## Configuration
 
 Every setting is optional. Put them in the environment or in a `.env` file in the working directory
-(see [.env.example](.env.example)).
+(see [.env.example](https://github.com/UtsavJain07/CiteVet/blob/main/.env.example)).
 
 | Variable | Effect |
 |---|---|
@@ -291,8 +323,9 @@ A `Report` serialises to the same JSON that `--format json` writes (`report.mode
 
 CiteVet sends the titles, authors, years and identifiers of your references to the public APIs it
 consults, and nothing else. PDFs are read on your machine. With `--llm`, the printed reference strings
-also go to Groq. It keeps no data apart from the local response cache, sends no telemetry, and never
-fetches the URLs written in your references. API keys and your contact address are never written to
+also go to Groq; with `--claims`, so do the sentences that cite each reference and the cited
+abstracts. It keeps no data apart from the local response cache, sends no telemetry, and never fetches
+the URLs written in your references. API keys and your contact address are never written to
 the cache, the logs or the reports.
 
 ## Limitations
@@ -326,4 +359,4 @@ its open access interoperability.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/UtsavJain07/CiteVet/blob/main/LICENSE)

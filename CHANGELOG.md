@@ -4,6 +4,65 @@ All notable changes to CiteVet are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.0] - 2026-12-06
+
+Compared with other checkers, and hardened.
+
+### Added
+
+- Benchmark: a head-to-head comparison with three other open-source reference checkers
+  (RefChecker, Hallucinator, check-hallucinations) on four datasets: CiteVet's held-out real and
+  seeded test references, a third party's hallucinated citations from ICLR 2026, and
+  check-hallucinations' own regression corpus. One tool at a time on one machine, all without API
+  keys (`make bench-compare`). Every figure uses the same labels for every tool; a table without
+  check-hallucinations' corpus is given beside the pooled one. CiteVet wrongly flagged 3.4% of
+  its 120 real test references, against 10.8% (RefChecker), 22.6% (Hallucinator) and 4.1%
+  (check-hallucinations, which left 47 of them unchecked); on the third party's ICLR 2026 citations,
+  RefChecker and Hallucinator caught more (97.5% and 97.4%, against 90.0%). Results, runs and
+  caveats are in [bench/results/1.0.0/compare.md](bench/results/1.0.0/compare.md).
+- The Release workflow can publish to PyPI with trusted publishing once it is set up; until then
+  the job is skipped (see [docs/releasing.md](docs/releasing.md)).
+- `SECURITY.md`: how to report a vulnerability privately, and what CiteVet treats as untrusted.
+
+### Changed
+
+- The claim check's quote guard is stricter. A quote must start and end on whole words, and it may
+  not leave out a negation that bears on what it quotes: one just before it in its clause
+  ("does … improve" from "does not improve", "linear" from "non-linear"), or one among the words its
+  ellipsis leaves out. A `supported` or `not_supported` verdict needs at least three words that
+  aren't function words, single letters or repeated numbers ("in this paper" or "p < 0.001" no
+  longer backs one). The stored answers of the claim-check benchmark, scored again offline, keep
+  every verdict.
+- The README's links are absolute, so they work on the package's PyPI page.
+
+### Fixed
+
+- `citevet fix --in-place` writes the backup to a new file that replaces any old `FILE.bak` instead of
+  writing through it, refuses a `FILE.bak` that is a symbolic link (a cloned repository could point
+  it at any file), and gives the backup the original's permissions.
+- `citevet fix -o -` and a piped `--diff` write the file's own bytes: its encoding, byte-order mark
+  and line endings.
+- `citevet fix --in-place` refuses a file that is a symbolic link to its own backup, which would
+  otherwise be overwritten with the fixed text.
+- `citevet fix` edits the right entry when two entries with the same key share a line, and leaves a
+  line alone, with a warning, when text in a field value looks like the entry's own head
+  (`@misc{key` in a title), instead of editing the wrong entry. It leaves an entry alone, with a
+  note, when the record's value can't be written safely (unbalanced braces, a trailing backslash)
+  instead of stopping the whole run, and the mismatch comment for that issue is still written.
+- `.tex` input: an included file must be a TeX file (`.tex`, `.bbl`...) outside hidden folders, so
+  `\input{.git/config}` or `\input{.env}` is skipped with a warning, and only `.bib` files are read as
+  bibliographies; the `.bbl` file named after the main file follows the same rules. Input that took
+  time quadratic or worse in its size is now read in about linear time: many `\begin{document}`,
+  unclosed environments, verbatim blocks, `\(` or `\[` math, groups (`\footnote{`, `\cite{`,
+  `\newcommand{`...) or `\verb` commands, a macro that repeats a long argument, and the line numbers
+  of many citations in one long file. A document's bibliography entries share one macro-expansion
+  budget.
+- PDF claim check: a long hyphenated word, or a long list of capitalised words, no longer takes
+  exponential or quadratic time when author-year citations are sought, and names with a
+  one-letter part before an apostrophe (O'Neil, D'Amico) are read.
+- The pre-commit hook treats only names ending in `.bib` as files to check, so an option's value,
+  such as the file after `--cache-path`, is never taken for one.
+
 ## [0.6.0] - 2026-12-04
 
 Does the cited paper say that?
@@ -155,6 +214,7 @@ First release: check a BibTeX file from the command line or from Python.
 - A Python API: `check_path`, `check_bib_text` and their async forms.
 - Continuous integration: ruff, mypy in strict mode and the offline test suite on Python 3.12 and 3.13.
 
+[1.0.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v1.0.0
 [0.6.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.6.0
 [0.5.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.5.0
 [0.4.0]: https://github.com/UtsavJain07/CiteVet/releases/tag/v0.4.0

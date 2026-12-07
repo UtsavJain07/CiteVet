@@ -66,16 +66,20 @@ PDF body    ──► numbered / author-year markers ┤──► citing sentenc
                                                ▼
                     judge (Groq gpt-oss-120b, strict schema, ≤ 8 sentences per request)
                                                ▼
-           guard: every non-"can't tell" verdict quotes the abstract verbatim ──► report
+    guard: a verdict other than "can't tell" must quote the abstract verbatim ──► report
 ```
 
-Citing sentences come from `\cite`-family commands in LaTeX (includes resolved safely, math and
-cross-references made readable) or from citation markers in a PDF's body text, mapped to references by
-number or by first author and year. Only references that were matched are judged, and only when an
-abstract exists. The judge reads the abstract and the sentences as data in marked blocks and must
-answer with one of three labels and a quote; a quote that isn't in the abstract (an elided quote: any
-part that isn't, or parts out of order) turns the verdict into "can't tell", so whatever the input
-says, a verdict always points at words the abstract contains.
+Citing sentences come from `\cite`-family commands in LaTeX (includes resolved safely: only TeX files
+inside the document's folder and outside hidden folders such as `.git`; math and cross-references
+made readable) or from citation markers in a PDF's body text, mapped to references by number or by
+first author and year. Only references that were matched are judged, and only when an abstract exists.
+The judge reads the abstract and the sentences as data in marked blocks and must answer with one of
+three labels and a quote. The verdict becomes "can't tell" when the quote isn't in the abstract (for
+an elided quote: any part that isn't, or parts out of order) as whole words, when it leaves out a
+negation that bears on what it quotes ("does … improve" from "does not improve", "linear" from
+"non-linear"), or when it has fewer than three words that aren't function words, single letters or
+repeated numbers ("in this paper", "p < 0.001"). So whatever the input says, a verdict always points at
+words the abstract contains.
 
 ## The web demo
 

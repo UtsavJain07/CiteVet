@@ -48,6 +48,55 @@ tools' public interfaces with default settings); CiteVet ran in December 2026. T
 same-day, same-conditions comparison: tools change and APIs answer differently over time. CiteVet
 treats "can't check" as not flagged; 7 of the 104 references got it.
 
+### Same-day head-to-head (CiteVet 1.0.0)
+
+On 2026-12-06, from 10:22 to 17:32 UTC, CiteVet 1.0.0, RefChecker 3.1.17, Hallucinator 0.2.2 and
+check-hallucinations 0.23.0 checked the same 277 BibTeX entries: the real and seeded test splits, the
+ICLR 2026 test split and the check-hallucinations corpus. One tool ran at a time on one machine (the
+tools share per-IP rate limits), each with its default settings, no API key, no language model, an
+environment and home folder of its own, and its cache emptied before every run. The network was
+checked before and after each run; the one run during which it dropped was made again. Each tool's
+output is mapped to flagged, not flagged or unchecked as documented in
+[`bench/compare_tools.py`](../bench/compare_tools.py), and every tool is scored against the same
+labels. Unchecked entries are counted apart and left out of the rates.
+
+| Dataset | Measure | CiteVet | RefChecker | Hallucinator | check-hallucinations |
+|---|---|---:|---:|---:|---:|
+| Real (120) | False alarms | **3.4%** (4/118) | 10.8% (13/120) | 22.6% (26/115) | 4.1% (3/73) |
+| Seeded (70) | Recall | **97.1%** (68/70) | 72.9% (51/70) | 73.9% (51/69) | 83.9% (26/31) |
+| ICLR 2026 (40) | Recall | 90.0% (36/40) | **97.5%** (39/40) | 97.4% (38/39) | 100% (7/7) |
+| check-hallucinations corpus (47) | Recall | 88.9% (8/9) | 80.0% (8/10) | 88.9% (8/9) | 100% (7/7) |
+| check-hallucinations corpus (47) | False alarms | 8.3% (3/36) | 43.2% (16/37) | 38.7% (12/31) | **0.0%** (0/24) |
+| All four (277) | Unchecked | 4 | 0 | 14 | 135 |
+| All four (277) | Seconds per entry | **1.3** | 5.6 | 17.2 | 58.0 |
+
+Pooled over the three datasets that are not one tool's own regression corpus (230 entries), recall
+and false alarms are 94.5% and 3.4% for CiteVet, 81.8% and 10.8% for RefChecker, 82.4% and 22.6% for
+Hallucinator, and 86.8% and 4.1% for check-hallucinations on the 111 entries it could check.
+
+What to keep in mind:
+
+- **No dataset is neutral.** The real and seeded sets are CiteVet's own benchmark. Their test splits
+  were frozen before any tuning, but the kinds of seeded fault are ones CiteVet was built to catch: a
+  wrong year or venue is only a warning for some tools (RefChecker caught 3 and 0 of 10, Hallucinator
+  1 and 1). The corpus is check-hallucinations' own, and its code handles several of its entries
+  specially. Only the ICLR set comes from a third party, and there RefChecker and Hallucinator catch
+  more than CiteVet, whose four misses are `@misc` or `@book` entries it reports as "can't check".
+- **Keyless throttling.** Semantic Scholar refused most of check-hallucinations' lookups, and that
+  tool marks an entry unchecked when it does, so its rates rest on about half of the entries, and
+  not a random half. Several tools do better with free keys or offline database snapshots; another
+  day or network can move every tool's unchecked share.
+- **The labels.** A genuine error in a real reference counts as a false alarm for every tool that
+  flags it. The adjudication sheet only covers references CiteVet flagged in earlier runs, so the
+  adjudicated table in the report favours CiteVet and the raw one is the one to compare.
+- **One run per tool and dataset.** The intervals cover the sampling of entries, not run-to-run
+  variation in what the services answered.
+
+The full report, with 95% intervals, recall per fault type, the signals behind each outcome, the
+failed lookups, the exact commands and every run, is
+[`bench/results/1.0.0/compare.md`](../bench/results/1.0.0/compare.md). `make bench-compare` installs
+the pinned tools and runs it again; `make bench` rebuilds the tables from the stored outputs offline.
+
 ### Reading reference lists from PDFs
 
 The PDFs of the 12 papers behind the real-reference dataset, read with `references_from_pdf` and
@@ -104,6 +153,22 @@ turned 16 correct verdicts into "can't tell" (accuracy 63.3%, macro-F1 0.62). Th
 changed to accept an elided quote whose every part appears verbatim and in order, and the same cached
 answers were scored again. The first run's results are kept in
 [`bench/results/0.6.0/first-guard/`](../bench/results/0.6.0/first-guard/).
+
+In 1.0.0 the guard became stricter after code reviews. A quote must start and end on whole words.
+It may not leave out a negation that bears on what it quotes: one of the three words before it in its
+clause ("does … improve" from "does not improve", "linear" from "non-linear"), or one in the words its
+ellipsis leaves out. A label needs at least three words that aren't function words, single letters or
+repeated numbers ("in this paper" or "p < 0.001" backs nothing). The same cached answers, scored again
+offline with the 1.0.0 guard, keep all 150 verdicts
+([`bench/results/1.0.0/claims_tables.md`](../bench/results/1.0.0/claims_tables.md)).
+
+Disclosure: the negation rule took three versions, each scored on the same cached answers. The first
+looked at everything a quote elided and turned 2 correct SciFact verdicts into "can't tell" (both
+quotes skipped whole sentences, and the negation stood in a sentence the quote did not draw on). The
+second also looked at the rest of the sentence where a quote's part ends, and turned 1 correct verdict
+into "can't tell" (the negation stood several words after the quoted part, in a phrase the quote did
+not draw on). When an ellipsis skips to another sentence, the final rule looks only at the first three
+words after a part, within its clause, and at the start of the sentence where the next part begins.
 
 ### What each part adds (ablations)
 
@@ -188,5 +253,8 @@ The adjudicated errors on real references fall into a few groups:
 - **Retitled papers**: preprints cited by a title their later versions changed.
 - **Throttling**: without a Semantic Scholar key its shared pool is often busy, and some conference and
   workshop papers are then only asked of Crossref and OpenAlex.
+- **Invented `@misc` and `@book` entries** that no database holds get "can't check" rather than a flag,
+  because real reports and books are often missing too: 4 of the 40 ICLR citations in the
+  head-to-head.
 
 Samples are small, so the intervals are wide: treat differences of a few points as noise.

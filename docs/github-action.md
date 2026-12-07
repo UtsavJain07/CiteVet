@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: UtsavJain07/CiteVet@v0.5.0
+      - uses: UtsavJain07/CiteVet@v1.0.0
 ```
 
 This checks every `.bib` file in the repository. The step fails when an entry is not found or
@@ -47,7 +47,7 @@ on:
 `fail-on` takes any verdicts and flags, like `citevet check --fail-on`:
 
 ```yaml
-      - uses: UtsavJain07/CiteVet@v0.5.0
+      - uses: UtsavJain07/CiteVet@v1.0.0
         with:
           files: paper/references.bib
           fail-on: not_found,mismatch,retracted
@@ -61,7 +61,7 @@ Crossref serves requests that carry a contact address from a faster pool. Keep t
 of the workflow file with a secret (or a variable):
 
 ```yaml
-      - uses: UtsavJain07/CiteVet@v0.5.0
+      - uses: UtsavJain07/CiteVet@v1.0.0
         with:
           email: ${{ secrets.CROSSREF_CONTACT_EMAIL }}
 ```
@@ -90,7 +90,7 @@ address, only more slowly. CiteVet never prints the address.
 The outputs are set even when the step fails, so a later step can use them:
 
 ```yaml
-      - uses: UtsavJain07/CiteVet@v0.5.0
+      - uses: UtsavJain07/CiteVet@v1.0.0
         id: citevet
         continue-on-error: true
       - name: Report
@@ -160,7 +160,7 @@ right file wherever the command runs from.
 
 ```yaml
       - uses: astral-sh/setup-uv@v10.4.2
-      - run: uvx --from git+https://github.com/UtsavJain07/CiteVet@v0.5.0 citevet check refs.bib --format github
+      - run: uvx --from git+https://github.com/UtsavJain07/CiteVet@v1.0.0 citevet check refs.bib --format github
 ```
 
 ## The pre-commit hook
@@ -169,15 +169,15 @@ right file wherever the command runs from.
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/UtsavJain07/CiteVet
-    rev: v0.5.0
+    rev: v1.0.0
     hooks:
       - id: citevet
 ```
 
 The hook runs on staged `.bib` files and prints the same report as `citevet check --quiet`
 when one of them has an entry that matches `--fail-on`. Each file gets its own run. Arguments
-go to every run, so options work as on the command line (an argument that names an existing
-file is checked as a file):
+go to every run, so options work as on the command line (an argument ending in `.bib` is
+checked as a file):
 
 ```yaml
       - id: citevet
