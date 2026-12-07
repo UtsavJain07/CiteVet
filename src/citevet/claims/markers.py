@@ -70,11 +70,22 @@ _LABELS_RE = re.compile(rf"\[\s*({_LABEL}(?:\s*[,;]\s*{_LABEL})*)\s*\]")
 
 _UPPER = "A-ZÀ-ÖØ-ÞĀ-ſ"
 _PARTICLE = r"(?:van|von|der|den|de|del|della|di|da|dos|du|la|le|ter|ten|zu|bin|al|el)"
-_SURNAME = rf"(?:{_PARTICLE}\s+){{0,3}}[{_UPPER}][^\W\d_]+(?:[-'’][{_UPPER}]?[^\W\d_]+)*"
+# A family name of up to five parts ("Lloyd-Webber", "O'Neil", "Bueno-de-Mesquita"). Each part
+# after the first starts with its hyphen or apostrophe, so a part can match in one way only, and
+# their number is capped: a long hyphenated word ("Ab-Ab-...-Ab") costs linear time, not
+# exponential. A one-letter first part is allowed only before an apostrophe and a capital
+# ("O'Neil", "D'Amico").
+_SURNAME = (
+    rf"(?:{_PARTICLE}\s+){{0,3}}[{_UPPER}](?:['’](?=[{_UPPER}]))?[^\W\d_]+"
+    rf"(?:[-'’][^\W\d_]+){{0,4}}"
+)
+# Names listed before the last one ("Smith, Jones and Lee"): capped, so that a long run of
+# comma-separated capitalised words is scanned in linear time, not again from every name in it.
+_MAX_LISTED = 10
 _NAMES = (
     rf"(?P<first>{_SURNAME})"
     rf"(?:(?P<etal>\s+et\s+al\.?)"
-    rf"|(?:\s*,\s*{_SURNAME})*\s*,?\s+(?:and|&)\s+(?P<last>{_SURNAME})"
+    rf"|(?:\s*,\s*{_SURNAME}){{0,{_MAX_LISTED}}}\s*,?\s+(?:and|&)\s+(?P<last>{_SURNAME})"
     rf"|\s*&\s*(?P<amp>{_SURNAME}))?"
 )
 _YEAR = r"(?:1[6-9]\d\d|20\d\d)"

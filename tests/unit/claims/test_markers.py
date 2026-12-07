@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -219,6 +220,57 @@ def test_dropped_author_year_markers(body: str, ambiguous: int, unmatched: int) 
     result = read(author_year(body))
     assert result.citations == []
     assert (result.ambiguous, result.unmatched) == (ambiguous, unmatched)
+
+
+@pytest.mark.parametrize("parts", [25, 40, 4000])
+def test_long_hyphenated_words_are_read_in_linear_time(parts: int) -> None:
+    # Each part of a word such as "Ab-Ab-Ab" once matched in two ways, which took time
+    # exponential in the number of parts (25 parts took about 20 seconds).
+    word = "-".join(["Ab"] * parts)
+    started = time.perf_counter()
+    result = read(author_year(f"The {word} method (Vaswani et al., 2017) works."))
+    assert time.perf_counter() - started < 2
+    assert markers(result) == [("(Vaswani et al., 2017)", [VASWANI])]
+
+
+def test_a_long_list_of_capitalised_words_is_read_in_linear_time() -> None:
+    # The names before "and" were once unbounded, and the search went through the rest of the
+    # list again from every name in it: 64 KB of "Aa-Bb-Cc-Dd-Ee, " took about 40 seconds.
+    body = "Aa-Bb-Cc-Dd-Ee, " * 4000
+    started = time.perf_counter()
+    result = read(author_year(f"{body}and the method (Vaswani et al., 2017) works."))
+    assert time.perf_counter() - started < 2
+    assert markers(result) == [("(Vaswani et al., 2017)", [VASWANI])]
+
+
+def test_names_with_a_one_letter_part_before_an_apostrophe_are_read() -> None:
+    entries = [
+        "O'Neil, C. (2016). Weapons of math destruction. Crown.",
+        "D'Amico, R. and Lee, K. (2019). A field guide. Journal of Fields, 2:3-4.",
+    ]
+    pages = [
+        "As O'Neil (2016) argues, and as shown before (D'Amico and Lee, 2019), it holds.",
+        "References\n" + "\n".join(entries),
+    ]
+    assert markers(read(pages)) == [
+        ("O'Neil (2016)", [0]),
+        ("(D'Amico and Lee, 2019)", [1]),
+    ]
+
+
+def test_names_of_several_parts_are_still_read() -> None:
+    entries = [
+        "Lloyd-Webber, A. and Rice, T. (2015). A musical study. Journal of Sound, 1:1-2.",
+        "Bueno-de-Mesquita, B. (2009). The predictioneer's game. Random House.",
+    ]
+    pages = [
+        "Songs (Lloyd-Webber and Rice, 2015) and Bueno-de-Mesquita (2009) agree.",
+        "References\n" + "\n".join(entries),
+    ]
+    assert markers(read(pages)) == [
+        ("(Lloyd-Webber and Rice, 2015)", [0]),
+        ("Bueno-de-Mesquita (2009)", [1]),
+    ]
 
 
 def test_author_year_works_without_parsed_references() -> None:
