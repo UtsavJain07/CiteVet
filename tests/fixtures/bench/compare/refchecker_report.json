@@ -1,0 +1,188 @@
+{
+ "generated_at": "2026-12-04T06:46:36.895108Z",
+ "summary": {
+  "total_papers_processed": 1,
+  "total_references_processed": 10,
+  "total_errors_found": 4,
+  "total_warnings_found": 5,
+  "total_info_found": 1,
+  "total_unverified_refs": 2,
+  "records_written": 8,
+  "papers_with_records": 1,
+  "flagged_records": 2,
+  "flagged_papers": 1
+ },
+ "papers": [],
+ "records": [
+  {
+   "ref_title": "Acquisition of chess Representations by Inverting Them",
+   "error_type": "unverified",
+   "error_details": "Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, ACL Anthology, official proceedings, institutional reports, datacite; checker failures: DBLP API request failed",
+   "original_reference": {
+    "title": "Acquisition of chess Representations by Inverting Them",
+    "bibtex_key": "probe01",
+    "bibtex_type": "article"
+   },
+   "_original_errors": [
+    {
+     "error_type": "unverified",
+     "error_details": "Paper not found by any checker; no match in Semantic Scholar, CrossRef, OpenAlex, ACL Anthology, official proceedings, institutional reports, datacite; checker failures: DBLP API request failed",
+     "sources_checked": 8,
+     "sources_negative": 7
+    }
+   ],
+   "sources_checked": 8,
+   "sources_negative": 7
+  },
+  {
+   "ref_title": "Double-ring network model of the head-direction system",
+   "error_type": "multiple",
+   "error_details": "- Venue mismatch:\n       cited:  Physical Review E\n       actual: (record value)\n- DOI mismatch:\n       cited:  10.1103/physreve.76.041922\n       actual: (record value)",
+   "original_reference": {
+    "title": "Double-ring network model of the head-direction system",
+    "bibtex_key": "probe02",
+    "bibtex_type": "article"
+   },
+   "_original_errors": [
+    {
+     "warning_type": "venue",
+     "warning_details": "Venue mismatch:\n       cited:  Physical Review E\n       actual: (record value)"
+    },
+    {
+     "error_type": "doi",
+     "error_details": "DOI mismatch:\n       cited:  10.1103/physreve.76.041922\n       actual: (record value)"
+    }
+   ]
+  },
+  {
+   "ref_title": "Probing Flavor-Changing Neutral Currents in Heavy-Quark Pair Production",
+   "error_type": "unverified",
+   "error_details": "Paper not found by any checker; no match in CrossRef, OpenAlex, ACL Anthology, official proceedings, institutional reports, datacite; checker failures: Semantic Scholar API failed: rate_limited_or_timeout; DBLP API request failed",
+   "original_reference": {
+    "title": "Probing Flavor-Changing Neutral Currents in Heavy-Quark Pair Production",
+    "bibtex_key": "probe03",
+    "bibtex_type": "inproceedings"
+   },
+   "_original_errors": [
+    {
+     "error_type": "unverified",
+     "error_details": "Paper not found by any checker; no match in CrossRef, OpenAlex, ACL Anthology, official proceedings, institutional reports, datacite; checker failures: Semantic Scholar API failed: rate_limited_or_timeout; DBLP API request failed",
+     "sources_checked": 8,
+     "sources_negative": 6
+    }
+   ],
+   "sources_checked": 8,
+   "sources_negative": 6
+  },
+  {
+   "ref_title": "Social {D}istancing and {C}ontact-{I}ntensive {O}ccupations",
+   "error_type": "multiple",
+   "error_details": "- Title mismatch:\n       cited:  Social {D}istancing and {C}ontact-{I}ntensive {O}ccupations\n       actual: (record value)\n- Venue mismatch:\n       cited:  FRB St. Louis Technical Report. URL: \\href{https://www.stlouisfed.org/on-the-economy/2020/march/social-distancing-contact-intensive-occupations}{https://www.stlouisfed.org/on-the-economy/2020/march/social-distancing-contact-intensive-occupations}\n       actual: (record value)\n- no matching authors:\n       cited:  Fernando Leibovici, Ana Maria Santacreu, Matthew Famiglietti\n       actual: (record value)\n- Year mismatch:\n       cited:  2020\n       actual: (record value)",
+   "original_reference": {
+    "title": "Social {D}istancing and {C}ontact-{I}ntensive {O}ccupations",
+    "bibtex_key": "probe04",
+    "bibtex_type": "article"
+   },
+   "_original_errors": [
+    {
+     "error_type": "title",
+     "error_details": "Title mismatch:\n       cited:  Social {D}istancing and {C}ontact-{I}ntensive {O}ccupations\n       actual: (record value)"
+    },
+    {
+     "warning_type": "venue",
+     "warning_details": "Venue mismatch:\n       cited:  FRB St. Louis Technical Report. URL: \\href{https://www.stlouisfed.org/on-the-economy/2020/march/social-distancing-contact-intensive-occupations}{https://www.stlouisfed.org/on-the-economy/2020/march/social-distancing-contact-intensive-occupations}\n       actual: (record value)"
+    },
+    {
+     "error_type": "author",
+     "error_details": "no matching authors:\n       cited:  Fernando Leibovici, Ana Maria Santacreu, Matthew Famiglietti\n       actual: (record value)"
+    },
+    {
+     "warning_type": "year",
+     "warning_details": "Year mismatch:\n       cited:  2020\n       actual: (record value)"
+    }
+   ],
+   "hallucination_assessment": {
+    "verdict": "LIKELY",
+    "explanation": "None of the cited authors match the actual authors — the reference likely cites a different or fabricated paper.",
+    "author_overlap": 0.0
+   }
+  },
+  {
+   "ref_title": "Decoupled weight decay regularization",
+   "error_type": "author",
+   "error_details": "no matching authors:\n       cited:  Stanley Heinze\n       actual: (record value)",
+   "original_reference": {
+    "title": "Decoupled weight decay regularization",
+    "bibtex_key": "probe05",
+    "bibtex_type": "article"
+   },
+   "_original_errors": [
+    {
+     "error_type": "author",
+     "error_details": "no matching authors:\n       cited:  Stanley Heinze\n       actual: (record value)"
+    }
+   ],
+   "hallucination_assessment": {
+    "verdict": "LIKELY",
+    "explanation": "None of the cited authors match the actual authors — the reference likely cites a different or fabricated paper.",
+    "author_overlap": 0.0
+   }
+  },
+  {
+   "ref_title": "Protocols for checking compromised credentials",
+   "error_type": "venue",
+   "error_details": "Venue mismatch:\n       cited:  ICSE\n       actual: (record value)",
+   "original_reference": {
+    "title": "Protocols for checking compromised credentials",
+    "bibtex_key": "probe06",
+    "bibtex_type": "inproceedings"
+   },
+   "_original_errors": [
+    {
+     "warning_type": "venue",
+     "warning_details": "Venue mismatch:\n       cited:  ICSE\n       actual: (record value)"
+    }
+   ]
+  },
+  {
+   "ref_title": "Batch normalization: Accelerating deep network training by reducing internal covariate shift",
+   "error_type": "multiple",
+   "error_details": "- Year mismatch:\n       cited:  2005\n       actual: (record value)\n- ",
+   "original_reference": {
+    "title": "Batch normalization: Accelerating deep network training by reducing internal covariate shift",
+    "bibtex_key": "probe07",
+    "bibtex_type": "inproceedings"
+   },
+   "_original_errors": [
+    {
+     "warning_type": "year",
+     "warning_details": "Year mismatch:\n       cited:  2005\n       actual: (record value)"
+    },
+    {
+     "info_type": "url",
+     "info_details": "Reference could include arXiv URL: https://arxiv.org/abs/1502.03167"
+    }
+   ]
+  },
+  {
+   "ref_title": "A reference no checker could be asked about",
+   "error_type": "unverified",
+   "error_details": "All available checkers failed: Semantic Scholar API failed: rate_limited_or_timeout; DBLP API request failed",
+   "original_reference": {
+    "title": "A reference no checker could be asked about",
+    "bibtex_key": "probe10",
+    "bibtex_type": "article"
+   },
+   "_original_errors": [
+    {
+     "error_type": "unverified",
+     "error_details": "All available checkers failed: Semantic Scholar API failed: rate_limited_or_timeout; DBLP API request failed",
+     "sources_checked": "2",
+     "sources_negative": "0"
+    }
+   ],
+   "sources_checked": "2",
+   "sources_negative": "0"
+  }
+ ]
+}

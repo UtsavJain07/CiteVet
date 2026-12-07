@@ -1,0 +1,72 @@
+[
+ {
+  "file": "probe.bib",
+  "key": "probe01",
+  "line": 1,
+  "rule": "not-found",
+  "message": "not found in SemanticScholar: Acquisition of chess Representations by Inverting Them (nor in OpenAlex)"
+ },
+ {
+  "file": "probe.bib",
+  "key": "probe02",
+  "line": 12,
+  "rule": "unchecked",
+  "message": "authors and year not checked: Semantic Scholar answered HTTP 429"
+ },
+ {
+  "file": "probe.bib",
+  "key": "probe02",
+  "line": 12,
+  "rule": "doi-not-found",
+  "message": "doi 10.1103/physreve.76.041922 does not exist"
+ },
+ {
+  "file": "probe.bib",
+  "key": "probe03",
+  "line": 24,
+  "rule": "unchecked",
+  "message": "Semantic Scholar not checked: Semantic Scholar answered HTTP 429"
+ },
+ {
+  "file": "probe.bib",
+  "key": "probe04",
+  "line": 31,
+  "rule": "unchecked",
+  "message": "Semantic Scholar not checked: Semantic Scholar answered HTTP 429"
+ },
+ {
+  "file": "probe.bib",
+  "key": "probe05",
+  "line": 39,
+  "rule": "authors-mismatch",
+  "message": "first author heinze is not an author; the paper is by other authors"
+ },
+ {
+  "file": "probe.bib",
+  "key": "probe06",
+  "line": 46,
+  "rule": "unchecked",
+  "message": "authors and year not checked: Semantic Scholar answered HTTP 429"
+ },
+ {
+  "file": "probe.bib",
+  "key": "probe07",
+  "line": 53,
+  "rule": "unchecked",
+  "message": "authors and year not checked: Semantic Scholar answered HTTP 429"
+ },
+ {
+  "file": "probe.bib",
+  "key": "",
+  "line": 81,
+  "rule": "unparsed",
+  "message": "BibTeX block that does not parse"
+ },
+ {
+  "file": "probe.bib",
+  "key": "probe11",
+  "line": 90,
+  "rule": "no-url",
+  "message": "web reference without a URL in url or howpublished, cannot be checked"
+ }
+]

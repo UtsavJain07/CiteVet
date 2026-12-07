@@ -1,0 +1,156 @@
+{
+ "schema_version": "1",
+ "tool": "citevet",
+ "version": "0.6.0",
+ "created_at": "2026-12-04T06:47:05.270134Z",
+ "input": "probe.bib",
+ "results": [
+  {
+   "reference": {
+    "id": "probe01",
+    "index": 0,
+    "key": "probe01",
+    "title": "Acquisition of chess Representations by Inverting Them"
+   },
+   "verdict": "not_found",
+   "issues": [],
+   "flags": []
+  },
+  {
+   "reference": {
+    "id": "probe02",
+    "index": 1,
+    "key": "probe02",
+    "title": "Double-ring network model of the head-direction system"
+   },
+   "verdict": "mismatch",
+   "issues": [
+    {
+     "field": "doi",
+     "severity": "major"
+    }
+   ],
+   "flags": []
+  },
+  {
+   "reference": {
+    "id": "probe03",
+    "index": 2,
+    "key": "probe03",
+    "title": "Probing Flavor-Changing Neutral Currents in Heavy-Quark Pair Production"
+   },
+   "verdict": "incomplete",
+   "issues": [],
+   "flags": []
+  },
+  {
+   "reference": {
+    "id": "probe04",
+    "index": 3,
+    "key": "probe04",
+    "title": "Social Distancing and Contact-Intensive Occupations"
+   },
+   "verdict": "mismatch",
+   "issues": [
+    {
+     "field": "doi",
+     "severity": "major"
+    },
+    {
+     "field": "authors",
+     "severity": "minor"
+    },
+    {
+     "field": "venue",
+     "severity": "minor"
+    }
+   ],
+   "flags": []
+  },
+  {
+   "reference": {
+    "id": "probe05",
+    "index": 4,
+    "key": "probe05",
+    "title": "Decoupled weight decay regularization"
+   },
+   "verdict": "mismatch",
+   "issues": [
+    {
+     "field": "authors",
+     "severity": "major"
+    },
+    {
+     "field": "authors",
+     "severity": "minor"
+    }
+   ],
+   "flags": []
+  },
+  {
+   "reference": {
+    "id": "probe06",
+    "index": 5,
+    "key": "probe06",
+    "title": "Protocols for checking compromised credentials"
+   },
+   "verdict": "mismatch",
+   "issues": [
+    {
+     "field": "venue",
+     "severity": "major"
+    }
+   ],
+   "flags": [
+    "doi_suggested"
+   ]
+  },
+  {
+   "reference": {
+    "id": "probe07",
+    "index": 6,
+    "key": "probe07",
+    "title": "Batch normalization: Accelerating deep network training by reducing internal covariate shift"
+   },
+   "verdict": "mismatch",
+   "issues": [
+    {
+     "field": "year",
+     "severity": "major"
+    }
+   ],
+   "flags": []
+  },
+  {
+   "reference": {
+    "id": "probe08",
+    "index": 7,
+    "key": "probe08",
+    "title": "Understanding intermediate layers using linear classifier probes"
+   },
+   "verdict": "verified",
+   "issues": [],
+   "flags": []
+  }
+ ],
+ "warnings": [
+  "line 81: an entry could not be read"
+ ],
+ "stats": {
+  "references": 8,
+  "sources": {
+   "crossref": {
+    "requests": 2,
+    "cache_hits": 11,
+    "errors": 0,
+    "unavailable": null
+   },
+   "dblp": {
+    "requests": 1,
+    "cache_hits": 0,
+    "errors": 1,
+    "unavailable": "answered with a non-data page (likely a bot check)"
+   }
+  }
+ }
+}

@@ -1,0 +1,513 @@
+[
+ {
+  "filename": "probe.bib",
+  "verdict": null,
+  "stats": {
+   "total": 9,
+   "verified": 3,
+   "not_found": 5,
+   "author_mismatch": 0,
+   "retracted": 0,
+   "skipped": 0,
+   "problematic_pct": 55.6
+  },
+  "references": [
+   {
+    "index": 0,
+    "original_number": 1,
+    "title": "Acquisition of chess Representations by Inverting Them",
+    "status": "not_found",
+    "effective_status": "not_found",
+    "failed_dbs": [
+     "DBLP",
+     "Semantic Scholar"
+    ],
+    "url_check_skipped": false,
+    "db_results": [
+     {
+      "db": "Standards",
+      "status": "no_match"
+     },
+     {
+      "db": "arXiv",
+      "status": "no_match"
+     },
+     {
+      "db": "DBLP",
+      "status": "error"
+     },
+     {
+      "db": "Europe PMC",
+      "status": "no_match"
+     },
+     {
+      "db": "Open Library",
+      "status": "no_match"
+     },
+     {
+      "db": "ACL Anthology",
+      "status": "no_match"
+     },
+     {
+      "db": "PubMed",
+      "status": "no_match"
+     },
+     {
+      "db": "CrossRef",
+      "status": "no_match"
+     },
+     {
+      "db": "Semantic Scholar",
+      "status": "rate_limited"
+     }
+    ]
+   },
+   {
+    "index": 2,
+    "original_number": 3,
+    "title": "Probing Flavor-Changing Neutral Currents in Heavy-Quark Pair Production",
+    "status": "not_found",
+    "effective_status": "not_found",
+    "failed_dbs": [
+     "DBLP",
+     "Semantic Scholar"
+    ],
+    "url_check_skipped": false,
+    "db_results": [
+     {
+      "db": "Standards",
+      "status": "no_match"
+     },
+     {
+      "db": "ACL Anthology",
+      "status": "no_match"
+     },
+     {
+      "db": "arXiv",
+      "status": "no_match"
+     },
+     {
+      "db": "DBLP",
+      "status": "error"
+     },
+     {
+      "db": "Open Library",
+      "status": "no_match"
+     },
+     {
+      "db": "PubMed",
+      "status": "no_match"
+     },
+     {
+      "db": "CrossRef",
+      "status": "no_match"
+     },
+     {
+      "db": "Europe PMC",
+      "status": "no_match"
+     },
+     {
+      "db": "Semantic Scholar",
+      "status": "rate_limited"
+     }
+    ]
+   },
+   {
+    "index": 3,
+    "original_number": 4,
+    "title": "Social Distancing and Contact-Intensive Occupations",
+    "status": "not_found",
+    "effective_status": "not_found",
+    "failed_dbs": [
+     "DBLP",
+     "Europe PMC",
+     "Semantic Scholar"
+    ],
+    "url_check_skipped": false,
+    "db_results": [
+     {
+      "db": "Standards",
+      "status": "no_match"
+     },
+     {
+      "db": "DOI",
+      "status": "no_match"
+     },
+     {
+      "db": "DBLP",
+      "status": "error"
+     },
+     {
+      "db": "arXiv",
+      "status": "no_match"
+     },
+     {
+      "db": "Open Library",
+      "status": "no_match"
+     },
+     {
+      "db": "ACL Anthology",
+      "status": "no_match"
+     },
+     {
+      "db": "PubMed",
+      "status": "no_match"
+     },
+     {
+      "db": "CrossRef",
+      "status": "no_match"
+     },
+     {
+      "db": "Europe PMC",
+      "status": "error"
+     },
+     {
+      "db": "Semantic Scholar",
+      "status": "rate_limited"
+     }
+    ]
+   },
+   {
+    "index": 4,
+    "original_number": 5,
+    "title": "Decoupled weight decay regularization",
+    "status": "not_found",
+    "effective_status": "not_found",
+    "failed_dbs": [
+     "DBLP",
+     "Semantic Scholar"
+    ],
+    "url_check_skipped": false,
+    "db_results": [
+     {
+      "db": "Standards",
+      "status": "no_match"
+     },
+     {
+      "db": "ACL Anthology",
+      "status": "no_match"
+     },
+     {
+      "db": "arXiv",
+      "status": "author_mismatch"
+     },
+     {
+      "db": "DBLP",
+      "status": "error"
+     },
+     {
+      "db": "Open Library",
+      "status": "no_match"
+     },
+     {
+      "db": "PubMed",
+      "status": "no_match"
+     },
+     {
+      "db": "CrossRef",
+      "status": "no_match"
+     },
+     {
+      "db": "Europe PMC",
+      "status": "no_match"
+     },
+     {
+      "db": "Semantic Scholar",
+      "status": "rate_limited"
+     }
+    ]
+   },
+   {
+    "index": 6,
+    "original_number": 7,
+    "title": "Batch normalization: Accelerating deep network training by reducing internal covariate shift",
+    "status": "not_found",
+    "effective_status": "not_found",
+    "failed_dbs": [
+     "DBLP",
+     "Semantic Scholar"
+    ],
+    "url_check_skipped": false,
+    "db_results": [
+     {
+      "db": "Standards",
+      "status": "no_match"
+     },
+     {
+      "db": "ACL Anthology",
+      "status": "no_match"
+     },
+     {
+      "db": "PubMed",
+      "status": "no_match"
+     },
+     {
+      "db": "DBLP",
+      "status": "error"
+     },
+     {
+      "db": "Open Library",
+      "status": "no_match"
+     },
+     {
+      "db": "CrossRef",
+      "status": "no_match"
+     },
+     {
+      "db": "arXiv",
+      "status": "no_match"
+     },
+     {
+      "db": "Europe PMC",
+      "status": "no_match"
+     },
+     {
+      "db": "Semantic Scholar",
+      "status": "rate_limited"
+     }
+    ]
+   },
+   {
+    "index": 1,
+    "original_number": 2,
+    "title": "Double-ring network model of the head-direction system",
+    "status": "mismatch",
+    "effective_status": "mismatch",
+    "failed_dbs": [
+     "DBLP"
+    ],
+    "url_check_skipped": false,
+    "db_results": [
+     {
+      "db": "Standards",
+      "status": "no_match"
+     },
+     {
+      "db": "ACL Anthology",
+      "status": "no_match"
+     },
+     {
+      "db": "arXiv",
+      "status": "no_match"
+     },
+     {
+      "db": "DBLP",
+      "status": "error"
+     },
+     {
+      "db": "Open Library",
+      "status": "no_match"
+     },
+     {
+      "db": "PubMed",
+      "status": "match"
+     },
+     {
+      "db": "CrossRef",
+      "status": "skipped"
+     },
+     {
+      "db": "DOI",
+      "status": "no_match"
+     },
+     {
+      "db": "Europe PMC",
+      "status": "skipped"
+     },
+     {
+      "db": "Semantic Scholar",
+      "status": "skipped"
+     }
+    ]
+   },
+   {
+    "index": 5,
+    "original_number": 6,
+    "title": "Protocols for checking compromised credentials",
+    "status": "verified",
+    "effective_status": "verified",
+    "failed_dbs": [],
+    "url_check_skipped": false,
+    "db_results": [
+     {
+      "db": "Standards",
+      "status": "no_match"
+     },
+     {
+      "db": "ACL Anthology",
+      "status": "no_match"
+     },
+     {
+      "db": "arXiv",
+      "status": "match"
+     },
+     {
+      "db": "DBLP",
+      "status": "skipped"
+     },
+     {
+      "db": "Open Library",
+      "status": "skipped"
+     },
+     {
+      "db": "PubMed",
+      "status": "skipped"
+     },
+     {
+      "db": "CrossRef",
+      "status": "skipped"
+     },
+     {
+      "db": "Europe PMC",
+      "status": "skipped"
+     },
+     {
+      "db": "Semantic Scholar",
+      "status": "skipped"
+     }
+    ]
+   },
+   {
+    "index": 7,
+    "original_number": 8,
+    "title": "Understanding intermediate layers using linear classifier probes",
+    "status": "verified",
+    "effective_status": "verified",
+    "failed_dbs": [
+     "DBLP"
+    ],
+    "url_check_skipped": false,
+    "db_results": [
+     {
+      "db": "Standards",
+      "status": "no_match"
+     },
+     {
+      "db": "ACL Anthology",
+      "status": "no_match"
+     },
+     {
+      "db": "PubMed",
+      "status": "no_match"
+     },
+     {
+      "db": "DBLP",
+      "status": "error"
+     },
+     {
+      "db": "Open Library",
+      "status": "no_match"
+     },
+     {
+      "db": "arXiv",
+      "status": "match"
+     },
+     {
+      "db": "CrossRef",
+      "status": "no_match"
+     },
+     {
+      "db": "Europe PMC",
+      "status": "skipped"
+     },
+     {
+      "db": "Semantic Scholar",
+      "status": "skipped"
+     }
+    ]
+   },
+   {
+    "index": 8,
+    "original_number": 9,
+    "title": "Deep-learned Top Tagging with a Lorentz Layer",
+    "status": "verified",
+    "effective_status": "verified",
+    "failed_dbs": [],
+    "url_check_skipped": false,
+    "db_results": [
+     {
+      "db": "Standards",
+      "status": "no_match"
+     },
+     {
+      "db": "ACL Anthology",
+      "status": "no_match"
+     },
+     {
+      "db": "DOI",
+      "status": "match"
+     },
+     {
+      "db": "DBLP",
+      "status": "skipped"
+     },
+     {
+      "db": "Open Library",
+      "status": "skipped"
+     },
+     {
+      "db": "PubMed",
+      "status": "no_match"
+     },
+     {
+      "db": "CrossRef",
+      "status": "skipped"
+     },
+     {
+      "db": "arXiv",
+      "status": "skipped"
+     },
+     {
+      "db": "Europe PMC",
+      "status": "skipped"
+     },
+     {
+      "db": "Semantic Scholar",
+      "status": "skipped"
+     }
+    ]
+   },
+   {
+    "index": 9,
+    "original_number": 10,
+    "title": "A reference no checker could be asked about",
+    "status": "skipped",
+    "effective_status": "skipped",
+    "failed_dbs": [],
+    "db_results": [],
+    "skip_reason": "short_title"
+   },
+   {
+    "index": 10,
+    "original_number": 11,
+    "title": "Every lookup of this one failed",
+    "status": "not_found",
+    "effective_status": "not_found",
+    "failed_dbs": [
+     "CrossRef",
+     "DBLP",
+     "Semantic Scholar"
+    ],
+    "url_check_skipped": false,
+    "db_results": [
+     {
+      "db": "Standards",
+      "status": "no_match"
+     },
+     {
+      "db": "CrossRef",
+      "status": "timeout"
+     },
+     {
+      "db": "DBLP",
+      "status": "error"
+     },
+     {
+      "db": "Semantic Scholar",
+      "status": "rate_limited"
+     }
+    ]
+   }
+  ]
+ }
+]

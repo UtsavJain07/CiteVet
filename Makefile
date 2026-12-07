@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test test-live check bench bench-run bench-raw bench-pdf bench-data docker
+.PHONY: install lint format typecheck test test-live check bench bench-run bench-raw bench-pdf bench-data bench-compare docker
 
 BENCH_VERSION ?=
 BENCH_DATASETS ?= real seeded iclr2026 citeresolve badalova_mayr check_hallucinations
@@ -62,6 +62,16 @@ bench-data:
 	uv run python -m bench.import_external
 	uv run --env-file .env python -m bench.invent
 	uv run python -m bench.seed_faults $(BENCH_VERSION_ARG)
+
+# Head-to-head with three other checkers, each installed in its own environment under
+# bench/.cache/tools/. Pairs of tool and dataset already run are skipped.
+BENCH_COMPARE_TOOLS ?=
+
+bench-compare:
+	uv run python -m bench.compare_tools install
+	uv run python -m bench.compare_tools $(BENCH_TAG_ARG) prepare
+	uv run python -m bench.compare_tools $(BENCH_TAG_ARG) run $(BENCH_COMPARE_TOOLS)
+	uv run python -m bench.compare_tables $(BENCH_VERSION_ARG)
 
 # The web demo's image, built for the platform it is deployed on.
 DOCKER_IMAGE ?= citevet:dev
