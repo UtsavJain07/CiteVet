@@ -160,7 +160,7 @@ right file wherever the command runs from.
 
 ```yaml
       - uses: astral-sh/setup-uv@v10.4.2
-      - run: uvx --from git+https://github.com/UtsavJain07/CiteVet@v1.0.0 citevet check refs.bib --format github
+      - run: uvx citevet@1.0.0 check refs.bib --format github
 ```
 
 ## The pre-commit hook

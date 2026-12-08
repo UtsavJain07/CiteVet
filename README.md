@@ -1,6 +1,7 @@
 # CiteVet
 
 [![CI](https://github.com/UtsavJain07/CiteVet/actions/workflows/ci.yml/badge.svg)](https://github.com/UtsavJain07/CiteVet/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/citevet.svg)](https://pypi.org/project/citevet/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/UtsavJain07/CiteVet/blob/main/LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
 
@@ -122,14 +123,14 @@ exact commands, every run and all caveats are in
 CiteVet needs Python 3.12 or newer.
 
 ```bash
-uv tool install git+https://github.com/UtsavJain07/CiteVet
+uv tool install citevet
 # or
-pipx install git+https://github.com/UtsavJain07/CiteVet
+pipx install citevet
 ```
 
-Add the `web` extra (`"citevet[web] @ git+https://github.com/UtsavJain07/CiteVet"`) for the web demo,
-or use the [container image](#web-demo). The optional language-model features need a free
-[Groq](https://console.groq.com/) API key.
+Add the `web` extra (`"citevet[web]"`) for the web demo, or use the [container image](#web-demo).
+The latest code on `main` installs with `uv tool install git+https://github.com/UtsavJain07/CiteVet`.
+The optional language-model features need a free [Groq](https://console.groq.com/) API key.
 
 ## Usage
 
